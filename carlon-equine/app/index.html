@@ -65,6 +65,7 @@ html.nur .verlauf-grid{grid-template-columns:1fr!important}
 /* 23.11. Perplexity-Rat (Handy): Leiste deckend, links Platz für das Mikrofon, damit es nicht auf „Belastung Ende“ liegt */
 body:has(.stimme-knopf) #rehaLive .rl-los{padding-left:62px}
 #rehaLive .rl-unter{display:block;font-size:11px;font-weight:400;opacity:.7;margin-top:2px}
+.akte-mehr>summary::-webkit-details-marker{display:none}.akte-mehr[open]{display:block!important;flex-basis:100%}
 #rehaLive .rl-los .btn{flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2}
 
 /* 21.11.2026: Eingabefelder in Dialogen ohne .field (z. B. Reha-Abschlussbericht) sahen aus wie Browser-Standard */
@@ -3611,7 +3612,10 @@ const RehaLive={
   _frist(p,ms,beiAblauf){ let t; return Promise.race([p,new Promise((_,nein)=>{ t=setTimeout(()=>{ try{ beiAblauf&&beiAblauf(); }catch(_){ } nein(new Error('Zeitlimit')); },ms); })]).finally(()=>clearTimeout(t)); },
   /* Ein hängender connect() wird NICHT abgebrochen (02.12.2026, Lauf 90/25: disconnect() beim Zeitlimit warf die gerade entstehende
      Verbindung wieder ab). Derselbe Versuch bleibt offen und wird beim nächsten Durchlauf erneut abgewartet, bis der Gurt wieder wirbt. */
-  async verbinden(){ if(!this._connP){ this._connP=this.dev.gatt.connect(); this._connP.then(()=>{ this._connP=null; },()=>{ this._connP=null; }); }
+  async verbinden(){ /* 02.12.2026 Serie 4: ein Versuch, der 30 s hängt, wird abgebrochen und neu gestartet (sonst blieb er für immer offen und
+       der Gerätedialog zeigte den Gurt nicht mehr an) */
+    if(this._connP&&Date.now()-(this._connAb||0)>30000){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
+    if(!this._connP){ this._connAb=Date.now(); const p=this._connP=this.dev.gatt.connect(); p.then(()=>{ if(this._connP===p) this._connP=null; },()=>{ if(this._connP===p) this._connP=null; }); }
     const g=await this._frist(this._connP,12000); this._g=g;
     const svc=await this._frist(g.getPrimaryService('heart_rate'),8000); const c=await this._frist(svc.getCharacteristic('heart_rate_measurement'),8000);
     if(this._char&&this._charH){ try{ this._char.removeEventListener('characteristicvaluechanged',this._charH); }catch(_){ } }
@@ -3623,8 +3627,10 @@ const RehaLive={
      getDevices fehlen ohne Versuchsschalter. Ein Tipp öffnet den Gerätedialog (nur dieser Gurt), danach läuft die Schleife oben
      mit dem frischen Gerät weiter. Die Aufnahme im Gurtspeicher lief die ganze Zeit. */
   async neuWaehlen(){ const en=this.en(); try{ const dienste=['heart_rate','battery_service']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
+      /* hängenden Versuch zuerst abbrechen: solange Chrome noch verbindet, steht der Gurt nicht im Gerätedialog */
+      if(this._connP){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
       const name=this.dev&&this.dev.name; const d=await navigator.bluetooth.requestDevice({filters:name?[{name}]:[{services:['heart_rate']}],optionalServices:dienste});
-      if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; this._connP=null; }
+      if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; } this._connP=null;
       if(!this._wv) this.wiederverbinden(); }
     catch(e){ Toast.show(e&&e.name==='NotFoundError'?(en?'No strap selected. Moisten the strap and try again.':'Kein Gurt gewählt. Gurt anfeuchten und erneut versuchen.'):(en?'Strap not found: ':'Gurt nicht gefunden: ')+(e&&e.message||e),'warn'); } },
   /* Funkloch (Wasser, Abstand): ohne Ende weiter versuchen, solange die Sitzung läuft. Der Gurt zeichnet im Speicher weiter. */
@@ -8039,6 +8045,7 @@ const Views={
               +`<button class="btn ${nurReha?'ghost':'primary'}" onclick="Report.print('${h.id}')" title="Messwertbericht als PDF mit Ihrem Logo">${IC.check||''} Messwertbericht erstellen</button>`; })()}
           <button class="btn ghost" onclick="UI.messungAnfordern('${h.id}')" title="Mess-Link für dieses Pferd an die Halterin schicken – Pferd und Akte stehen schon im Link">${IC.owner} Messung anfordern</button>
           <button class="btn ghost" onclick="Selbst.messen('${h.id}')" title="Mit Ihrem eigenen Polar H10 jetzt selbst messen. Die Aufnahme landet von selbst in dieser Akte">${IC.heart||''} Selbst messen</button>
+          <details class="akte-mehr" style="display:inline-block"><summary class="btn ghost" style="list-style:none;cursor:pointer" aria-label="${Sprache.cur==='en'?'More actions':'Weitere Aktionen'}">${Sprache.cur==='en'?'More':'Weitere'} ▾</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
           ${typeof Stall!=='undefined'?(()=>{ Stall._laden(); const p=Stall.plaetze[h.id], laeuft=p&&p.zustand==='laeuft';
             return `<button class="btn ghost" onclick="${License.can('langzeit')?`Stall.stallrunde('${h.id}')`:`UI.upgrade('Stallrunde')`}" title="Alle Pferde dieses Stalls: je ein Gurt zeichnet 30 Minuten im eigenen Speicher auf, am Ende alle auf einmal auslesen">${IC.heart||''} Stallrunde${h.stable?' · '+esc(h.stable):''}</button><button class="btn ghost" onclick="${License.can('langzeit')?(laeuft?`Stall.auslesen('${h.id}')`:`Stall.starten('${h.id}')`):`UI.upgrade('Langzeit im Gurt')`}" title="${laeuft?'Aufnahme aus dem Gurt holen, bitgleich prüfen und den Gurt leeren':'Der H10 zeichnet stunden- bis tagelang im eigenen Speicher auf (laut Polar-Angaben hochgerechnet 40–64 h beim ruhenden Pferd). Beim nächsten Besuch auslesen.'}">${IC.heart||''} ${laeuft?'Langzeit auslesen · seit '+new Date(p.startMs).toLocaleString('de-DE',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'Langzeit im Gurt starten'}</button>`; })():''}
           <button class="btn ghost" onclick="Views.logConsult('${h.id}')" title="Beratung ohne PDF erfassen">Beratung erfassen</button>
@@ -8048,6 +8055,7 @@ const Views={
           <button class="btn ghost" onclick="Tag.rueckrufDialog('${h.id}')" title="Rückruf vormerken, er steht dann in „Heute“ unter „Noch offen“">${IC.phone} Rückruf merken</button>
           ${License.can('nachsorge')?`<button class="btn ghost" onclick="Views.nachsorge('${h.id}')" title="Entlass-Karte mit QR — die Halterin misst zu Hause weiter, der Verlauf kommt zu Ihnen">Nachsorge einrichten</button>`:''}
           <button class="btn ghost" onclick="Views.editHorse('${h.id}')">Stammdaten</button>
+          </div></details>
         </div>
       </div>
       <div class="detail-layout">
