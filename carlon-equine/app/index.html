@@ -65,6 +65,7 @@ html.nur .verlauf-grid{grid-template-columns:1fr!important}
 /* 23.11. Perplexity-Rat (Handy): Leiste deckend, links Platz für das Mikrofon, damit es nicht auf „Belastung Ende“ liegt */
 body:has(.stimme-knopf) #rehaLive .rl-los{padding-left:62px}
 #rehaLive .rl-unter{display:block;font-size:11px;font-weight:400;opacity:.7;margin-top:2px}
+#rehaLive .rl-los .btn{flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.2}
 
 /* 21.11.2026: Eingabefelder in Dialogen ohne .field (z. B. Reha-Abschlussbericht) sahen aus wie Browser-Standard */
 .modal-body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea){padding:9px 11px;background:var(--bg-deep);border:1px solid var(--border-subtle);border-radius:var(--r-s);color:var(--text-primary);font:inherit;font-size:14px;outline:none;box-sizing:border-box}
@@ -3614,10 +3615,19 @@ const RehaLive={
     this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); await this._frist(c.startNotifications(),8000); this._char=c;
     /* Gurtspeicher-Kanal hängt an der Verbindung: nach jedem Wiederverbinden neu aufbauen (die Aufnahme im Gurt läuft weiter) */
     if(this.sp&&this.sp.client){ try{ this.sp.client.trennen(); }catch(_){ } try{ this.sp.client=await this._frist(new H10Speicher.Client(g).init(),10000); }catch(_){ this.sp.client=null; } } },
+  /* GURT NEU WÄHLEN (02.12.2026, Prüfkreis Abriss mit Mithörer): Chrome am Mac verbindet einen Gurt, der eine Weile stumm war,
+     von selbst NICHT wieder („Bluetooth Device is no longer in range“), obwohl er längst wieder wirbt; watchAdvertisements und
+     getDevices fehlen ohne Versuchsschalter. Ein Tipp öffnet den Gerätedialog (nur dieser Gurt), danach läuft die Schleife oben
+     mit dem frischen Gerät weiter. Die Aufnahme im Gurtspeicher lief die ganze Zeit. */
+  async neuWaehlen(){ const en=this.en(); try{ const dienste=['heart_rate','battery_service']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
+      const name=this.dev&&this.dev.name; const d=await navigator.bluetooth.requestDevice({filters:name?[{name}]:[{services:['heart_rate']}],optionalServices:dienste});
+      if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; this._connP=null; }
+      if(!this._wv) this.wiederverbinden(); }
+    catch(e){ Toast.show(e&&e.name==='NotFoundError'?(en?'No strap selected. Moisten the strap and try again.':'Kein Gurt gewählt. Gurt anfeuchten und erneut versuchen.'):(en?'Strap not found: ':'Gurt nicht gefunden: ')+(e&&e.message||e),'warn'); } },
   /* Funkloch (Wasser, Abstand): ohne Ende weiter versuchen, solange die Sitzung läuft. Der Gurt zeichnet im Speicher weiter. */
   async wiederverbinden(){ if(!this.aktiv||this._wv) return; this._wv=true; this.luecken.push({abSec:this.tw(),nachSchlag:this.rr.length}); this.kopf();
-    try{ for(let i=0;this.aktiv;i++){ await new Promise(r=>setTimeout(r,i<3?1500:3000)); try{ await this.verbinden(); const l=this.luecken[this.luecken.length-1]; if(l) l.bisSec=this.tw(); Toast.show(this.sp&&this.sp.laeuft?'Gurt wieder verbunden · die Lücke füllt der Gurtspeicher':'Gurt wieder verbunden','ok'); return; }catch(_){ }
-      if(i===3) Toast.show(this.sp&&this.sp.laeuft?'Funkloch: der Gurt zeichnet im Speicher weiter. Verbindung wird weiter gesucht.':'Gurt getrennt. Sitz und Feuchtigkeit prüfen, Verbindung wird weiter gesucht.','warn'); } }
+    try{ for(let i=0;this.aktiv;i++){ this._wvN=i; if(i===4) this.kopf(); await new Promise(r=>setTimeout(r,i<3?1500:3000)); try{ await this.verbinden(); const l=this.luecken[this.luecken.length-1]; if(l) l.bisSec=this.tw(); Toast.show(this.sp&&this.sp.laeuft?'Gurt wieder verbunden · die Lücke füllt der Gurtspeicher':'Gurt wieder verbunden','ok'); return; }catch(e){ try{ console.warn('[Reha] Wiederverbinden',i,e&&e.name,e&&e.message); }catch(_){ } }
+      if(i===3) Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Radio gap: the strap keeps recording in its memory. If it does not reconnect by itself, tap “Reconnect strap”.':'Funkloch: der Gurt zeichnet im Speicher weiter. Verbindet er sich nicht von selbst, „Gurt wieder verbinden“ antippen.'):(this.en()?'Strap disconnected. Check fit and moisture, then tap “Reconnect strap”.':'Gurt getrennt. Sitz und Feuchtigkeit prüfen, dann „Gurt wieder verbinden“ antippen.'),'warn'); } }
     finally{ this._wv=false; this.kopf(); } },
   schlag(v){ const fl=v.getUint8(0); let i=1; const hr=(fl&1)?v.getUint16(i,true):v.getUint8(i); i+=(fl&1)?2:1; if(fl&8) i+=2;
     /* Grenzen wie der Kanon (CarlonCore, PolarH10PSFTP.absurd*): nur < 200 oder > 12 000 ms ist absurd – AV-Block 2. Grades bleibt erhalten */
@@ -3642,7 +3652,9 @@ const RehaLive={
       const st=await sp.client.status(); if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); }
       const alt=await sp.client.aufnahmen();
       for(const a of alt){ this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); const e=await sp.client.ernte(a,n=>{ this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); });
-        if(await RehaLive.fundSichern(e)) await sp.client.loeschen(a.ordner); }
+        if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
+          /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
+          try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
       await sp.client.start(this.kennung); sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
     catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
@@ -3726,9 +3738,11 @@ const RehaLive={
   _stufeKnopf(){ const en=this.en(), lt=[...this.log].reverse().find(m=>m.device!=='keines');
     this._gleich=!!lt&&RehaKern.lastschluessel(lt)===RehaKern.lastschluessel(this.akt);
     const ohneName=RehaKern.GERAETE[this.art].felder.includes('bezeichnung')&&!String(this.akt.bezeichnung||'').trim(), zu=this._gleich||ohneName;
-    const txt=ohneName?(en?'Enter a name first':'Erst Bezeichnung eingeben'):this._gleich?(en?'Settings unchanged':'Einstellung unverändert'):this._sicher==='stufe'?(en?'Keep as entered? Tap again':'So übernehmen? Nochmal tippen'):(en?'Start stage':'Stufe übernehmen');
+    const txt=ohneName?(en?'Enter a name first':'Erst Bezeichnung eingeben'):this._gleich?(en?'Start stage':'Stufe übernehmen'):this._sicher==='stufe'?(en?'Keep as entered? Tap again':'So übernehmen? Nochmal tippen'):(en?'Start stage':'Stufe übernehmen');
     /* vor den ersten Schlägen nicht hervorgehoben (Rat 23.11.: wirkte wie „läuft schon“), bleibt aber bedienbar */
-    return `<button class="btn ${zu||!this.start?'':'primary'}" data-rl="stufe" ${zu?`disabled title="${esc(txt)}" style="opacity:.55;cursor:not-allowed"`:''}>${txt}</button>`; },
+    /* 02.12.2026: statt „Einstellung unverändert“ (klang wie ein Zustand, nicht wie eine Anweisung) sagt der Knopf, was zu tun ist */
+    const unter=this._gleich&&!ohneName?`<small class="rl-unter">${en?'change speed or setting first':'erst Tempo oder Einstellung ändern'}</small>`:'';
+    return `<button class="btn ${zu||!this.start?'':'primary'}" data-rl="stufe" ${zu?`disabled title="${esc(txt)}" style="opacity:.55;cursor:not-allowed"`:''}>${txt}${unter}</button>`; },
   wasserWiderspruch(){ const G=RehaKern.GERAETE[this.art]; if(!G.felder.includes('waterHeight')) return null; return RehaKern.wasserPruefen(this.akt,this.wasserKarte()); },
   /* LIVE-HRV unter den Einstellungen (20.11.2026): dieselben Zeichnungen wie Messstation und Abschluss (Chart.*), alle 2 s und nur
      sichtbar neu. Unter Belastung beschreibend (gleitend); ausgewertet wird im Sitzungsbericht je Stufe aus der Rohreihe. */
@@ -3894,6 +3908,7 @@ const RehaLive={
     k.innerHTML=`<div class="rl-hf ${alt?'alt':''}">${this.hrNow!=null&&!alt?this.hrNow:'–'}<small>bpm</small></div><div class="rl-zeit"><b>${this.mmss(this.tw())}</b><span>${this.en()?'recording':'Aufnahme'}</span></div><div class="rl-zeit"><b>${this.log.length?this.mmss(s):'–'}</b><span>${this.en()?'stage':'Stufe'}</span></div><div class="rl-zeit"><b>${fmt0(this.rr.length)}</b><span>${this.en()?'beats':'Schläge'}</span></div>
       ${hin?`<div class="rl-hin" id="rlHinweis">${esc(hin)}${alt?` · <b>${en?'no signal':'kein Signal'}</b>`:''}</div>`:''}
       <div class="rl-sp" id="rlSpeicher" data-zustand="${this.sp&&this.sp.laeuft?'an':(this.spText?'info':'aus')}">${this.sp&&this.sp.laeuft&&!this.spText?`<i></i>${this.en()?'Strap memory records in parallel':'Gurtspeicher zeichnet parallel auf'}${this._wv?' · '+(this.en()?'radio gap, nothing is lost':'Funkloch, nichts geht verloren'):''}`:esc(this.spText||(this.en()?'Starting strap memory …':'Gurtspeicher wird gestartet …'))}</div>
+      ${this._wv&&(this._wvN||0)>=4&&this.aktiv?`<div class="rl-spfrage"><button class="btn primary" data-rl="neuverbinden" style="min-height:56px;font-size:16px">${en?'Reconnect strap':'Gurt wieder verbinden'}</button><span style="font-size:12.5px;color:var(--text-dim)">${en?'Nothing is lost: the strap records in its memory.':'Es geht nichts verloren: der Gurt zeichnet im Speicher weiter.'}</span></div>`:''}
       ${this.nurLiveFrage&&!this.start?`<div class="rl-spfrage"><button class="btn primary" data-rl="spneu">${en?'Try strap memory now':'Gurtspeicher jetzt erneut versuchen'}</button><button class="btn" data-rl="nurlive">${en?'Record without strap memory (live only)':'Ohne Gurtspeicher aufnehmen (nur live)'}</button></div>`:''}`; },
   zeichnen(){
     let o=document.getElementById('rehaLive'); if(!o){ o=document.createElement('div'); o.id='rehaLive'; o.className='reha-live'; document.body.appendChild(o);
@@ -3908,7 +3923,7 @@ const RehaLive={
         if(a==='stufe'){ if(this.wasserWiderspruch()&&!sicher('stufe')) return; this.stufe(); }
         else if(a==='gurtfrei'){ const h=this.h, art=this.art; this.schliessen(); this.starten(h.id,art,{frei:true}); }
         else if(a==='wahl'){ this._wGewaehlt=true; this.wahl(b.dataset.f,b.dataset.v); const n=o.querySelector('.rl-wahl button[aria-checked="true"]'); if(n) n.focus(); }
-        else if(a==='spneu') this.spNeu(); else if(a==='nurlive') this.nurLive();
+        else if(a==='spneu') this.spNeu(); else if(a==='neuverbinden') this.neuWaehlen(); else if(a==='nurlive') this.nurLive();
         else if(a==='wmehr'){ this._wMehr=!this._wMehr; this.zeichnen(); }
         else if(a==='werkl'){ this._wErkl=!this._wErkl; this.zeichnen(); }
         else if(a==='wfix'){ if(b.dataset.h) this.akt.waterHeight=b.dataset.h; if(b.dataset.c!=null&&b.dataset.c!=='') this.akt.waterHeightCm=+b.dataset.c; this.zeichnen(); }
@@ -3995,7 +4010,9 @@ const RehaLive={
     setTimeout(()=>{ try{ const s=Reha.sitzungen(hid).find(x=>x.rec.id===id); if(!s) return; const st=s.a.stufen.filter(x=>x.device!=='keines'), en=this.en();
       const zeile=st.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.label)}</td><td style="text-align:right">${Reha.mmss(x.endSec-x.startSec)}</td><td style="text-align:right">${x.hfMedian60!=null?'<b>'+Math.round(x.hfMedian60)+'</b> bpm':(en?'too short':'zu kurz')}</td></tr>`).join('');
       UI.modal(`<div class="modal-head"><button class="closex" onclick="UI.closeModal()">${IC.x}</button><h3>${en?'Session saved':'Einheit gespeichert'} · ${esc(_name)}</h3></div><div class="modal-body">
-        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px">${Math.round(s.rec.durationSec/60)} min · ${fmt0(s.rec.beatCount)} ${en?'beats':'Schläge'} · ${ausSpeicher?(en?'from the strap memory':'aus dem Gurtspeicher'):(en?'live':'live')}</p>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin:0 0 10px">${Math.round(s.rec.durationSec/60)} min · ${fmt0(s.rec.beatCount)} ${en?'beats':'Schläge'} · ${ausSpeicher?(en?'from the strap memory':'aus dem Gurtspeicher'):(en?'live':'live')}${(()=>{ /* 02.12.2026 Audit: Lückenstatus sichtbar */ const L=(s.rec.live&&s.rec.live.luecken)||[]; if(!L.length) return ''; const n=L.length;
+          return ausSpeicher?` · <b style="color:var(--cyan)">${n} ${en?(n>1?'radio gaps':'radio gap'):(n>1?'Funklücken':'Funklücke')}, ${en?'filled from the strap':'aus dem Gurt gefüllt'} (${fmt0(fehlend)} ${en?'beats':'Schläge'})</b>`
+            :` · <b style="color:var(--amber,#f5b942)">${n} ${en?(n>1?'radio gaps':'radio gap'):(n>1?'Funklücken':'Funklücke')}, ${nachlesen?(en?'will be filled from the strap at the next connection':'werden beim nächsten Verbinden aus dem Gurt gefüllt'):(en?'not filled':'nicht gefüllt')}</b>`; })()}</p>
         ${st.length?`<div class="table-scroll"><table class="tbl" style="width:100%;font-size:13px"><thead><tr><th>#</th><th>${en?'Stage':'Stufe'}</th><th style="text-align:right">${en?'Duration':'Dauer'}</th><th style="text-align:right">${en?'HR at stage end':'HF Stufenende'}</th></tr></thead><tbody>${zeile}</tbody></table></div>`:''}
         ${typeof BerichtPDF!=='undefined'?`<div class="pdf-senden"><div class="ps-k">${en?'Send as PDF':'Als PDF senden'}<span id="psStand">${en?'preparing …':'wird vorbereitet …'}</span></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="Reha.pdfSenden('${hid}','${id}','halter')">${IC.share||''}${en?'To the owner':'An die Halterin'}</button><button class="btn primary" onclick="Reha.pdfSenden('${hid}','${id}','klinik')">${IC.share||''}${en?'Session report':'Sitzungsbericht'}</button></div>
