@@ -4452,7 +4452,9 @@ function finish(){
      sonst war der Aufwand fuer den Besitzer unsichtbar — und ein unsichtbares
      Ergebnis wird weder uebergeben noch weitergezeigt.                     */
   $('#belegBody').classList.remove('hidden');
-  $('.share').classList.remove('hidden');
+  /* 02.12.2026: Der Teilen-Block (.share) wurde am 24.11. (d7a0bf5) entfernt; die Zeile hier
+     blieb stehen, warf in finish() und liess jedes Ergebnis unsichtbar. Probe: werkstatt
+     werkzeuge/pruefbrowser/messen-probe.mjs. */
   if(praxisModus){ const pn=(_gemerkt&&_gemerkt.name)||(meinePraxen[0]&&meinePraxen[0].name)||t('icsPraxis'); $('#pmHinweis').innerHTML=t('pmHinweis').replace('{p}','<b>'+esc(pn)+'</b>'); }
   // Zustand aus einem vorherigen Fehlversuch zuruecknehmen: sonst bleibt
   // "Senden" gesperrt, obwohl diese Aufnahme in Ordnung ist.
