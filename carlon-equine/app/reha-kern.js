@@ -60,7 +60,7 @@
   const WASSER_ERKL = {
     none:     ['Laufband ohne Wasser', 'Treadmill without water'],
     fetlock:  ['bis zum dicken Gelenk eine Handbreit über dem Huf', 'up to the joint a hand above the hoof'],
-    carpus:   ['bis zum „Knie“ am Vorderbein (Vorderfußwurzel)', 'up to the "knee" of the front leg'],
+    carpus:   ['bis zur Vorderfußwurzel am Vorderbein (im Stall oft „Vorderknie“)', 'up to the carpus of the front leg (often called the "knee")'],
     elbow:    ['bis dahin, wo das Vorderbein hinten an die Brust stößt', 'up to where the front leg meets the chest at the back'],
     stifle:   ['bis zum Kniegelenk vorn am Hinterbein, etwa Bauchunterseite', 'up to the knee joint at the front of the hind leg, about belly level'],
     shoulder: ['bis zur Spitze der Brust vorn (Buggelenk)', 'up to the point of the shoulder at the front of the chest'],
