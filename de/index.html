@@ -108,6 +108,9 @@ h2 em{font-style:normal;color:var(--tuerkis)}
 .wege a:hover{border-color:var(--tuerkis-weich);color:var(--text)}
 .wege a>span:last-child{color:var(--tuerkis)}
 .produkt img{width:52px;height:52px;border-radius:13px;grid-row:1 / span 3}
+/* Echte Ansicht nur bei Visite und Reha, erst ab 1000 px (Rat R6, Fable+Opus: nicht auf dem Handy, Seite nicht länger) */
+.produkt img.vorschau,.vorschau-text{display:none}
+@media (min-width:1000px){.produkt img.vorschau{display:block;grid-row:auto;grid-column:2 / -1;width:100%;height:auto;border-radius:10px;border:1px solid var(--linie);margin-top:12px}.vorschau-text{display:block;grid-column:2 / -1;font-size:13px;color:var(--text-3);margin-top:4px}}
 .produkt .fuer{font-size:var(--t-klein);color:var(--tuerkis);letter-spacing:.02em;font-weight:500}
 .produkt .name{font-size:clamp(19px,1.3vw + 13px,22px);font-weight:450;line-height:1.25;color:var(--text)}
 .produkt .satz{grid-column:2;color:var(--text-2);font-size:16px;line-height:1.5;margin-top:2px}
@@ -134,8 +137,8 @@ h2 em{font-style:normal;color:var(--tuerkis)}
 .grundsaetze li{padding:20px;border-left:2px solid var(--tuerkis-weich);background:var(--karte);border-radius:0 var(--r) var(--r) 0}
 .grundsaetze b{display:block;font-weight:450;font-size:18px;margin-bottom:4px}
 .grundsaetze span{color:var(--text-2);font-size:16px;line-height:1.5}
-.grenze{margin-top:18px;color:var(--text-2);max-width:52em;padding:20px;border:1px solid var(--linie-stark);border-radius:var(--r);background:var(--karte)}
-.grenze a,.grundsaetze span a{color:var(--text);text-underline-offset:3px;display:inline-block;padding-block:11px;margin-block:-11px}
+.grenze{margin-top:18px;color:var(--text-2);max-width:68ch;padding:20px;border:1px solid var(--linie-stark);border-radius:var(--r);background:var(--karte)}
+.grenze a,.grundsaetze span a{color:var(--text);text-underline-offset:3px;padding-block:12px}
 .weiter{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:10px;color:var(--tuerkis);text-decoration:none;font-weight:450}
 .weiter:hover{text-decoration:underline;text-underline-offset:4px}
 
@@ -179,7 +182,7 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
     <figure class="schlaege" aria-label="Aufeinanderfolgende Herzschläge eines Pferdes in Ruhe; die Abstände dazwischen sind verschieden">
       <div class="reihe"><div class="rr" style="flex:1408"><span>1.408<small>ms</small></span></div><div class="rr" style="flex:1357"><span>1.357<small>ms</small></span></div><div class="rr" style="flex:1396"><span>1.396<small>ms</small></span></div><div class="rr" style="flex:1690"><span>1.690<small>ms</small></span></div><div class="rr" style="flex:1562"><span>1.562<small>ms</small></span></div><div class="rr" style="flex:1660"><span>1.660<small>ms</small></span></div><div class="rr" style="flex:1831"><span>1.831<small>ms</small></span></div><div class="rr" style="flex:1534"><span>1.534<small>ms</small></span></div></div>
       <svg class="verlauf" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="verlaufsfarbe" x1="0" x2="1"><stop offset="0" stop-color="#d4a574"/><stop offset="1" stop-color="#3ECFB2"/></linearGradient></defs><polyline points="0.0,23.9 3.1,22.0 6.2,20.6 9.3,18.5 12.4,18.8 15.5,19.1 18.6,19.2 21.7,22.0 24.8,22.7 27.9,21.3 31.0,23.6 34.1,23.0 37.2,25.3 40.2,24.7 43.3,23.7 46.4,26.3 49.5,26.2 52.6,26.4 55.7,28.0 58.8,29.2 61.9,29.9 65.0,32.4 68.1,30.8 71.2,29.0 74.3,28.8 77.4,30.0 80.5,28.6 83.6,29.7 86.7,26.0 89.8,26.8 92.9,19.7 96.0,17.4 99.1,17.9 102.2,16.3 105.3,14.8 108.4,17.2 111.5,13.8 114.6,14.5 117.6,15.5 120.7,16.5 123.8,16.4 126.9,16.2 130.0,18.8 133.1,17.6 136.2,20.8 139.3,21.5 142.4,20.0 145.5,21.6 148.6,26.1 151.7,26.3 154.8,22.0 157.9,25.2 161.0,24.1 164.1,26.4 167.2,26.6 170.3,26.2 173.4,26.2 176.5,26.7 179.6,25.9 182.7,27.3 185.8,27.5 188.9,27.1 192.0,27.9 195.0,23.7 198.1,25.9 201.2,20.7 204.3,26.4 207.4,22.9 210.5,22.0 213.6,22.9 216.7,21.3 219.8,23.3 222.9,22.1 226.0,18.5 229.1,21.7 232.2,15.6 235.3,24.9 238.4,20.7 241.5,24.9 244.6,27.5 247.7,24.7 250.8,22.8 253.9,26.2 257.0,20.5 260.1,22.0 263.2,20.0 266.3,20.8 269.3,19.5 272.4,20.5 275.5,19.2 278.6,18.7 281.7,19.4 284.8,16.9 287.9,20.0 291.0,18.7 294.1,17.8 297.2,16.6 300.3,17.9 303.4,17.3 306.5,15.7 309.6,17.5 312.7,10.9 315.8,15.5 318.9,13.9 322.0,9.3 325.1,15.5 328.2,4.9 331.3,28.2 334.4,14.7 337.5,15.5 340.6,15.2 343.7,15.0 346.7,14.6 349.8,15.2 352.9,13.7 356.0,14.0 359.1,16.6 362.2,14.0 365.3,17.0 368.4,16.0 371.5,15.2 374.6,16.0 377.7,13.4 380.8,16.2 383.9,16.5 387.0,18.6 390.1,17.1 393.2,16.3 396.3,16.8 399.4,16.7 402.5,22.0 405.6,21.9 408.7,20.0 411.8,15.6 414.9,19.3 418.0,17.4 421.1,15.5 424.1,16.6 427.2,18.1 430.3,17.5 433.4,11.9 436.5,19.3 439.6,15.8 442.7,15.9 445.8,14.4 448.9,17.8 452.0,13.4 455.1,14.6 458.2,18.1 461.3,15.6 464.4,17.3 467.5,16.6 470.6,17.6 473.7,15.6 476.8,15.1 479.9,14.8 483.0,18.4 486.1,15.7 489.2,17.6 492.3,17.3 495.4,18.4 498.5,20.5 501.5,26.7 504.6,22.1 507.7,20.6 510.8,23.6 513.9,21.4 517.0,17.7 520.1,23.5 523.2,22.7 526.3,21.5 529.4,21.0 532.5,23.7 535.6,24.1 538.7,25.0 541.8,26.6 544.9,23.0 548.0,22.8 551.1,25.1 554.2,26.2 557.3,23.2 560.4,27.6 563.5,30.0 566.6,32.5 569.7,32.8 572.8,29.3 575.9,27.0 578.9,25.7 582.0,25.8 585.1,22.9 588.2,24.9 591.3,26.3 594.4,23.5 597.5,20.8 600.6,21.4 603.7,22.1 606.8,20.0 609.9,19.7 613.0,19.6 616.1,14.8 619.2,20.6 622.3,17.3 625.4,18.9 628.5,19.0 631.6,20.3 634.7,17.6 637.8,19.2 640.9,17.1 644.0,19.9 647.1,16.0 650.2,15.8 653.3,16.2 656.3,14.0 659.4,14.8 662.5,13.9 665.6,13.8 668.7,15.3 671.8,15.4 674.9,15.6 678.0,14.3 681.1,16.3 684.2,11.0 687.3,15.7 690.4,14.0 693.5,16.0 696.6,12.6 699.7,16.6 702.8,15.0 705.9,15.4 709.0,15.1 712.1,14.8 715.2,15.8 718.3,15.1 721.4,14.0 724.5,16.3 727.6,15.0 730.7,14.8 733.7,16.4 736.8,14.3 739.9,15.8 743.0,17.5 746.1,14.6 749.2,21.8 752.3,26.4 755.4,26.3 758.5,26.4 761.6,31.9 764.7,37.5 767.8,40.0 770.9,38.1 774.0,23.4 777.1,29.8 780.2,24.9 783.3,16.4 786.4,31.2 789.5,32.6 792.6,24.7 795.7,24.7 798.8,19.5 801.9,23.7 805.0,18.2 808.0,17.8 811.1,18.5 814.2,19.4 817.3,11.5 820.4,17.0 823.5,17.2 826.6,14.8 829.7,15.4 832.8,15.4 835.9,14.9 839.0,23.0 842.1,12.6 845.2,21.8 848.3,14.9 851.4,19.7 854.5,10.3 857.6,17.5 860.7,9.7 863.8,13.7 866.9,11.1 870.0,14.5 873.1,4.0 876.2,20.3 879.3,15.5 882.4,16.7 885.4,17.2 888.5,20.7 891.6,24.7 894.7,24.6 897.8,20.9 900.9,20.8 904.0,21.4 907.1,29.9 910.2,29.0 913.3,22.8 916.4,19.8 919.5,21.0 922.6,12.5 925.7,22.4 928.8,18.9 931.9,20.0 935.0,16.7 938.1,24.6 941.2,16.8 944.3,18.7 947.4,21.7 950.5,15.9 953.6,20.4 956.7,18.2 959.8,21.6 962.8,21.1 965.9,20.9 969.0,26.8 972.1,19.3 975.2,27.1 978.3,33.4 981.4,32.1 984.5,29.3 987.6,33.0 990.7,24.2 993.8,26.3 996.9,24.3 1000.0,23.0"/></svg>
-      <figcaption>Oben: Abstände zwischen Herzschlägen aus einer echten Ruheaufnahme eines Pferdes. Darunter: alle 324 Abstände der ganzen Aufnahme (9,5 Minuten, im Mittel 34 Schläge pro Minute). Einzige Korrektur: Ein doppelt erkannter Schlag wurde mit seinem Nachbarn zusammengeführt. Die Schwankung von Schlag zu Schlag ist die Herzfrequenzvariabilität.</figcaption>
+      <figcaption>Oben: Abstände zwischen Herzschlägen einer echten Ruheaufnahme eines Pferdes. Darunter: alle 324 Abstände der 9,5 Minuten, im Mittel 34 Schläge pro Minute, ein doppelt erkannter Schlag zusammengeführt. Wie stark die Abstände schwanken, beschreibt die Herzfrequenzvariabilität (HRV).</figcaption>
     </figure>
   </div>
 
@@ -195,19 +198,23 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
             <span class="name">CARLON Equine Visite</span>
             <span class="satz">Planen Sie die Tour und verfolgen Sie die Ruhe-HRV jedes Pferdes zwischen den Besuchen.</span>
             <span class="info"><span class="status live">Verfügbar</span>Browser · 14 Tage testen · ab <b>149&nbsp;€</b> im Monat netto</span>
+            <img class="vorschau" src="/assets/start/visite-verlauf-de.webp" width="960" height="223" loading="lazy" alt="CARLON Equine Visite: RMSSD, Ruhe-Herzfrequenz und SDNN eines Pferdes über drei Monate, jeweils gegen die eigene Basis">
+            <span class="vorschau-text">Ansicht mit Beispieldaten</span>
             <span class="pfeil" aria-hidden="true">→</span></a></li>
           <li><a class="produkt" href="/carlon-equine-visite/reha/">
             <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
             <span class="fuer">Reha-Zentren</span>
             <span class="name">CARLON Equine Visite Reha</span>
-            <span class="satz">Herzfrequenz je Stufe einer Reha-Sitzung, dazu ein Bericht für die Pferdehalter.</span>
+            <span class="satz">Herzfrequenz je Stufe am Reha-Gerät, Woche für Woche vergleichbar, mit Bericht für die Pferdehalter.</span>
             <span class="info"><span class="status live">Verfügbar</span>Browser · 14 Tage testen · ab <b>349&nbsp;€</b> im Monat netto</span>
+            <img class="vorschau" src="/assets/start/reha-bericht-de.webp" width="560" height="157" loading="lazy" alt="CARLON Equine Visite Reha: Kopf eines Reha-Sitzungsberichts mit Herzfrequenz auf der Referenzstufe und Datenqualität">
+            <span class="vorschau-text">Sitzungsbericht aus einer echten Aufnahme</span>
             <span class="pfeil" aria-hidden="true">→</span></a></li>
           <li><div class="produkt geteilt">
             <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
             <span class="fuer">Pferdehalter: Aufnahme für die Praxis</span>
             <span class="name">CARLON Equine Messstation</span>
-            <span class="satz">Nehmen Sie Ihr Pferd im Stall mit einem Polar H10 auf und senden Sie die Datei an Ihre Praxis. Wählen Sie unten Ihr Gerät.</span>
+            <span class="satz">Zeichnen Sie im Stall mit einem Polar H10 am Pferdegurt die Herzschläge Ihres Pferdes auf. Die Praxis öffnet die Datei in CARLON Equine Visite.</span>
             <span class="wege">
               <a href="/messen/"><span><b>Android oder Computer</b> · im Browser, kostenlos</span><span aria-hidden="true">→</span></a>
               <a href="/carlon-equine/"><span><b>iPhone oder iPad</b> · App CARLON Equine (Beta)</span><span aria-hidden="true">→</span></a>
@@ -243,24 +250,13 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
     </div>
   </section>
 
-  <section id="weg" aria-labelledby="h-weg">
-    <div class="wrap">
-      <h2 id="h-weg">So kommt eine Aufnahme <em>in die Praxis.</em></h2>
-      <ol class="schritte">
-        <li><b>Aufnehmen</b><span>Im Stall mit einem Polar H10, im Browser oder mit der iPhone-App.</span></li>
-        <li><b>Senden</b><span>Die Aufnahme ist eine Datei auf Ihrem Gerät. Sie senden sie selbst an Ihre Praxis, zum Beispiel per E-Mail.</span></li>
-        <li><b>Ansehen</b><span>Die Praxis öffnet sie in CARLON Equine Visite, neben den früheren Aufnahmen des Pferdes.</span></li>
-      </ol>
-    </div>
-  </section>
-
   <section id="methode" aria-labelledby="h-methode">
     <div class="wrap">
       <h2 id="h-methode">So messen wir beim Pferd <em>und hier liegen die Grenzen.</em></h2>
       <ul class="grundsaetze">
         <li><b>Eigene Basis</b><span>Neue Werte werden mit früheren Aufnahmen desselben Pferdes verglichen. Für eine Basis setzen wir mindestens vier frühere Aufnahmen voraus.</span></li>
         <li><b>Artefakte korrigiert und markiert</b><span>Korrektur nach <a href="https://doi.org/10.1080/03091902.2019.1640306" rel="noopener" hreflang="en">Lipponen und Tarvainen (2019)</a>, entwickelt an Daten vom Menschen. Die Schwellen haben wir selbst auf das Pferd skaliert; veröffentlichte Prüfdaten dazu gibt es noch nicht. Für Intervalle, die die Software als Artefakt einstuft, schätzt sie Ersatzwerte aus den Nachbarschlägen; diese bleiben markiert.</span></li>
-        <li><b>Lange Pausen getrennt ausgewiesen</b><span>Intervalle, die die Software als längere Pausen markiert, zeigt sie gesondert an und wertet sie nicht als Artefakt. Ob eine Pause zum Beispiel ein AV-Block zweiten Grades ist, beurteilt die Tierärztin oder der Tierarzt am EKG.</span></li>
+        <li><b>Lange Pausen getrennt ausgewiesen</b><span>Intervalle, die die Software als längere Pausen markiert, zeigt sie gesondert an und wertet sie nicht als Artefakt. Was eine solche Pause bedeutet, beurteilt die Tierärztin oder der Tierarzt.</span></li>
         <li><b>Mindestdauer</b><span>Für das vollständige Variabilitätsprofil setzen wir mindestens 7 Minuten und 200 Schläge voraus.</span></li>
       </ul>
       <p class="grenze">Eine Studie mit 28 Pferden verglich den Polar H10 (mit M430-Empfänger) in Ruhe und bei Bodenarbeit mit dem EKG (<a href="https://doi.org/10.3389/fvets.2022.939534" rel="noopener" hreflang="en">Kapteijn et al. 2022</a>). Nach Artefaktkorrektur stimmten laut den Autoren die aus den H10-Daten berechneten Werte für Herzfrequenz, SDNN und RMSSD gut mit den Werten aus dem EKG überein. Die Studie nutzte Hylofit-Elektroden und Kubios, nicht unsere Software, und ist deshalb kein Nachweis für sie. Die Software zeigt Messwerte und ihren Verlauf. Sie stellt keine Diagnose und ersetzt keine Tierärztin und keinen Tierarzt.</p>
@@ -277,8 +273,6 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
         </div>
         <dl>
           <dt>E-Mail</dt><dd><a href="mailto:jan@vitalkultur.com">jan@vitalkultur.com</a></dd>
-          <dt>Anbieter</dt><dd><a href="/impressum.html">Impressum</a></dd>
-          <dt>Daten</dt><dd><a href="/privacy.html">Datenschutz</a></dd>
         </dl>
       </div>
     </div>
