@@ -3761,8 +3761,8 @@ const RehaLive={
     const kopf=`<div class="rl-hrv-k"><span class="eyebrow" data-halt="${en?' · paused while you look':' · angehalten, solange Sie hinsehen'}">${en?'Live · beat by beat':'Live · Schlag für Schlag'}</span><h3>${en?'Heart rate and HRV':'Puls und HRV'}</h3><p>${en?'The same views as the measuring station. During exercise the values are descriptive (rolling); the session report evaluates each stage from the raw series.':'Dieselben Ansichten wie die Messstation. Unter Belastung sind die Werte beschreibend (gleitend); ausgewertet wird im Sitzungsbericht je Stufe aus der Rohreihe.'}</p></div>`;
     if(n<20){ const h=kopf+`<div class="rl-hcard rl-leer">${en?'Appears after the first 20 beats.':'Erscheint nach den ersten 20 Schlägen.'}</div>`; if(this._hrvHtml!==h){ el.innerHTML=h; this._hrvHtml=h; } return; }
     const seit=sek=>{ let t=0,k=n-1; for(;k>=0&&t<sek;k--) t+=rr[k]/1000; return rr.slice(k+1); };
-    const r30=rr.slice(-31), d=r30.slice(1).map((v,i)=>v-r30[i]), rmssd=d.length>1?Math.sqrt(d.reduce((a,b)=>a+b*b,0)/d.length):null;
-    const r2=seit(120), m2=r2.reduce((a,b)=>a+b,0)/r2.length, sdnn=r2.length>2?Math.sqrt(r2.reduce((a,b)=>a+(b-m2)*(b-m2),0)/(r2.length-1)):null;
+    const r30=rr.slice(-31), d=r30.slice(1).map((v,i)=>v-r30[i]), rmssd=d.length>1?HRVVorstufe.rmssd(r30):null;
+    const r2=seit(120), m2=r2.reduce((a,b)=>a+b,0)/r2.length, sdnn=r2.length>2?HRVVorstufe.sdnn(r2):null;
     let spr=0; for(let i=1;i<r2.length;i++) if(Math.abs(r2[i]-r2[i-1])/r2[i-1]>0.2) spr++; const art=r2.length>1?100*spr/(r2.length-1):0;
     const r1=seit(60), hf60=r1.length?r1.reduce((a,b)=>a+60000/b,0)/r1.length:null;
     const f1=x=>x==null?'–':(Math.round(x*10)/10).toFixed(1).replace('.',en?'.':','), f0=x=>x==null?'–':String(Math.round(x));
@@ -4129,8 +4129,7 @@ const Normalizer = {
   },
   deriveRMSSD(rr){
     if(rr.length<3) return null;
-    let s=0,n=0; for(let i=1;i<rr.length;i++){const d=rr[i]-rr[i-1];s+=d*d;n++;}
-    return Math.sqrt(s/n);
+    return HRVVorstufe.rmssd(rr);   // kanonisch (R&D 03.12.2026)
   },
   deriveMeanHR(rr){
     if(!rr.length) return null;
