@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vitalkultur.goatcounter.com https://tile.openstreetmap.org; media-src 'self'; connect-src 'self' https://vitalkultur.goatcounter.com https://anmeldung.carlon.app https://postfach.carlon.app https://lizenz.carlon.app https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CARLON Equine .carlon file: contents, format, opening</title>
+<meta name="description" content="What a .carlon file from CARLON Equine contains, which apps open it and how it is built: JSON, DEFLATE-compressed, format version 1.">
+<link rel="icon" href="/favicon.ico">
+<link rel="canonical" href="https://vitalkultur.com/carlon-equine/carlon-file/">
+<link rel="alternate" hreflang="de" href="https://vitalkultur.com/carlon-equine/carlon-datei/">
+<link rel="alternate" hreflang="en" href="https://vitalkultur.com/carlon-equine/carlon-file/">
+<link rel="alternate" hreflang="x-default" href="https://vitalkultur.com/carlon-equine/carlon-datei/">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Vitalkultur">
+<meta property="og:title" content="CARLON Equine .carlon file: contents, format, opening"><meta property="og:description" content="What a .carlon file from CARLON Equine contains, which apps open it and how it is built: JSON, DEFLATE-compressed, format version 1.">
+<meta property="og:url" content="https://vitalkultur.com/carlon-equine/carlon-file/">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "What is a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "A handover file from the CARLON Equine iPhone app. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file."}}, {"@type": "Question", "name": "How do I open a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "With CARLON Equine on the iPhone or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record."}}, {"@type": "Question", "name": "Can I read a .carlon file without the app?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The content is JSON, compressed with DEFLATE per RFC 1951 without a zlib header. The Python command on this page turns it into readable JSON."}}, {"@type": "Question", "name": "Does the file contain personal details?", "acceptedAnswer": {"@type": "Answer", "text": "It contains the details entered in the app about the horse and the facility. These can include the owner's name, the stable, contact details and free-text notes."}}, {"@type": "Question", "name": "Which format version applies?", "acceptedAnswer": {"@type": "Answer", "text": "Version 1, recognisable by \"format\": \"carlon-equine-uebergabe\" and \"version\": 1 in the unpacked JSON."}}]}</script>
+<style>
+@font-face{font-family:Jost;src:url(/fonts/jost-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#060708;--k:#0e1012;--t:#f1efe9;--t2:#b9bfc4;--t3:#8a949c;--c:#3ECFB2;--r:rgba(255,255,255,.12)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 Jost,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:960px;margin:0 auto;padding:clamp(24px,5vw,56px) 20px 64px}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,44px)}
+.kopf a{color:var(--t2);text-decoration:none;font-size:14px;display:inline-block;min-height:44px;line-height:44px;padding:0 6px}.marke{letter-spacing:.18em;font-weight:600;color:var(--t)!important}
+.eb{color:var(--c);letter-spacing:.2em;font-size:12px;text-transform:uppercase;font-weight:600}
+h1{font-weight:400;font-size:clamp(30px,5vw,48px);line-height:1.12;margin:10px 0 14px}h1 em{font-style:normal;color:var(--c)}
+h2{font-weight:500;font-size:clamp(21px,2.6vw,27px);margin:clamp(36px,5vw,56px) 0 12px}
+h3{font-size:16px;font-weight:600;margin:0 0 6px}
+p.lead{color:var(--t2);font-size:18px;max-width:46em;margin:0 0 22px}
+p{color:var(--t2)}
+.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:820px){.raster{grid-template-columns:1fr}}
+.raster>div{border:1px solid var(--r);border-radius:16px;padding:16px 18px;background:var(--k)}.raster b{display:block;margin-bottom:6px}.raster span{color:var(--t2);font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--r);vertical-align:top}th{color:var(--t3);font-weight:500;width:32%}td{color:var(--t2)}
+.tw{overflow-x:auto}
+code{font-size:.92em;color:#d7dde1;background:#0b0d0f;border:1px solid var(--r);border-radius:6px;padding:1px 5px;word-break:break-all}
+pre{background:#0b0d0f;border:1px solid var(--r);border-radius:12px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.5;color:#d7dde1;white-space:pre-wrap;word-break:break-all}
+details{border:1px solid var(--r);border-radius:14px;background:var(--k);padding:12px 16px;margin-top:10px}
+summary{cursor:pointer;font-weight:500}details p{margin:8px 0 0}
+.fuss{margin-top:56px;padding-top:18px;border-top:1px solid var(--r);color:var(--t3);font-size:13.5px}.fuss a{color:var(--t2);display:inline-block;min-height:44px;line-height:44px;padding:0 4px}
+</style></head><body><div class="w">
+<div class="kopf"><a class="marke" href="/carlon-equine/">CARLON · EQUINE</a><a href="/carlon-equine/carlon-datei/" hreflang="de" lang="de">Deutsch</a></div>
+
+<div class="eb">File format · .carlon</div>
+<h1>The .carlon file: <em>horse, recordings and protocol in one file.</em></h1>
+<p class="lead">A .carlon file is created when you export a handover in the CARLON Equine iPhone app. It contains the details entered in the app about the horse and the facility, plus the recordings and the treatment or rehab protocol. CARLON Equine Visite opens it.</p>
+
+<h2>What the file contains</h2>
+<div class="raster">
+  <div><b>Facility</b><span>Name, subtitle, contact, partners, logo and devices.</span></div>
+  <div><b>Horse</b><span>The details entered in the app about the horse.</span></div>
+  <div><b>Protocol</b><span>The treatment or rehab protocol.</span></div>
+  <div><b>Sessions</b><span>For each recording the RR intervals in milliseconds, start and end, the purpose of the recording and your notes.</span></div>
+  <div><b>Events</b><span>The markers you set during a recording.</span></div>
+</div>
+
+<h2>Which apps open it</h2>
+<div class="raster">
+  <div><b>CARLON Equine (iPhone)</b><span>Exports and opens .carlon files.</span></div>
+  <div><b>CARLON Equine Visite (browser)</b><span>Reads the file and imports RR intervals, horse and times into the record.</span></div>
+  <div><b>Without an app</b><span>The format is documented. The command below turns it into readable JSON.</span></div>
+</div>
+
+<h2>Technical structure</h2>
+<div class="tw"><table>
+<tr><th>Extension</th><td><code>.carlon</code></td></tr>
+<tr><th>Content</th><td>JSON, compressed with DEFLATE (RFC 1951, no zlib header). Uncompressed JSON is accepted when reading as well.</td></tr>
+<tr><th>Format identifier</th><td><code>"format": "carlon-equine-uebergabe"</code>, <code>"version": 1</code></td></tr>
+<tr><th>Type identifier (Apple UTI)</th><td><code>com.janrohwedder.carlon-equine-uebergabe</code>, conforms to <code>public.data</code></td></tr>
+<tr><th>Name in iOS</th><td>CARLON Equine Übergabe</td></tr>
+<tr><th>MIME type</th><td>No MIME type of its own is declared.</td></tr>
+</table></div>
+<p>Unpack the file into readable JSON (Python 3, no extra packages):</p>
+<pre>python3 -c &quot;import zlib,json,sys; print(json.dumps(json.loads(zlib.decompress(open(sys.argv[1],&#x27;rb&#x27;).read(),-15)),indent=1,ensure_ascii=False))&quot; handover.carlon</pre>
+
+<h2>Personal details</h2>
+<p>The file contains the details entered in the app about the horse and the facility. These can include the owner&#x27;s name, the stable, the facility&#x27;s contact details and your free-text notes. Only pass the file on to people who need it to care for the horse.</p>
+
+<h2>Frequently asked questions</h2>
+<details><summary>What is a .carlon file?</summary><p>A handover file from the CARLON Equine iPhone app. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file.</p></details>
+<details><summary>How do I open a .carlon file?</summary><p>With CARLON Equine on the iPhone or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record.</p></details>
+<details><summary>Can I read a .carlon file without the app?</summary><p>Yes. The content is JSON, compressed with DEFLATE per RFC 1951 without a zlib header. The Python command on this page turns it into readable JSON.</p></details>
+<details><summary>Does the file contain personal details?</summary><p>It contains the details entered in the app about the horse and the facility. These can include the owner&#x27;s name, the stable, contact details and free-text notes.</p></details>
+<details><summary>Which format version applies?</summary><p>Version 1, recognisable by &quot;format&quot;: &quot;carlon-equine-uebergabe&quot; and &quot;version&quot;: 1 in the unpacked JSON.</p></details>
+
+<div class="fuss">CARLON Equine · Vitalkultur, Iffezheim · <a href="/impressum.html">Legal notice</a> · <a href="/privacy-en.html">Privacy</a></div>
+</div>
+</body></html>
