@@ -8410,7 +8410,7 @@ const Views={
         <div><span class="eyebrow">${T('Reha-Dokumentation','Rehab documentation')}</span><h1>${T('Dokumentation','Documentation')}</h1>
           <div class="sub">${T('Alle Reha-Einheiten und Maßnahmen Ihres Betriebs, mit Sprung in Akte und Bericht. Sicherung und Abgleich für den Team-Ordner.','All rehab sessions and treatments of your business, with a jump to the record and the report. Backup and sync for the team folder.')}</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn primary" onclick="Views.rehaCSV()">${IC.download} ${T('Einheiten als CSV','Sessions as CSV')}</button>
+          <button class="btn primary" onclick="Views.rehaCSV()">${IC.download} ${T('Leistungsnachweis (CSV)','Service record (CSV)')}</button>
           <button class="btn ghost" onclick="Backup.doExport()">${IC.download} ${T('Backup sichern','Save backup')}</button>
           ${(typeof Teilen==='undefined'||!Teilen.aktiv)?`<button class="btn ghost" onclick="Backup.abgleichSenden()">${T('Abgleich an die Praxis','Sync to the practice')}</button>`:''}
         </div>
@@ -8433,10 +8433,19 @@ const Views={
       </tbody></table></div></div>`:''}
     </div>`;
   },
-  rehaCSV(){ const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"'; const L=['datum;pferd;geraet;dauer_min;stufen;art'];
-    State.horses.forEach(h=>{ let S=[]; try{ S=Reha.sitzungen(h.id); }catch(_){ } S.forEach(x=>{ const d=x.rec.durationSec||((x.rec.rr||[]).reduce((a,b)=>a+b,0)/1000); let g='';
-        try{ g=Reha.geraet(x); }catch(_){ } L.push([x.rec.startedAt.slice(0,10),h.name,g,Math.round(d/60),(x.a.stufen||[]).filter(z=>z.device!=='keines').length,'einheit'].map(q).join(';')); });
-      RehaMassnahmen.liste(h).forEach(m=>L.push([m.datum,h.name,RehaMassnahmen.name(m.art)+(m.detail?' · '+m.detail:''),m.dauerMin||'','','massnahme_ohne_gurt'].map(q).join(';'))); });
+  /* LEISTUNGSNACHWEIS (03.12.2026, Kano-Audit r1: „Leistungszeile für die Rechnung fehlt“): Die ersten sechs Spalten bleiben wie bisher.
+     Neu dahinter: laufende Einheit je Pferd, Beleg-ID (= Aufnahme-ID, genau eine Zeile je Einheit, beim erneuten Export dieselbe),
+     Halter/in, Verantwortliche/r, Leistungstext ohne Gebührennummer (die Zuordnung zur Gebührenordnung trifft der Betrieb) und der
+     SHA-256-Prüfwert der Rohreihe, mit dem sich jede Rechnungsposition auf die gemessenen Daten zurückführen lässt. */
+  async rehaCSVText(){ const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', en=typeof Sprache!=='undefined'&&Sprache.cur==='en', Z=[];
+    const leistung=en?'Monitored rehab session on the treadmill with documented settings and comparison report':'Begleitete Reha-Einheit mit Herzfrequenz-Aufzeichnung, dokumentierten Gerätestufen und Vergleichsbericht';
+    for(const h of State.horses){ let S=[]; try{ S=Reha.sitzungen(h.id); }catch(_){ } const rh=h.reha||{}, verantw=rh.verantwortlich||State.settings.vetName||'';
+      for(let i=0;i<S.length;i++){ const x=S[i], d=x.rec.durationSec||((x.rec.rr||[]).reduce((a,b)=>a+b,0)/1000); let g=''; try{ g=Reha.geraet(x); }catch(_){ }
+        Z.push({k:x.rec.startedAt+'|'+x.rec.id, z:[x.rec.startedAt.slice(0,10),h.name,g,Math.round(d/60),(x.a.stufen||[]).filter(z=>z.device!=='keines').length,'einheit',(i+1)+'/'+S.length,x.rec.id,h.owner||'',verantw,leistung,(await Pruefwert.rr(x.rec.rr))||'']}); }
+      RehaMassnahmen.liste(h).forEach(m=>Z.push({k:m.datum+'|'+(m.id||''), z:[m.datum,h.name,RehaMassnahmen.name(m.art)+(m.detail?' · '+m.detail:''),m.dauerMin||'','','massnahme_ohne_gurt','',m.id||'',h.owner||'',verantw,'','']})); }
+    Z.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
+    return ['datum;pferd;geraet;dauer_min;stufen;art;einheit;beleg_id;halter;verantwortlich;leistung;pruefwert_rr_sha256'].concat(Z.map(r=>r.z.map(q).join(';'))).join('\r\n'); },
+  async rehaCSV(){ const L=[await this.rehaCSVText()];
     const b=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Reha-Einheiten_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); },
   revenue(){
     try{ if(License.isPaid()&&!(State.settings&&State.settings.demo)&&!License.can('routeHandoff')&&License.can('reha')) return this.rehaDoku(); }catch(_){ }
