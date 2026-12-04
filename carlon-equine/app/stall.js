@@ -115,12 +115,33 @@
       const menge = opt.pferde ? new Set(opt.pferde) : null, ps = Object.values(this.plaetze).filter(p => !menge || menge.has(p.hid));
       const kandidaten = State.horses.filter(h => (menge ? menge.has(h.id) : h.onStation) && !this.plaetze[h.id]);
       const alle = ps.filter(p => p.zustand === 'laeuft').length;
-      return `<section class="panel st-panel"><div class="st-kopf"><div><span class="eyebrow">${en ? 'Overnight · recording in the strap' : 'Über Nacht · Aufnahme im Gurt'}</span><h2>${en ? 'Station monitor' : 'Stationsmonitor'}</h2>
+      return `<section class="panel st-panel">${this.eckeHTML()}<div class="st-kopf"><div><span class="eyebrow">${en ? 'Overnight · recording in the strap' : 'Über Nacht · Aufnahme im Gurt'}</span><h2>${en ? 'Station monitor' : 'Stationsmonitor'}</h2>
         <p>${en ? 'Each strap records internally; the wall shows the pulse the strap broadcasts, without a connection. In the morning, read out each strap: the record checks it bit by bit and only then clears the strap.' : 'Jeder Gurt zeichnet in sich selbst auf; die Wand zeigt den Puls, den der Gurt ohne Verbindung sendet. Morgens jeden Gurt auslesen: die Akte prüft bitgleich und leert den Gurt erst danach.'}</p>
         ${this.mitlesen() || (State.settings && State.settings.isDemo) ? '' : `<p class="st-flag" style="font-size:12.5px;opacity:.8">${en ? 'One computer follows about 5–8 straps at a time.' : 'Ein Rechner verfolgt etwa 5–8 Gurte gleichzeitig.'}</p>`}</div>
         <div class="st-start">${kandidaten.slice(0, this._alleKand ? 99 : 6).map(h => `<button class="btn primary" onclick="Stall.starten('${h.id}')">${en ? 'Start strap · ' : 'Gurt starten · '}${esc(h.name)}</button>`).join('')}${kandidaten.length > 6 && !this._alleKand ? `<button class="btn ghost" onclick="Stall._alleKand=true;Nav.refresh()">${en ? `+${kandidaten.length - 6} more horses` : `+${kandidaten.length - 6} weitere Pferde`}</button>` : ''}${ps.filter(p => p.zustand === 'fertig' && p.recId).length > 1 ? `<button class="btn" onclick="Stall.berichtDialog(${JSON.stringify(ps.filter(p => p.zustand === 'fertig' && p.recId).map(p => p.recId)).replace(/"/g, '&quot;')})">${en ? 'Round report (PDF)' : 'Sammelbericht (PDF)'}</button>` : ''}${alle > 1 ? `<button class="btn" onclick="Stall.alleAuslesen(${JSON.stringify(ps.map(p => p.hid)).replace(/"/g, '&quot;')})">${en ? 'Read out all' : 'Alle auslesen'} (${alle})</button>` : ''}</div></div>
         <div class="st-grid" id="stGrid">${ps.map(p => this.kachelHTML(p)).join('') || `<div class="st-leer">${en ? 'No strap recording yet. Admit horses to the station, then start their strap.' : 'Noch keine Gurt-Aufnahme. Pferde auf die Station aufnehmen, dann ihren Gurt starten.'}</div>`}</div>
         <div class="station-note"><span><b>${en ? 'Not an alarm system.' : 'Kein Alarmsystem.'}</b> ${en ? 'Radio dropouts are possible; a missing notice does not mean that nothing happened. Does not replace rounds.' : 'Funkabbrüche sind möglich; ein fehlender Hinweis bedeutet nicht, dass kein Ereignis vorliegt. Ersetzt keine Kontrollgänge.'}</span></div></section>`; },
+    /* ═══ ECKE + AUSHANG (04.12.2026, Flywheel: wer die Stallwand sieht, findet die App) ═══
+       STORE.pt = Provider-ID aus App Store Connect (Kampagnen-Generator). Ohne pt zählt Apple die Kampagne ct=stall nicht;
+       der Link führt trotzdem auf die App-Seite. Bis zur Store-Freigabe zeigt Apple dort „nicht verfügbar“. */
+    STORE: { id: '6782062834', pt: '', ct: 'stall' },
+    storeLink() { const s = this.STORE; return `https://apps.apple.com/app/apple-store/id${s.id}?${s.pt ? 'pt=' + s.pt + '&' : ''}ct=${s.ct}&mt=8`; },
+    eckeHTML() { const en = this.en(); return `<div class="st-marke" aria-label="Stallmonitor · CARLON Equine"><span>${en ? 'Stable monitor' : 'Stallmonitor'} · <b>CARLON Equine</b></span><button class="btn ghost" style="min-height:44px" onclick="Stall.aushang()">${en ? 'Print notice (A5)' : 'Aushang drucken (A5)'}</button></div>`; },
+    aushangHTML() { const en = this.en(), link = this.storeLink(), qr = (typeof QR !== 'undefined') ? QR.svg(link, { rand: 4 }) : '';
+      return `<!doctype html><html lang="${en ? 'en' : 'de'}"><head><meta charset="utf-8"><title>${en ? 'Stable monitor notice' : 'Aushang Stallmonitor'}</title><style>
+        @page{size:A5 portrait;margin:12mm}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Helvetica Neue",Arial,sans-serif;color:#0b1f24}
+        .k{font-size:9pt;letter-spacing:.18em;text-transform:uppercase;color:#00867a;font-weight:700}h1{font-size:22pt;line-height:1.15;margin:4mm 0 3mm}
+        p{font-size:11pt;line-height:1.45;margin:0 0 3mm}.qr{width:62mm;height:62mm;margin:6mm auto 3mm;display:block}.qr svg{width:100%;height:100%}
+        .u{font-size:8.5pt;color:#46606a;text-align:center;word-break:break-all}.f{position:fixed;bottom:0;left:0;right:0;font-size:8pt;color:#5a7080;border-top:1px solid #d5e2e8;padding-top:2mm}
+      </style></head><body><div class="k">${en ? 'Stable monitor · CARLON Equine' : 'Stallmonitor · CARLON Equine'}</div>
+        <h1>${en ? 'The pulse on this wall comes from the horses’ straps.' : 'Der Puls an dieser Wand kommt von den Gurten der Pferde.'}</h1>
+        <p>${en ? 'Each strap records the whole night in itself. In the morning the record is read out, checked bit by bit, and only then the strap is cleared.' : 'Jeder Gurt zeichnet die ganze Nacht in sich selbst auf. Morgens wird die Aufnahme ausgelesen, Bit für Bit geprüft und erst dann der Gurt geleert.'}</p>
+        <p>${en ? 'Want the same for your own horse? Scan the code for the CARLON Equine app.' : 'Das Gleiche für Ihr eigenes Pferd? Code scannen, dann kommen Sie zur App CARLON Equine.'}</p>
+        <div class="qr">${qr}</div><div class="u">${link}</div>
+        <div class="f">${en ? 'Training and observation values, no diagnosis. Not an alarm system.' : 'Trainings- und Beobachtungswerte, keine Diagnose. Kein Alarmsystem.'} · vitalkultur.com</div></body></html>`; },
+    aushang() { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;right:0;bottom:0'; document.body.appendChild(f);
+      const d = f.contentDocument; d.open(); d.write(this.aushangHTML()); d.close();
+      setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) { } setTimeout(() => f.remove(), 60000); }, 300); },
     _kachel(p) { const el = document.querySelector(`[data-stall="${p.hid}"]`); if (!el) return; const d = document.createElement('div'); d.innerHTML = this.kachelHTML(p); el.replaceWith(d.firstElementChild); },
     _neu() { const r = document.getElementById('stRunde'); if (r && this._runde) { r.innerHTML = this.html({ pferde: this._runde.pferde, zielMin: 30 }); return; }
       try { if (typeof Nav !== 'undefined' && (Nav.cur === 'station' || Nav.cur === 'detail')) Nav.refresh(); } catch (_) { } },
