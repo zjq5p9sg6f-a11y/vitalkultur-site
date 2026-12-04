@@ -2,7 +2,7 @@
    App-Shell wird precached; Fonts & Leaflet lokal gebündelt (assets/) — keine externen CDNs,
    sodass die App nach dem ersten Online-Start vollständig offline läuft.
    Gesundheitsdaten liegen in IndexedDB — der SW cached nur Programm-Assets. */
-const VERSION = 'carlon-clinic-20261204-protokoll2';
+const VERSION = 'carlon-clinic-20261204-fr1';
 /* ACHTUNG: JEDE Datei in CORE wird ausgeliefert, bis VERSION sich aendert.
    Zweimal in dieser Nacht passiert — einmal beim Livegang-Schalter, einmal bei
    krypto.js: Datei geaendert, Version vergessen, und der Browser lieferte
@@ -34,6 +34,8 @@ const CORE = [
   'asthma.js',
   'live.js',
   'qr.js',
+  'fr.js',
+  'fr-daten.js',
   'index.html',
   /* landing.html ist seit 13.08. nur noch ein Redirect-Stub auf
      /carlon-equine-visite/ — ein Redirect gehoert nicht in den Precache. */
