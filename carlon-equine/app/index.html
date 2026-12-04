@@ -364,9 +364,13 @@ body:has(#stimmeKnopf) main{padding-bottom:calc(150px + env(safe-area-inset-bott
 .reha-live .rl-feld{grid-template-columns:56px 1fr 56px;gap:10px 12px;background:var(--rl-card);border:1px solid var(--rl-hair);border-radius:22px;padding:14px 14px 14px 16px}
 .reha-live .rl-feld>span{font-size:13px;color:var(--rl-t2);font-weight:550;letter-spacing:0}
 .reha-live .rl-feld>b{font-weight:300;font-size:32px;letter-spacing:-.02em;color:var(--rl-t1)}
-.reha-live .rl-feld>button{min-width:56px;min-height:56px;border-radius:50%;border:0;background:var(--rl-card2);color:var(--rl-t1);font-size:26px;font-weight:300;line-height:1;transition:background .12s,transform .12s}
-.reha-live .rl-feld>button{display:grid;place-items:center;padding:0}.reha-live .rl-pm{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;display:block}
+.reha-live .rl-feld>button{min-width:64px;min-height:64px;border-radius:50%;border:0;background:var(--rl-card2);color:var(--rl-t1);font-size:26px;font-weight:300;line-height:1;transition:background .12s,transform .12s}
+.reha-live .rl-feld>button{display:grid;place-items:center;padding:0}.reha-live .rl-pm{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;display:block}
+.st-marke{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin:-4px 0 10px}.st-marke b{color:#3ECFB2;font-weight:700}
 .reha-live .rl-feld>button:active{background:var(--rl-press);transform:scale(.96)}
+/* 04.12.2026 Design-Audit r2 (Fable/Opus/Astra): „Aufnahme beenden“ sitzt neben „Stufe übernehmen“ → als einzige Aktion mit Warnfarbe und Abstand absetzen (Rückfrage „Nochmal tippen“ bleibt) */
+.reha-live .rl-los .btn[data-rl="fertig"]{border:1.5px solid rgba(255,138,128,.55)!important;color:#ffb4ab;background:rgba(255,138,128,.06)!important}
+.reha-live .rl-los .btn[data-rl="fertig"] .rl-unter{color:rgba(255,180,171,.75)}
 .reha-live .rl-feld>button[aria-label=umschalten]{border-radius:16px;font-size:20px;font-weight:500}
 .reha-live .rl-gurt{color:var(--rl-t2);letter-spacing:.08em}.reha-live .rl-gurtwahl b{color:var(--rl-t1)}
 .reha-live .rl-seg{display:block}.reha-live .rl-seg.breit{grid-column:1/-1}.reha-live .rl-seg>span em{font-style:normal;color:var(--rl-t3);font-weight:450}
@@ -2267,7 +2271,7 @@ header.k7 #tierPill,header.k7 .post-pill{display:none}
 <script src="hrv-vorstufe.js"></script>
 <script src="langzeit/langzeit-kern.js"></script>
 <script src="reha-kern.js"></script>
-<script src="bestand-kern.js?v=1"></script>
+<script src="bestand-kern.js?v=2"></script>
 <script src="steuerung.js?v=4"></script>
 <script src="steuerung-live.js?v=5"></script>
 <script src="vorfuehrung.js?v=2"></script>
@@ -2275,7 +2279,7 @@ header.k7 #tierPill,header.k7 .post-pill{display:none}
 <script>/* 21.11.2026 Muttersprachler-Review: „water treadmill“ ist der übliche englische Fachbegriff. Nur Anzeige in Visite; reha-kern.js (gemeinsam mit Equine) bleibt unverändert, Equine-Session informiert. */
 try{ if(window.RehaKern&&RehaKern.GERAETE&&RehaKern.GERAETE.aquatrainer) RehaKern.GERAETE.aquatrainer.en='Water treadmill'; }catch(_){}</script>
 <script src="h10-speicher.js"></script>
-<script src="stall.js?v=20261122a"></script>
+<script src="stall.js?v=20261204a"></script>
 <script src="poincare-zeit.js?v=20261122a"></script>
 <script src="carlon-formate.js?v=20261116"></script>
 <script src="asthma.js"></script>
@@ -3651,11 +3655,11 @@ const RehaLive={
   _frist(p,ms,beiAblauf){ let t; return Promise.race([p,new Promise((_,nein)=>{ t=setTimeout(()=>{ try{ beiAblauf&&beiAblauf(); }catch(_){ } nein(new Error('Zeitlimit')); },ms); })]).finally(()=>clearTimeout(t)); },
   /* Ein hängender connect() wird NICHT abgebrochen (02.12.2026, Lauf 90/25: disconnect() beim Zeitlimit warf die gerade entstehende
      Verbindung wieder ab). Derselbe Versuch bleibt offen und wird beim nächsten Durchlauf erneut abgewartet, bis der Gurt wieder wirbt. */
-  async verbinden(){ /* 02.12.2026 Serie 4: ein Versuch, der 30 s hängt, wird abgebrochen und neu gestartet (sonst blieb er für immer offen und
+  async verbinden(frist=12000){ /* 02.12.2026 Serie 4: ein Versuch, der 30 s hängt, wird abgebrochen und neu gestartet (sonst blieb er für immer offen und
        der Gerätedialog zeigte den Gurt nicht mehr an) */
     if(this._connP&&Date.now()-(this._connAb||0)>30000){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
     if(!this._connP){ this._connAb=Date.now(); const p=this._connP=this.dev.gatt.connect(); p.then(()=>{ if(this._connP===p) this._connP=null; },()=>{ if(this._connP===p) this._connP=null; }); }
-    const g=await this._frist(this._connP,12000); this._g=g;
+    const g=await this._frist(this._connP,frist); this._g=g;
     const svc=await this._frist(g.getPrimaryService('heart_rate'),8000); const c=await this._frist(svc.getCharacteristic('heart_rate_measurement'),8000);
     if(this._char&&this._charH){ try{ this._char.removeEventListener('characteristicvaluechanged',this._charH); }catch(_){ } }
     this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); await this._frist(c.startNotifications(),8000); this._char=c;
@@ -3669,13 +3673,26 @@ const RehaLive={
       /* hängenden Versuch zuerst abbrechen: solange Chrome noch verbindet, steht der Gurt nicht im Gerätedialog */
       if(this._connP){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
       const name=this.dev&&this.dev.name; const d=await navigator.bluetooth.requestDevice({filters:name?[{name}]:[{services:['heart_rate']}],optionalServices:dienste});
-      if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; } this._connP=null;
+      if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; } this._connP=null; this._wartetTipp=false;
       if(!this._wv) this.wiederverbinden(); }
     catch(e){ Toast.show(e&&e.name==='NotFoundError'?(en?'No strap selected. Moisten the strap and try again.':'Kein Gurt gewählt. Gurt anfeuchten und erneut versuchen.'):(en?'Strap not found: ':'Gurt nicht gefunden: ')+(e&&e.message||e),'warn'); } },
-  /* Funkloch (Wasser, Abstand): ohne Ende weiter versuchen, solange die Sitzung läuft. Der Gurt zeichnet im Speicher weiter. */
-  async wiederverbinden(){ if(!this.aktiv||this._wv) return; this._wv=true; this.luecken.push({abSec:this.tw(),nachSchlag:this.rr.length}); this.kopf();
-    try{ for(let i=0;this.aktiv;i++){ this._wvN=i; if(i===4) this.kopf(); await new Promise(r=>setTimeout(r,i<3?1500:3000)); try{ await this.verbinden(); const l=this.luecken[this.luecken.length-1]; if(l) l.bisSec=this.tw(); Toast.show(this.sp&&this.sp.laeuft?'Gurt wieder verbunden · die Lücke füllt der Gurtspeicher':'Gurt wieder verbunden','ok'); return; }catch(e){ try{ console.warn('[Reha] Wiederverbinden',i,e&&e.name,e&&e.message); }catch(_){ } }
-      if(i===3) Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Radio gap: the strap keeps recording in its memory. If it does not reconnect by itself, tap “Reconnect strap”.':'Funkloch: der Gurt zeichnet im Speicher weiter. Verbindet er sich nicht von selbst, „Gurt wieder verbinden“ antippen.'):(this.en()?'Strap disconnected. Check fit and moisture, then tap “Reconnect strap”.':'Gurt getrennt. Sitz und Feuchtigkeit prüfen, dann „Gurt wieder verbinden“ antippen.'),'warn'); } }
+  /* Funkloch (Wasser, Abstand). FENSTER 24 s (04.12.2026, Prüfkreis Abriss 90-40, Ursache mit Probe): hält die Seite in Chrome länger als
+     rund 30 s Verbindungsversuche zu einem stummen Gurt offen, verklemmt Web Bluetooth in dieser Seite – jedes spätere connect() hängt,
+     requestDevice öffnet keinen Dialog mehr (Mac ohne Chrome verband denselben Stick 11 ms nach der Werbung; ohne Auto-Versuche öffnete der
+     Dialog nach 40 s sofort; Neuladen löste es). Darum: nur 24 s selbst versuchen, dann den offenen Versuch abbrechen und auf einen Tipp
+     „Gurt wieder verbinden“ warten (frischer Gerätedialog, dieselbe Sitzung läuft weiter). Der Gurt zeichnet die ganze Zeit im Speicher. */
+  FENSTER_MS:24000,
+  async wiederverbinden(){ if(!this.aktiv||this._wv) return; this._wv=true; this._wartetTipp=false;
+    const l0=this.luecken[this.luecken.length-1]; if(!l0||l0.bisSec!=null) this.luecken.push({abSec:this.tw(),nachSchlag:this.rr.length}); this.kopf();
+    const t0=Date.now();
+    try{ for(let i=0;this.aktiv;i++){ this._wvN=i; if(i===4) this.kopf(); await new Promise(r=>setTimeout(r,i<3?1500:3000));
+        const rest=this.FENSTER_MS-(Date.now()-t0); if(rest<1500) break;
+        try{ await this.verbinden(Math.min(12000,rest)); const l=this.luecken[this.luecken.length-1]; if(l) l.bisSec=this.tw(); Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Strap reconnected · the strap memory fills the gap':'Gurt wieder verbunden · die Lücke füllt der Gurtspeicher'):(this.en()?'Strap reconnected':'Gurt wieder verbunden'),'ok'); return; }catch(e){ try{ console.warn('[Reha] Wiederverbinden',i,e&&e.name,e&&e.message); }catch(_){ } }
+        if(i===3) Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Radio gap: the strap keeps recording in its memory. If it does not reconnect by itself, tap “Reconnect strap”.':'Funkloch: der Gurt zeichnet im Speicher weiter. Verbindet er sich nicht von selbst, „Gurt wieder verbinden“ antippen.'):(this.en()?'Strap disconnected. Check fit and moisture, then tap “Reconnect strap”.':'Gurt getrennt. Sitz und Feuchtigkeit prüfen, dann „Gurt wieder verbinden“ antippen.'),'warn'); }
+      /* Fenster vorbei: offenen Versuch sauber beenden, nichts mehr offen halten, auf den Tipp warten */
+      if(this.aktiv){ if(this._connP){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; } this._wartetTipp=true;
+        try{ console.warn('[Reha] Wiederverbinden: Fenster vorbei, warte auf Tipp'); }catch(_){ }
+        Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Strap still silent (water, distance). It keeps recording. Tap “Reconnect strap” as soon as the horse is out of the water.':'Gurt noch stumm (Wasser, Abstand). Er zeichnet weiter. „Gurt wieder verbinden“ antippen, sobald das Pferd aus dem Wasser ist.'):(this.en()?'Strap still silent. Tap “Reconnect strap”.':'Gurt noch stumm. „Gurt wieder verbinden“ antippen.'),'warn'); } }
     finally{ this._wv=false; this.kopf(); } },
   schlag(v){ const fl=v.getUint8(0); let i=1; const hr=(fl&1)?v.getUint16(i,true):v.getUint8(i); i+=(fl&1)?2:1; if(fl&8) i+=2;
     /* Grenzen wie der Kanon (CarlonCore, PolarH10PSFTP.absurd*): nur < 200 oder > 12 000 ms ist absurd – AV-Block 2. Grades bleibt erhalten */
@@ -3970,7 +3987,7 @@ const RehaLive={
     k.innerHTML=`<div class="rl-hf ${alt?'alt':''}">${this.hrNow!=null&&!alt?this.hrNow:'–'}<small>bpm</small></div><div class="rl-zeit"><b>${this.mmss(this.tw())}</b><span>${this.en()?'recording time':'Aufnahmedauer'}</span></div><div class="rl-zeit"><b>${this.log.length?this.mmss(s):'–'}</b><span>${this.en()?'stage time':'Stufendauer'}</span></div><div class="rl-zeit"><b>${fmt0(this.rr.length)}</b><span>${this.en()?'beats':'Schläge'}</span></div>
       ${hin?`<div class="rl-hin" id="rlHinweis">${esc(hin)}${alt?` · <b>${en?'no signal':'kein Signal'}</b>`:''}</div>`:''}
       <div class="rl-sp" id="rlSpeicher" data-zustand="${this.sp&&this.sp.laeuft?'an':(this.spText?'info':'aus')}">${this.sp&&this.sp.laeuft&&!this.spText?`<i></i>${this.en()?'Strap memory records in parallel':'Gurtspeicher zeichnet parallel auf'}${this._wv?' · '+(this.en()?'radio gap, nothing is lost':'Funkloch, nichts geht verloren'):''}`:esc(this.spText||(this.en()?'Starting strap memory …':'Gurtspeicher wird gestartet …'))}</div>
-      ${this._wv&&(this._wvN||0)>=4&&this.aktiv?`<div class="rl-spfrage"><button class="btn primary" data-rl="neuverbinden" style="min-height:56px;font-size:16px">${en?'Reconnect strap':'Gurt wieder verbinden'}</button><span style="font-size:12.5px;color:var(--text-dim);line-height:1.45">${en?'Nothing is lost: the strap records in its memory. Bring the horse within a few metres (out of the water), then tap. If the strap is not in the list yet, cancel and tap again in a few seconds.':'Es geht nichts verloren: der Gurt zeichnet im Speicher weiter. Pferd auf wenige Meter heranholen (aus dem Wasser), dann antippen. Steht der Gurt noch nicht in der Liste, abbrechen und in ein paar Sekunden erneut antippen.'}</span></div>`:''}
+      ${((this._wv&&(this._wvN||0)>=4)||this._wartetTipp)&&this.aktiv?`<div class="rl-spfrage"><button class="btn primary" data-rl="neuverbinden" style="min-height:56px;font-size:16px">${en?'Reconnect strap':'Gurt wieder verbinden'}</button><span style="font-size:12.5px;color:var(--text-dim);line-height:1.45">${en?'Nothing is lost: the strap records in its memory. Bring the horse within a few metres (out of the water), then tap. If the strap is not in the list yet, cancel and tap again in a few seconds.':'Es geht nichts verloren: der Gurt zeichnet im Speicher weiter. Pferd auf wenige Meter heranholen (aus dem Wasser), dann antippen. Steht der Gurt noch nicht in der Liste, abbrechen und in ein paar Sekunden erneut antippen.'}</span></div>`:''}
       ${this.nurLiveFrage&&!this.start?`<div class="rl-spfrage"><button class="btn primary" data-rl="spneu">${en?'Try strap memory now':'Gurtspeicher jetzt erneut versuchen'}</button><button class="btn" data-rl="nurlive">${en?'Record without strap memory (live only)':'Ohne Gurtspeicher aufnehmen (nur live)'}</button></div>`:''}`; },
   zeichnen(){
     let o=document.getElementById('rehaLive'); if(!o){ o=document.createElement('div'); o.id='rehaLive'; o.className='reha-live'; document.body.appendChild(o);
