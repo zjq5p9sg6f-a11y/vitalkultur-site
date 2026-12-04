@@ -1394,6 +1394,10 @@
      ═══════════════════════════════════════════════════════════════════════ */
 
   const HRVVorstufe = {
+    /* Kanonische RMSSD/SDNN fürs ganze Web (R&D 03.12.2026, kern-tor P1 Swift=Web |Δ| 0 ms):
+       alle anderen Stellen der Visite rufen diese beiden, statt eigene Formeln zu führen. */
+    rmssd(rrs, auslassen) { return rmssdOhne(rrs, auslassen || new Set()); },
+    sdnn(rrs, auslassen) { return sdnnOhne(rrs, auslassen || new Set()); },
     // Haupteinstieg
     analysiere: analysiere,
     abbruchGrund: abbruchGrund,

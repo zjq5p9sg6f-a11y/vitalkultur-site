@@ -936,7 +936,7 @@ const HAUS={ appImStore:false, appUrl:'https://carlon.app' };
   <div class="room" id="roomLine"></div>
     <div class="field">
       <label for="horse" data-i18n="horseLabel">Name des Pferds</label>
-      <input id="horse" type="text" placeholder="z. B. Mistral" data-i18n-ph="horsePh" autocomplete="off" spellcheck="false">
+      <input id="horse" type="text" placeholder="z. B. Beispielpferd" data-i18n-ph="horsePh" autocomplete="off" spellcheck="false">
     </div>
     <!-- GEFÜHRTES RUHEPROTOKOLL (13.11.2026, Gemini Runde 1 + Recherche 13-04: Haltung/Umgebung beeinflussen
          die Ruhe-HRV – erst gleiche Bedingungen machen zwei Aufnahmen vergleichbar). Zwei Tipps, landen im Datensatz. -->
@@ -1424,7 +1424,7 @@ de:{
  freiTitle:'Ruhe-HRV beim Pferd messen mit Polar H10 | CARLON Messstation',
  roomLabel:'Verbindungscode:',
  horseLabel:'Name des Pferds',
- horsePh:'z. B. Mistral',
+ horsePh:'z. B. Beispielpferd',
  connect:'Polar H10 verbinden',
  /* Gezielte Anforderung der Praxis (#a=…) — ersetzt readyH1/readySub */
  anfrageH1:'Deine Tierärztin bittet um eine Messung',
@@ -1630,7 +1630,7 @@ en:{
  freiTitle:'Measure resting HRV in horses with Polar H10 | CARLON measuring station',
  roomLabel:'Connection code:',
  horseLabel:'Horse’s name',
- horsePh:'e.g. Mistral',
+ horsePh:'e.g. Sample horse',
  connect:'Connect Polar H10',
  anfrageH1:'Your vet is asking for a recording',
  anfrageSub:'They asked specifically for a recording of {x}. Fit the strap. The station does the rest.',
@@ -4019,9 +4019,12 @@ function onDrop(){
   if(rb){ rb.classList.remove('hidden'); rb.disabled=false; rb.textContent=t('reconn'); }
   /* Selbst wiederverbinden (17.11.2026): dreht sich das Pferd, schattet der Körper den Funk oft nur Sekunden ab. Fünf
      Versuche mit wachsendem Abstand; der Knopf bleibt für Hand-Versuche. Die Lücke zählt wie bisher ehrlich mit. */
+  /* 02.12.2026: Ein Versuch zählt nur, wenn er wirklich startet. Läuft noch einer (Knopf gesperrt), kurz warten statt
+     den Zähler zu verbrauchen: vorher verbrauchte ein hängender connect() alle fünf Versuche. */
   if(!S.autoReconnect){ S.autoReconnect=true; let n=0;
     const versuch=()=>{ if(S.stopped || !S.abrissBeginn || n>=5){ S.autoReconnect=false; return; }
-      n++; if(rb && !rb.disabled) rb.click(); setTimeout(versuch, 2000*n); };
+      if(rb && rb.disabled){ setTimeout(versuch, 1000); return; }
+      n++; if(rb) rb.click(); setTimeout(versuch, Math.min(2000*n, 8000)); };
     setTimeout(versuch,1500); }
 }
 
@@ -4033,11 +4036,15 @@ $('#btnReconnect').addEventListener('click', async ()=>{
   if(S.stopped || !S.device) return;
   const rb=$('#btnReconnect');
   rb.disabled=true; rb.textContent=t('reconnAktiv');
+  /* 02.12.2026 (Befund Equine, H10-Stick im Funkabriss): gatt.connect() kommt in Chrome bei stummem Gurt nie zurück.
+     Ohne Frist blieb der Knopf gesperrt und kein weiterer Versuch lief. Jetzt 10 s Frist, danach den hängenden Aufbau
+     abbrechen (disconnect) und den Knopf freigeben. Probe: werkstatt werkzeuge/pruefbrowser/messen-wiederverbinden-probe.mjs. */
+  const frist=(pr,ms)=>Promise.race([pr,new Promise((_,nein)=>setTimeout(()=>nein(new Error('frist')),ms))]);
   try{
-    const server=await S.device.gatt.connect();
-    const svc=await server.getPrimaryService('heart_rate');
-    S.hrChar=await svc.getCharacteristic('heart_rate_measurement');
-    await S.hrChar.startNotifications();
+    const server=await frist(S.device.gatt.connect(),10000);
+    const svc=await frist(server.getPrimaryService('heart_rate'),10000);
+    S.hrChar=await frist(svc.getCharacteristic('heart_rate_measurement'),10000);
+    await frist(S.hrChar.startNotifications(),10000);
     S.hrChar.addEventListener('characteristicvaluechanged', onBeat);
     if(S.abrissBeginn){ S.abrissSek=(S.abrissSek||0)+Math.round((Date.now()-S.abrissBeginn)/1000); S.abrissBeginn=null; }
     S.letzterSchlagMs=Date.now();          /* Totmannschalter nicht sofort feuern lassen */
@@ -4046,6 +4053,8 @@ $('#btnReconnect').addEventListener('click', async ()=>{
     $('#liveSub').textContent=t('reconnZurueck');
     $('#btnStop').textContent=t('stop');
   }catch(e){
+    if(e && e.message==='frist'){ try{ S.device.gatt.disconnect(); }catch(_){} }
+    if(S.stopped) return;
     rb.disabled=false; rb.textContent=t('reconn');
     $('#liveSub').textContent=t('reconnFehl');
   }
@@ -4452,7 +4461,9 @@ function finish(){
      sonst war der Aufwand fuer den Besitzer unsichtbar — und ein unsichtbares
      Ergebnis wird weder uebergeben noch weitergezeigt.                     */
   $('#belegBody').classList.remove('hidden');
-  $('.share').classList.remove('hidden');
+  /* 02.12.2026: Der Teilen-Block (.share) wurde am 24.11. (d7a0bf5) entfernt; die Zeile hier
+     blieb stehen, warf in finish() und liess jedes Ergebnis unsichtbar. Probe: werkstatt
+     werkzeuge/pruefbrowser/messen-probe.mjs. */
   if(praxisModus){ const pn=(_gemerkt&&_gemerkt.name)||(meinePraxen[0]&&meinePraxen[0].name)||t('icsPraxis'); $('#pmHinweis').innerHTML=t('pmHinweis').replace('{p}','<b>'+esc(pn)+'</b>'); }
   // Zustand aus einem vorherigen Fehlversuch zuruecknehmen: sonst bleibt
   // "Senden" gesperrt, obwohl diese Aufnahme in Ordnung ist.

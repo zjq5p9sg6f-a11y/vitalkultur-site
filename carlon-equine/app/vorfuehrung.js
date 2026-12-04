@@ -74,7 +74,7 @@
 @media(max-width:820px){.vf-grid{grid-template-columns:1fr}}
 .vf-box{background:rgba(255,255,255,.025);border:1px solid var(--border-faint);border-radius:16px;padding:16px}
 .vf-quelle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);margin-bottom:12px}
-.vf-sim{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--amber);border:1px solid var(--amber);border-radius:6px;padding:3px 7px}
+.vf-sim{flex:0 0 auto;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#c9d1cf;border:1px solid rgba(201,209,207,.55);border-radius:6px;padding:3px 7px}
 .vf-punkt{width:9px;height:9px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 var(--good);animation:vfPuls 1.4s infinite}
 @keyframes vfPuls{0%{box-shadow:0 0 0 0 rgba(63,224,164,.6)}70%{box-shadow:0 0 0 8px rgba(63,224,164,0)}100%{box-shadow:0 0 0 0 rgba(63,224,164,0)}}
 .vf-wert{display:flex;justify-content:space-between;align-items:baseline;padding:10px 0;border-top:1px solid var(--border-faint);gap:10px}
@@ -91,6 +91,7 @@
 @keyframes vfEin{from{opacity:0;transform:translateY(6px) scale(.96)}to{opacity:1;transform:none}}
 .vf-log{margin-top:12px;font-size:12px;color:var(--text-dim);display:grid;gap:4px;max-height:96px;overflow:hidden}
 .vf-roh{margin-top:12px;border-top:1px solid var(--border-faint);padding-top:10px}
+.vf-roh summary{cursor:pointer;font-size:12px;color:var(--text-dim);min-height:32px;display:flex;align-items:center}
 .vf-roh small{display:block;color:var(--text-dim);font-size:11px;margin-bottom:5px;letter-spacing:.04em;text-transform:uppercase}
 .vf-roh code{display:block;font-family:var(--font-mono,ui-monospace,monospace);font-size:11px;line-height:1.5;color:var(--cyan);background:rgba(0,0,0,.35);border:1px solid var(--border-faint);border-radius:8px;padding:8px 10px;word-break:break-all;transition:background .4s}
 .vf-roh code.neu{background:rgba(0,200,180,.16)}
@@ -144,8 +145,8 @@
           <h2>${E(A.name[0], A.name[1])}: ${E('so kommen die Werte aus der Steuerung', 'how the values arrive from the controller')}</h2></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="vf-x" onclick="Vorfuehrung.wahl()">${E('Anderes Gerät', 'Other equipment')}</button><button class="vf-x" onclick="Vorfuehrung.zu()">${E('Schließen', 'Close')}</button></div></div>
         <div class="vf-grid">
-          <div class="vf-box"><div class="vf-quelle"><span class="vf-sim">${E('Simulation', 'Simulation')}</span><span>${E('Beispielwerte, keine echte Verbindung', 'Example values, no real connection')}<br><small style="color:var(--text-dim)">${E('So meldet sich', 'This is how it reports:')} ${A.quelle} · ${E('Visite liest nur', 'Visite only reads')}</small></span></div>
-            ${werte}<div class="vf-roh"><small>${E('Nachricht der Steuerung', 'Controller message')}</small><code id="vfRoh">–</code></div><div class="vf-log" id="vfLog"></div></div>
+          <div class="vf-box"><div class="vf-quelle"><span class="vf-sim">${E('Simulation', 'Simulation')}</span><span>${E('Beispielwerte, keine echte Verbindung', 'Example values, no real connection')}<br><small style="color:var(--text-dim)">${E('Visite liest die Werte nur, sie steuert das Gerät nie.', 'Visite only reads the values, it never controls the device.')}</small></span></div>
+            ${werte}<details class="vf-roh"><summary>${E('Für Techniker: Nachricht der Steuerung', 'For technicians: controller message')}</summary><small>${A.quelle}</small><code id="vfRoh">–</code></details><div class="vf-log" id="vfLog"></div></div>
           <div class="vf-box"><div class="vf-hf"><b id="vfHf">–</b><span>${E('Schläge/min · Polar H10', 'bpm · Polar H10')}<br><small id="vfSig" style="color:var(--text-dim)"></small></span><span class="vf-uhr" id="vfUhr">00:00</span></div>
             <svg class="vf-svg" id="vfSvg" viewBox="0 0 700 220" role="img" aria-label="${E('Herzfrequenz im Verlauf der Einheit', 'Heart rate over the session')}"></svg>
             <div class="vf-stufen" id="vfStufen"></div></div>

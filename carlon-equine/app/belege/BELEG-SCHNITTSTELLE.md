@@ -20,4 +20,4 @@ Schließt die Grenze aus `siegel.js`: Eine gekündigte Praxis kann mit der letzt
 
 ## Probe (node --test belege/beleg.test.mjs): 7/7 grün
 B1 Belegzeit statt Absenderzeit · **B2 nach Lizenzende verweigert** (Siegel allein: „geprueft“) · B3 Kulanz · B4 kopierter Beleg · B5 Abweichung > 24 h · B6 Fälschung und geänderte Zeit · B7 keine Pferdedaten in der Anfrage.
-Kontrollprobe: Mit entfernter Ablaufprüfung wird B2 rot. Die 28 bestehenden Siegel-Tests bleiben grün.
+Kontrollprobe: Mit entfernter Ablaufprüfung wird B2 rot. Die 21 bestehenden Siegel-Tests bleiben grün (zusammen 28).
