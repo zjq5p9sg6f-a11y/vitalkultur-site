@@ -3570,7 +3570,7 @@ const Reha={
         <div class="rh-qr" style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:12px"><div style="width:72px;background:#fff;border-radius:8px;padding:4px">${qrM}</div><div>Aufgezeichnet und ausgewertet mit CARLON Equine Visite.</div></div></div></div>`);
     } else {
       let qr=''; try{ qr=QR.svg('https://vitalkultur.com/carlon-equine/app/messen.html',{hell:'#ffffff',dunkel:'#04303a'}); }catch(_){ }
-      seiten[1]+=`<div class="rh-qr"><div style="width:76px;background:#fff;border-radius:8px;padding:4px">${qr}</div><div>Die Einordnung macht Ihre Tierärztin oder Ihr Tierarzt. Zwischen den Einheiten können Sie Ihr Pferd zu Hause in Ruhe messen: kostenlose CARLON Messstation im Browser.</div></div>`;
+      seiten[1]+=`<div class="rh-qr"><div style="width:76px;background:#fff;border-radius:8px;padding:4px">${qr}</div><div>${enK?'Your vet makes the assessment. Between sessions you can measure your horse at rest at home: free CARLON measuring station in the browser.':'Die Einordnung macht Ihre Tierärztin oder Ihr Tierarzt. Zwischen den Einheiten können Sie Ihr Pferd zu Hause in Ruhe messen: kostenlose CARLON Messstation im Browser.'}<div style="margin-top:4px;font-size:10px;opacity:.75">${enK?'Check number of this recording':'Prüfnummer dieser Aufnahme'}: <code>${esc(String(sha||'').slice(0,12))}</code></div></div></div>`;
     }
     $('#printArea').innerHTML=this._stil(dunkel)+seiten.map((x,i)=>`<section class="rh-seite"><div class="rh-inh">${x}</div>${fuss(i+1,seiten.length)}</section>`).join('');
     this._einpassen();
