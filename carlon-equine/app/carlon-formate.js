@@ -115,20 +115,19 @@
       if (n.endsWith('.carlon')) {
         let j; try { j = JSON.parse(text(await inflateRaw(u8))); } catch (e) { j = JSON.parse(text(u8)); }
         if (!j || j.format !== 'carlon-equine-uebergabe') return { erkannt: false, grund: 'Keine CARLON-Übergabe' };
+        if (!j.pferd || !j.pferd.id || !Array.isArray(j.sitzungen)) return { erkannt: false, grund: 'CARLON-Übergabe unvollständig (Pferd oder Sitzungen fehlen)' };
         const p = j.pferd || {};
         /* Rundlauf 2/4 (04.12.2026): das Paket bleibt verlustfrei erhalten – je Sitzung die App-Felder, die die Visite noch
            nicht selbst auswertet (Stufen, Rohsiegel, Herzfrequenz-Proben, Notizen, Anhänge), je Pferd Einrichtung, Protokoll,
            Ereignisse und Pferdedaten. Additiv: bestehende Auswertung unverändert, die .carlon kann daraus wieder entstehen. */
         const paket = { format: j.format, version: j.version, erstellt: j.erstellt || null, einrichtung: j.einrichtung || null,
                         protokoll: j.protokoll || null, ereignisse: j.ereignisse || {}, pferd: j.pferd || null };
-        const BEHALTEN = ['aquaStages', 'rohSiegel', 'hrSamples', 'notes', 'attachments', 'subjectId', 'subjectNameAtTime', 'geraet'];
         const raws = (j.sitzungen || []).filter(s => Array.isArray(s.rrIntervalsMs) && s.rrIntervalsMs.length)
           .map(s => { const r = aufnahme(s.rrIntervalsMs, { pferdId: p.id || s.subjectId, name: p.name || s.subjectNameAtTime,
             art: p.species, rasse: p.breed, id: s.id, start: s.startedAt, ende: s.endedAt, intent: s.intent,
             quelle: 'CARLON Equine · Übergabe', datei: name });
-            const c = { id: s.id || null }; for (const k of BEHALTEN) if (s[k] !== undefined) c[k] = s[k];
-            const rest = {}; for (const k of Object.keys(s)) if (!(k in c) && !['rrIntervalsMs', 'id', 'startedAt', 'endedAt', 'intent'].includes(k)) rest[k] = s[k];
-            c.weitere = rest;   /* alles Übrige wörtlich, damit nichts still verloren geht */
+            /* die ganze Sitzung wörtlich außer der Schlagfolge (die liegt bitgleich in rec.rr) – so entsteht sie beim Schreiben wieder */
+            const c = Object.assign({}, s); delete c.rrIntervalsMs;
             r.carlon = c; r.carlonPaket = paket; return r; });
         return { erkannt: raws.length > 0, format: 'carlon', raws,
                  kontext: { einrichtung: (j.einrichtung || {}).name || null, protokoll: (j.protokoll || {}).title || null,
@@ -187,7 +186,44 @@
     return { erkannt: false };
   }
 
-  const api = { lesen, carlonCSV, zipEintraege, VERSION: '2026-11-16' };
+  /* ── .carlon SCHREIBEN (Rundlauf 3/4, 04.12.2026) ─────────────────────────────────────────────────────────────
+     Baut das EquineUebergabePaket der App (EquineUebergabe.swift) aus dem, was die Visite gespeichert hat: Paketfelder aus
+     horse.carlonPaket, Sitzungen aus rec.carlon (wörtlich) + rec.rr (bitgleich). Einheiten, die in der Visite entstanden sind,
+     bekommen die Felder einer App-Sitzung; Gerätestufen aus dem Stufenprotokoll (reha.log) als aquaStages.
+     Rückgabe: Uint8Array (JSON, raw deflate) wie die App sie schreibt. */
+  function zeitIso(v) { if (v == null) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); }
+  function uuid() { return (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID().toUpperCase() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)).toUpperCase(); }
+  function stufenAusLog(log, start) {
+    return (log || []).map(x => ({ id: uuid(), tRelativeSec: x.startSec, geraeteart: x.device,
+      speedKmh: x.speedKmh ?? x.speed ?? null, waterHeight: x.waterHeight ?? x.wasser ?? null, waterTempC: x.waterTempC ?? x.temp ?? null,
+      inclinePct: x.inclinePct ?? x.steigung ?? null }));
+  }
+  function sitzungAusRec(rec, pferd) {
+    if (rec.carlon && typeof rec.carlon === 'object') return Object.assign({}, rec.carlon, { rrIntervalsMs: rec.rr.slice() });
+    const startMs = Date.parse(rec.startedAt), dauer = rec.durationSec ?? rec.rr.reduce((a, b) => a + b, 0) / 1000;
+    const s = { id: uuid(), subjectId: pferd.id, subjectNameAtTime: pferd.name, intent: rec.intent || 'rest',
+      startedAt: zeitIso(rec.startedAt), endedAt: isNaN(startMs) ? null : new Date(startMs + dauer * 1000).toISOString(),
+      rrIntervalsMs: rec.rr.slice(), hrSamples: rec.rr.map(r => Math.round(60000 / r)),
+      notes: 'CARLON Equine Visite' + (rec.erfasstVon && rec.erfasstVon.name ? ' · ' + rec.erfasstVon.name : '') };
+    if (rec.reha && Array.isArray(rec.reha.log) && rec.reha.log.length) s.aquaStages = stufenAusLog(rec.reha.log, startMs);
+    return s;
+  }
+  function paketBauen(horse, recs) {
+    const P = horse.carlonPaket || {};
+    const pferd = P.pferd || { id: uuid(), name: horse.name, species: 'horse', breed: horse.breed || null };
+    return { format: 'carlon-equine-uebergabe', version: P.version || 1, erstellt: new Date().toISOString(),
+      einrichtung: P.einrichtung || { name: '', zusatz: '', kontakt: '', partner: '' },
+      pferd, protokoll: P.protokoll || null,
+      sitzungen: recs.filter(r => Array.isArray(r.rr) && r.rr.length).map(r => sitzungAusRec(r, pferd)),
+      ereignisse: P.ereignisse || {} };
+  }
+  async function schreiben(horse, recs) {
+    const json = new TextEncoder().encode(JSON.stringify(paketBauen(horse, recs)));
+    const st = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(st).arrayBuffer());
+  }
+
+  const api = { lesen, schreiben, paketBauen, carlonCSV, zipEintraege, VERSION: '2026-12-04' };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.CarlonFormate = api;
 })(typeof window !== 'undefined' ? window : globalThis);
