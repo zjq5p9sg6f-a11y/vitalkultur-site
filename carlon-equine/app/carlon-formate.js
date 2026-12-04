@@ -193,29 +193,48 @@
      Rückgabe: Uint8Array (JSON, raw deflate) wie die App sie schreibt. */
   function zeitIso(v) { if (v == null) return null; const d = new Date(v); return isNaN(d) ? null : d.toISOString(); }
   function uuid() { return (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID().toUpperCase() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16)).toUpperCase(); }
-  function stufenAusLog(log, start) {
-    return (log || []).map(x => ({ id: uuid(), tRelativeSec: x.startSec, geraeteart: x.device,
-      speedKmh: x.speedKmh ?? x.speed ?? null, waterHeight: x.waterHeight ?? x.wasser ?? null, waterTempC: x.waterTempC ?? x.temp ?? null,
-      inclinePct: x.inclinePct ?? x.steigung ?? null }));
+  /* Wie EquineSessionImporter.stufen(aus:) der App: startSec → tRelativeSec, device → geraeteart (unbekannt → sonstiges +
+     Bezeichnung), alle übrigen Schlüssel heißen in Visite-Log und AquaStageMarker gleich (EquineRehaKatalog.felder + note). */
+  const GERAETE = ['keines', 'laufband', 'aquatrainer', 'vibration', 'fuehranlage', 'solarium', 'solekammer', 'handfuehren',
+                   'longe', 'reiten', 'wasser', 'anwendung', 'paddock', 'sonstiges'];
+  function stufenAusLog(log) {
+    return (log || []).filter(x => x && typeof x.startSec === 'number' && isFinite(x.startSec) && x.startSec >= 0).map(x => {
+      const m = { id: uuid(), tRelativeSec: x.startSec };
+      if (typeof x.device === 'string') { if (GERAETE.includes(x.device)) m.geraeteart = x.device; else { m.geraeteart = 'sonstiges'; m.bezeichnung = x.device; } }
+      /* Visite schreibt „reverse“, die App heißt das Feld „rueckwaerts“ (Rundlauf 4/4: sonst verlor die App die Richtung) */
+      const NAME = { reverse: 'rueckwaerts' };
+      for (const k of Object.keys(x)) if (k !== 'startSec' && k !== 'device' && x[k] != null && !((NAME[k] || k) in m)) m[NAME[k] || k] = x[k];
+      return m;
+    }).sort((a, b) => a.tRelativeSec - b.tRelativeSec);
   }
   function sitzungAusRec(rec, pferd) {
     if (rec.carlon && typeof rec.carlon === 'object') return Object.assign({}, rec.carlon, { rrIntervalsMs: rec.rr.slice() });
     const startMs = Date.parse(rec.startedAt), dauer = rec.durationSec ?? rec.rr.reduce((a, b) => a + b, 0) / 1000;
-    const s = { id: uuid(), subjectId: pferd.id, subjectNameAtTime: pferd.name, intent: rec.intent || 'rest',
+    /* Absichten der App (EquineFoundation.SessionIntent); Visite-eigene Werte → „other“, Originalwert in den Notizen */
+    const ABSICHT = ['rest', 'warmup', 'training', 'competition', 'recovery', 'veterinary', 'nightObservation', 'other'];
+    const absicht = ABSICHT.includes(rec.intent) ? rec.intent : (rec.reha ? 'training' : 'other');
+    const s = { id: uuid(), subjectId: pferd.id, subjectNameAtTime: pferd.name, intent: absicht,
       startedAt: zeitIso(rec.startedAt), endedAt: isNaN(startMs) ? null : new Date(startMs + dauer * 1000).toISOString(),
       rrIntervalsMs: rec.rr.slice(), hrSamples: rec.rr.map(r => Math.round(60000 / r)),
-      notes: 'CARLON Equine Visite' + (rec.erfasstVon && rec.erfasstVon.name ? ' · ' + rec.erfasstVon.name : '') };
-    if (rec.reha && Array.isArray(rec.reha.log) && rec.reha.log.length) s.aquaStages = stufenAusLog(rec.reha.log, startMs);
+      notes: 'CARLON Equine Visite' + (rec.erfasstVon && rec.erfasstVon.name ? ' · ' + rec.erfasstVon.name : '')
+        + (rec.intent && !ABSICHT.includes(rec.intent) ? ' · Zweck: ' + rec.intent : ''), attachments: [] };
+    if (rec.reha && Array.isArray(rec.reha.log) && rec.reha.log.length) s.aquaStages = stufenAusLog(rec.reha.log);
     return s;
   }
+  /* Pflichtfelder der App-Typen (Swift-Decoder, Rundlauf 4/4): EquineSubject {id, name, species, createdAt, updatedAt,
+     disciplines, chronicConditions, currentMedications}, EquineRehaProtocol {id, subjectId, title, startedAt, createdAt,
+     updatedAt, sessionIds}. Fehlen sie, lehnt die App die Datei ab (Probe 04.12.: keyNotFound 'disciplines'). */
   function paketBauen(horse, recs) {
-    const P = horse.carlonPaket || {};
-    const pferd = P.pferd || { id: uuid(), name: horse.name, species: 'horse', breed: horse.breed || null };
-    return { format: 'carlon-equine-uebergabe', version: P.version || 1, erstellt: new Date().toISOString(),
-      einrichtung: P.einrichtung || { name: '', zusatz: '', kontakt: '', partner: '' },
-      pferd, protokoll: P.protokoll || null,
-      sitzungen: recs.filter(r => Array.isArray(r.rr) && r.rr.length).map(r => sitzungAusRec(r, pferd)),
-      ereignisse: P.ereignisse || {} };
+    const P = horse.carlonPaket || {}, jetzt = new Date().toISOString();
+    const pferd = P.pferd || { id: uuid(), name: horse.name || 'Pferd', species: 'horse', breed: horse.breed || undefined,
+      createdAt: zeitIso(horse.createdAt) || jetzt, updatedAt: jetzt, disciplines: [], chronicConditions: [], currentMedications: [] };
+    const sitzungen = recs.filter(r => Array.isArray(r.rr) && r.rr.length).map(r => sitzungAusRec(r, pferd));
+    const protokoll = P.protokoll || { id: uuid(), subjectId: pferd.id, title: 'Reha · CARLON Equine Visite',
+      startedAt: sitzungen.map(s => s.startedAt).filter(Boolean).sort()[0] || jetzt, createdAt: jetzt, updatedAt: jetzt,
+      sessionIds: sitzungen.map(s => s.id) };
+    return { format: 'carlon-equine-uebergabe', version: P.version || 1, erstellt: jetzt,
+      einrichtung: P.einrichtung || { name: '', zusatz: '', kontakt: '', partner: '', geraete: [] },
+      pferd, protokoll, sitzungen, ereignisse: P.ereignisse || {} };
   }
   async function schreiben(horse, recs) {
     const json = new TextEncoder().encode(JSON.stringify(paketBauen(horse, recs)));
