@@ -117,7 +117,7 @@
     zu(still) { clearInterval(this._t); this._t = null; const b = document.getElementById('vfBg'); if (b) b.remove(); if (this._esc) document.removeEventListener('keydown', this._esc); this._esc = null; },
     /* Einstieg: Gerät wählen */
     wahl() {
-      const k = (id, txt) => `<button class="vf-g" onclick="Vorfuehrung.start('${id}')"><span class="vf-sym">${SYMBOL[id]}</span><b>${E(ABLAUF[id].name[0], ABLAUF[id].name[1])}</b><span>${txt}</span><i>${E('Einheit ansehen ▸', 'Watch a session ▸')}</i></button>`;
+      const k = (id, txt) => `<button class="vf-g" onclick="Vorfuehrung.start('${id}')"><span class="vf-sym">${window.CarlonSymbol ? CarlonSymbol.frei(id, 56) : SYMBOL[id]}</span><b>${E(ABLAUF[id].name[0], ABLAUF[id].name[1])}</b><span>${txt}</span><i>${E('Einheit ansehen ▸', 'Watch a session ▸')}</i></button>`;
       this.huelle(`<div class="vf-k"><div><span class="eyebrow">${E('Reha-Demo · Beispieleinheit im Zeitraffer', 'Rehab demo · example session in time-lapse')}</span>
         <h2>${E('An welchem Gerät trainieren Ihre Pferde?', 'Which equipment do your horses train on?')}</h2></div>
         <button class="vf-x" onclick="Vorfuehrung.zu()">${E('Zur Akte', 'To the record')}</button></div>
