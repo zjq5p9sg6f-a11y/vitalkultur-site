@@ -2282,7 +2282,7 @@ try{ if(window.RehaKern&&RehaKern.GERAETE&&RehaKern.GERAETE.aquatrainer) RehaKer
 <script src="h10-speicher.js"></script>
 <script src="stall.js?v=20261204a"></script>
 <script src="poincare-zeit.js?v=20261122a"></script>
-<script src="carlon-formate.js?v=20261116"></script>
+<script src="carlon-formate.js?v=20261204"></script>
 <script src="asthma.js"></script>
 <script src="krypto.js"></script>
 <script src="qr.js"></script>
@@ -4335,6 +4335,9 @@ const Normalizer = {
       /* Reha (20.11.2026): Rohmarken der Gerätestufen im Format der iOS-App (Forschungs-JSON 2.0). Gespeichert wird NUR die
          Rohmarke; Stufenwerte entstehen bei jeder Ansicht neu aus rr (Regel „rückwirkend besser“). */
       reha: Array.isArray(sess.deviceSettingsLog)&&sess.deviceSettingsLog.length?{log:sess.deviceSettingsLog.filter(x=>x&&typeof x.startSec==='number'&&typeof x.device==='string').slice(0,200)}:null,
+      /* Rundlauf .carlon 2/4 (04.12.2026): App-Felder der Sitzung und das Paket je Pferd unverändert mitnehmen. */
+      carlon: (raw.carlon&&typeof raw.carlon==='object')?raw.carlon:null,
+      carlonPaket: (raw.carlonPaket&&typeof raw.carlonPaket==='object')?raw.carlonPaket:null,
       metrics, rr,
       clinical:{
         colic: ci.acuteColic||null,
@@ -5675,6 +5678,10 @@ const Importer = {
       if(n.breed)horse.breed=n.breed; if(n.age)horse.age=n.age; if(n.baselineRMSSD)horse.baselineRMSSD=n.baselineRMSSD;
       await DB.put('horses',horse);
     }
+    /* Rundlauf .carlon 2/4: Einrichtung, Protokoll, Ereignisse, Pferdedaten der Übergabe am Pferd (neuere Übergabe ersetzt). */
+    if(n.carlonPaket && (!horse.carlonPaket || String(n.carlonPaket.erstellt||'')>=String(horse.carlonPaket.erstellt||''))){
+      horse.carlonPaket=n.carlonPaket; await DB.put('horses',horse);
+    }
     // Dublette?
     const recId='r_'+Math.abs(hashStr(horse.id+n.recId)).toString(36);
     if(State.recordings.some(r=>r.id===recId)) return {dup:true,horseId:horse.id,triage:{level:'stable'}};
@@ -5683,6 +5690,7 @@ const Importer = {
     const rec={
       id:recId, horseId:horse.id, startedAt:n.startedAt, durationSec:n.durationSec, beatCount:n.beatCount,
       intent:n.intent, kontext:n.kontext||null, reha:n.reha||null, metrics:n.metrics, triage, clinical:n.clinical, device:n.device,
+      carlon:n.carlon||null,   /* Rundlauf .carlon 2/4: Stufen, Rohsiegel, HF-Proben, Notizen, übrige App-Felder */
       /* VOLLE Schlagfolge (05.11.2026). Bis heute blieb ueber 2000 Schlaegen nur jeder
          n-te — jede Pferdeaufnahme ueber ~50 min. Spektrum, Poincaré („jeder Punkt ein
          Schlag gegen den naechsten"), SampEn und Verteilung liefen dann auf Werten, die

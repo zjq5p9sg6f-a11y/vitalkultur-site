@@ -116,10 +116,20 @@
         let j; try { j = JSON.parse(text(await inflateRaw(u8))); } catch (e) { j = JSON.parse(text(u8)); }
         if (!j || j.format !== 'carlon-equine-uebergabe') return { erkannt: false, grund: 'Keine CARLON-Übergabe' };
         const p = j.pferd || {};
+        /* Rundlauf 2/4 (04.12.2026): das Paket bleibt verlustfrei erhalten – je Sitzung die App-Felder, die die Visite noch
+           nicht selbst auswertet (Stufen, Rohsiegel, Herzfrequenz-Proben, Notizen, Anhänge), je Pferd Einrichtung, Protokoll,
+           Ereignisse und Pferdedaten. Additiv: bestehende Auswertung unverändert, die .carlon kann daraus wieder entstehen. */
+        const paket = { format: j.format, version: j.version, erstellt: j.erstellt || null, einrichtung: j.einrichtung || null,
+                        protokoll: j.protokoll || null, ereignisse: j.ereignisse || {}, pferd: j.pferd || null };
+        const BEHALTEN = ['aquaStages', 'rohSiegel', 'hrSamples', 'notes', 'attachments', 'subjectId', 'subjectNameAtTime', 'geraet'];
         const raws = (j.sitzungen || []).filter(s => Array.isArray(s.rrIntervalsMs) && s.rrIntervalsMs.length)
-          .map(s => aufnahme(s.rrIntervalsMs, { pferdId: p.id || s.subjectId, name: p.name || s.subjectNameAtTime,
+          .map(s => { const r = aufnahme(s.rrIntervalsMs, { pferdId: p.id || s.subjectId, name: p.name || s.subjectNameAtTime,
             art: p.species, rasse: p.breed, id: s.id, start: s.startedAt, ende: s.endedAt, intent: s.intent,
-            quelle: 'CARLON Equine · Übergabe', datei: name }));
+            quelle: 'CARLON Equine · Übergabe', datei: name });
+            const c = { id: s.id || null }; for (const k of BEHALTEN) if (s[k] !== undefined) c[k] = s[k];
+            const rest = {}; for (const k of Object.keys(s)) if (!(k in c) && !['rrIntervalsMs', 'id', 'startedAt', 'endedAt', 'intent'].includes(k)) rest[k] = s[k];
+            c.weitere = rest;   /* alles Übrige wörtlich, damit nichts still verloren geht */
+            r.carlon = c; r.carlonPaket = paket; return r; });
         return { erkannt: raws.length > 0, format: 'carlon', raws,
                  kontext: { einrichtung: (j.einrichtung || {}).name || null, protokoll: (j.protokoll || {}).title || null,
                             ereignisse: j.ereignisse || {} },
