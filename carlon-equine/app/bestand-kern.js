@@ -13,7 +13,7 @@ const BestandKern={
     ['plz','PLZ',['plz','postleitzahl','zip','postcode']],
     ['ort','Ort',['ort','wohnort','stadt','city','town','gemeinde']],
     ['breed','Rasse',['rasse','breed']],
-    ['clinicPMS','Patienten-Nr. (Praxissoftware)',['patientennummer','patientennr','patientenid','patnr','tiernummer','tiernr','pmsid','id','nr','nummer']],
+    ['clinicPMS','Patienten-Nr. (Praxissoftware)',['patientennummer','patientennr','patientenid','patnr','patientid','patientno','patientnumber','patientnr','patnumber','patno','patid','tiernummer','tiernr','pmsid','id','nr','nummer']],
     ['ueln','UELN',['ueln','lebensnummer']],
     ['microchip','Mikrochip',['chip','mikrochip','transponder','microchip','chipnummer']],
     ['passport','Equidenpass-Nr.',['pass','equidenpass','passnummer','passnr','passport']],
