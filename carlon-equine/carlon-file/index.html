@@ -12,7 +12,7 @@
 <meta property="og:type" content="article"><meta property="og:site_name" content="Vitalkultur">
 <meta property="og:title" content="CARLON Equine .carlon file: contents, format, opening"><meta property="og:description" content="What a .carlon file from CARLON Equine contains, which apps open it and how it is built: JSON, DEFLATE-compressed, format version 1.">
 <meta property="og:url" content="https://vitalkultur.com/carlon-equine/carlon-file/">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "What is a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "A handover file from the CARLON Equine iPhone app. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file."}}, {"@type": "Question", "name": "How do I open a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "With CARLON Equine on the iPhone or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record."}}, {"@type": "Question", "name": "Can I read a .carlon file without the app?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The content is JSON, compressed with DEFLATE per RFC 1951 without a zlib header. The Python command on this page turns it into readable JSON."}}, {"@type": "Question", "name": "Does the file contain personal details?", "acceptedAnswer": {"@type": "Answer", "text": "It contains the details entered in the app about the horse and the facility. These can include the owner's name, the stable, contact details and free-text notes. If GPS was recorded, it also contains the GPS track and can therefore allow conclusions about the stable and the training location."}}, {"@type": "Question", "name": "Which format version applies?", "acceptedAnswer": {"@type": "Answer", "text": "Version 1, recognisable by \"format\": \"carlon-equine-uebergabe\" and \"version\": 1 in the unpacked JSON."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "What is a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "A handover file from the CARLON Equine app for iPhone and iPad. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file."}}, {"@type": "Question", "name": "How do I open a .carlon file?", "acceptedAnswer": {"@type": "Answer", "text": "With CARLON Equine on iPhone or iPad or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record."}}, {"@type": "Question", "name": "Can I read a .carlon file without the app?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The content is JSON, compressed with DEFLATE per RFC 1951 without a zlib header. The Python command on this page turns it into readable JSON."}}, {"@type": "Question", "name": "Does the file contain personal details?", "acceptedAnswer": {"@type": "Answer", "text": "It contains the details entered in the app about the horse and the facility. These can include the owner's name, the stable, contact details and free-text notes. If GPS was recorded, it also contains the GPS track and can therefore allow conclusions about the stable and the training location."}}, {"@type": "Question", "name": "Which format version applies?", "acceptedAnswer": {"@type": "Answer", "text": "Version 1, recognisable by \"format\": \"carlon-equine-uebergabe\" and \"version\": 1 in the unpacked JSON."}}]}</script>
 <style>
 @font-face{font-family:Jost;src:url(/fonts/jost-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{--bg:#060708;--k:#0e1012;--t:#f1efe9;--t2:#b9bfc4;--t3:#8a949c;--c:#3ECFB2;--r:rgba(255,255,255,.12)}
@@ -40,22 +40,22 @@ summary{cursor:pointer;font-weight:500}details p{margin:8px 0 0}
 
 <div class="eb">File format · .carlon</div>
 <h1>The .carlon file: <em>horse, recordings and protocol in one file.</em></h1>
-<p class="lead">A .carlon file is created when you export a handover in the CARLON Equine iPhone app. It contains the details entered in the app about the horse and the facility, plus the recordings and the treatment or rehab protocol. CARLON Equine Visite opens it.</p>
+<p class="lead">A .carlon file is created when you export a handover in the CARLON Equine app for iPhone and iPad. It contains the details entered in the app about the horse and the facility, plus the recordings and the treatment or rehab protocol. CARLON Equine Visite opens it.</p>
 
 <h2>What the file contains</h2>
 <div class="raster">
-  <div><b>Facility</b><span>Name, subtitle, contact, partners, logo and devices.</span></div>
+  <div><b>Facility</b><span>Name, name addition, contact, partners, logo and devices.</span></div>
   <div><b>Horse</b><span>The details entered in the app about the horse.</span></div>
   <div><b>Protocol</b><span>The treatment or rehab protocol.</span></div>
   <div><b>Sessions</b><span>For each recording the RR intervals in milliseconds, start and end, the purpose of the recording, your notes and, if recorded, the GPS track.</span></div>
   <div><b>Events</b><span>The markers you set during a recording.</span></div>
 </div>
 
-<h2>Which apps open it</h2>
+<h2>How to open it</h2>
 <div class="raster">
-  <div><b>CARLON Equine (iPhone)</b><span>Exports and opens .carlon files.</span></div>
+  <div><b>CARLON Equine (iPhone, iPad)</b><span>Exports and opens .carlon files.</span></div>
   <div><b>CARLON Equine Visite (browser)</b><span>Reads the file and imports RR intervals, horse and times into the record.</span></div>
-  <div><b>Without an app</b><span>The format is documented. The command below turns it into readable JSON.</span></div>
+  <div><b>Without an app</b><span>The structure is described on this page. The command below turns it into readable JSON.</span></div>
 </div>
 
 <h2>Technical structure</h2>
@@ -64,18 +64,17 @@ summary{cursor:pointer;font-weight:500}details p{margin:8px 0 0}
 <tr><th>Content</th><td>JSON, compressed with DEFLATE (RFC 1951, no zlib header). Uncompressed JSON is accepted when reading as well.</td></tr>
 <tr><th>Format identifier</th><td><code>"format": "carlon-equine-uebergabe"</code>, <code>"version": 1</code></td></tr>
 <tr><th>Type identifier (Apple UTI)</th><td><code>com.janrohwedder.carlon-equine-uebergabe</code>, conforms to <code>public.data</code></td></tr>
-<tr><th>Name in iOS</th><td>CARLON Equine Übergabe</td></tr>
 <tr><th>MIME type</th><td>No MIME type of its own is declared.</td></tr>
 </table></div>
 <p>Unpack the file into readable JSON (Python 3, no extra packages):</p>
-<pre>python3 -c &quot;import zlib,json,sys; print(json.dumps(json.loads(zlib.decompress(open(sys.argv[1],&#x27;rb&#x27;).read(),-15)),indent=1,ensure_ascii=False))&quot; handover.carlon</pre>
+<pre>python3 -c &quot;import zlib,json,sys; b=open(sys.argv[1],&#x27;rb&#x27;).read(); b=b if b.lstrip()[:1]==b&#x27;{&#x27; else zlib.decompress(b,-15); print(json.dumps(json.loads(b),indent=1,ensure_ascii=False))&quot; handover.carlon</pre>
 
 <h2>Personal details</h2>
-<p>The file contains the details entered in the app about the horse and the facility. These can include the owner&#x27;s name, the stable, the facility&#x27;s contact details and your free-text notes. If GPS was recorded during a session, the file also contains the GPS track. It can therefore allow conclusions about the stable and the training location. Only pass the file on to people who need it to care for the horse.</p>
+<p>The file contains the details entered in the app about the horse and the facility. These can include the owner&#x27;s name, the stable, the facility&#x27;s contact details and your free-text notes. If GPS was recorded for a recording, the file also contains the GPS track. It can therefore allow conclusions about the stable and the training location. Only pass the file on to people who need it to care for the horse.</p>
 
 <h2>Frequently asked questions</h2>
-<details><summary>What is a .carlon file?</summary><p>A handover file from the CARLON Equine iPhone app. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file.</p></details>
-<details><summary>How do I open a .carlon file?</summary><p>With CARLON Equine on the iPhone or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record.</p></details>
+<details><summary>What is a .carlon file?</summary><p>A handover file from the CARLON Equine app for iPhone and iPad. It bundles facility, horse, protocol, recordings with RR intervals and the markers you set into one file.</p></details>
+<details><summary>How do I open a .carlon file?</summary><p>With CARLON Equine on iPhone or iPad or with CARLON Equine Visite in the browser. Visite imports RR intervals, horse and times into the record.</p></details>
 <details><summary>Can I read a .carlon file without the app?</summary><p>Yes. The content is JSON, compressed with DEFLATE per RFC 1951 without a zlib header. The Python command on this page turns it into readable JSON.</p></details>
 <details><summary>Does the file contain personal details?</summary><p>It contains the details entered in the app about the horse and the facility. These can include the owner&#x27;s name, the stable, contact details and free-text notes. If GPS was recorded, it also contains the GPS track and can therefore allow conclusions about the stable and the training location.</p></details>
 <details><summary>Which format version applies?</summary><p>Version 1, recognisable by &quot;format&quot;: &quot;carlon-equine-uebergabe&quot; and &quot;version&quot;: 1 in the unpacked JSON.</p></details>
