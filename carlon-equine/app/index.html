@@ -15794,6 +15794,8 @@ const DatumsFelder={
   muster(typ){ const e=this.en(); return typ==='time'?(e?'h:mm AM':'hh:mm'):typ==='date'?(e?'mm/dd/yyyy':'tt.mm.jjjj'):(e?'mm/dd/yyyy, h:mm AM':'tt.mm.jjjj, hh:mm'); },
   spiegeln(inp){ if(inp.dataset.dfSpiegel||!inp.isConnected) return; inp.dataset.dfSpiegel='1'; const typ=inp.type;
     const t=document.createElement('input'); t.type='text'; t.className=inp.className; t.style.cssText=inp.style.cssText; t.placeholder=this.muster(typ);
+    /* Aussehen vom nativen Feld übernehmen (dessen Stil hängt oft an input[type=time] und greift beim Textfeld nicht): Probe 05.12. zeigte ein weißes Feld */
+    try{ const cs=getComputedStyle(inp); ['background','backgroundColor','color','border','borderRadius','padding','font','fontSize','fontWeight','fontFamily','letterSpacing','height','boxSizing','fontVariantNumeric'].forEach(k=>{ if(!t.style[k]) t.style[k]=cs[k]; }); t.style.width=Math.max(64,Math.round(inp.getBoundingClientRect().width||0)-28)+'px'; t.style.colorScheme=cs.colorScheme; }catch(_){ }
     t.inputMode=typ==='time'?'numeric':'text'; t.autocomplete='off'; t.setAttribute('aria-label',inp.getAttribute('aria-label')||inp.title||this.muster(typ)); t.dataset.dfFuer=typ;
     const neu=()=>{ t.value=this.zeigen(typ,inp.value); t.removeAttribute('aria-invalid'); };
     const uebernehmen=()=>{ const v=this.lesen(typ,t.value); if(v===null){ t.setAttribute('aria-invalid','true'); return; } t.removeAttribute('aria-invalid'); if(v!==inp.value){ inp.value=v; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); } neu(); };
