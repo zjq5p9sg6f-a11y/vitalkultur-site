@@ -130,13 +130,56 @@
     for (let k = 1; k < reihe.length; k++) for (const f of Object.keys(reihe[k - 1].w)) if (reihe[k].w[f] == null) reihe[k].w[f] = reihe[k - 1].w[f];
     const innen = reihe.filter(x => x.sec >= -5 && x.sec <= dauerSec + 5);
     const gleich = (a, b) => Object.keys(FELDER).every(f => (a[f] == null && b[f] == null) || (a[f] != null && b[f] != null && Math.abs(a[f] - b[f]) < FELDER[f].schwelle));
+    const flach = (bis) => { const fen = innen.filter((y) => y.sec > bis - haltSec && y.sec <= bis);
+      if (fen.length < 3) return true;
+      return Object.keys(FELDER).every((f) => { const pk = fen.filter((y) => y.w[f] != null); if (pk.length < 3) return true;
+        const mt = pk.reduce((q, y) => q + y.sec, 0) / pk.length, mv = pk.reduce((q, y) => q + y.w[f], 0) / pk.length;
+        const sxx = pk.reduce((q, y) => q + (y.sec - mt) ** 2, 0); if (!sxx) return true;
+        const st = pk.reduce((q, y) => q + (y.sec - mt) * (y.w[f] - mv), 0) / sxx; return Math.abs(st) * haltSec < FELDER[f].schwelle / 4; }); };
     const log = []; let akt = null, kand = null;
     for (const x of innen) {
       if (!akt) { akt = x; log.push(x); continue; }
       if (gleich(x.w, akt.w)) { kand = null; delete akt.ende; continue; }   /* kurzer Ausreißer: Stufe läuft weiter */
       if (akt.ende == null) akt.ende = x.sec;   /* erste Abweichung = Ende der Stufe (23.11.2026), Übergang zählt nicht mit */
       if (!kand || !gleich(x.w, kand.w)) kand = x;
+      /* Bestätigt wird ein Kandidat erst, wenn er STEHT (05.12.2026, Matrix-Probe: 120/180-s-Füllrampe ergab bis 11 statt 6
+         Stufen): Steigung über das Haltefenster × haltSec < ¼ Schwelle je Feld. Eine langsame Rampe bleibt so Übergang. */
+      if (x.sec - kand.sec >= haltSec && !flach(x.sec)) continue;
       if (x.sec - kand.sec >= haltSec || x === innen[innen.length - 1]) { akt = kand; log.push(kand); kand = null; }
+    }
+    /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
+       Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
+       Stufe. Der Wechselbeginn war die erste Abweichung über der Schwelle – bei langsamer Rampe bis 15 s zu spät. Jetzt: der
+       letzte Punkt, der noch eng (¼ Schwelle) am Median der alten Stufe lag. */
+    const median = (a) => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+    for (let i = 0; i < log.length; i++) {
+      const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
+      const pkt = innen.filter((x) => x.sec >= log[i].sec && x.sec < bis);
+      if (!pkt.length) continue;
+      const w = {}; for (const f of Object.keys(log[i].w)) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) w[f] = Math.round(m * 10) / 10; }
+      log[i] = Object.assign({}, log[i], { w });
+      if (log[i].ende != null) {
+        const eng = (x) => Object.keys(w).every((f) => x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
+        const vor = innen.filter((x) => x.sec >= log[i].sec && x.sec < log[i].ende);
+        let k = vor.length - 1; while (k >= 0 && !eng(vor[k])) k--;
+        if (k >= 0 && k + 1 < vor.length) log[i].ende = vor[k + 1].sec;
+      }
+    }
+    /* Rampe (Wasser füllt/läuft ab): Beginn = Schnitt der Anstiegsgeraden (Punkte zwischen 20 und 80 % des Wechsels) mit dem
+       alten Niveau. Nur, wenn die Gerade zum Wechsel passt und der Schnitt höchstens 30 s vor dem bisherigen Beginn liegt. */
+    for (let i = 0; i + 1 < log.length; i++) {
+      if (log[i].ende == null) continue;
+      const a = log[i].w, b = log[i + 1].w;
+      const f = Object.keys(FELDER).filter((k) => a[k] != null && b[k] != null).sort((x, y) => Math.abs(b[y] - a[y]) / FELDER[y].schwelle - Math.abs(b[x] - a[x]) / FELDER[x].schwelle)[0];
+      if (!f) continue; const d = b[f] - a[f]; if (Math.abs(d) < 2 * FELDER[f].schwelle) continue;
+      const tr = innen.filter((x) => x.sec >= log[i].ende - 30 && x.sec <= log[i + 1].sec && x.w[f] != null)
+        .filter((x) => { const q = (x.w[f] - a[f]) / d; return q >= 0.2 && q <= 0.8; });
+      if (tr.length < 4) continue;
+      const n = tr.length, mt = tr.reduce((s, x) => s + x.sec, 0) / n, mv = tr.reduce((s, x) => s + x.w[f], 0) / n;
+      const sxx = tr.reduce((s, x) => s + (x.sec - mt) ** 2, 0), sxy = tr.reduce((s, x) => s + (x.sec - mt) * (x.w[f] - mv), 0);
+      if (!sxx) continue; const st = sxy / sxx; if (!(st * d > 0)) continue;
+      const t0 = mt + (a[f] - mv) / st;
+      if (t0 >= log[i].ende - 30 && t0 <= log[i].ende + 1 && t0 > log[i].sec) log[i].ende = Math.round(t0);
     }
     while (log.length && log[0].w.speedKmh != null && log[0].w.speedKmh < 0.3 && geraet !== 'vibration') log.shift();   // Stillstand vor der ersten Stufe = Ruhe-Referenz, keine Stufe
     return { reihe: innen.length, ausserhalb: reihe.length - innen.length,
