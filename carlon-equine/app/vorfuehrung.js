@@ -11,7 +11,7 @@
 
   /* Ablauf je Gerät: [ab Sekunde, Werte der Steuerung, Ziel-Herzfrequenz, Name der Phase] */
   const ABLAUF = {
-    aquatrainer: { name: ['Aquatrainer', 'Aqua trainer'], quelle: 'Siemens LOGO! 8.4 · MQTT', felder: ['speed', 'wasser', 'temp'], ruhe: 36, schritte: [
+    aquatrainer: { name: ['Aquatrainer', 'Aqua trainer'], quelle: ['Siemens LOGO! 8.4 → Bluetooth-Gateway', 'Siemens LOGO! 8.4 → Bluetooth gateway'], felder: ['speed', 'wasser', 'temp'], ruhe: 36, schritte: [
       [0, { speed: 0, wasser: 0, temp: 18.0 }, 36, ['Ruhe-Referenz', 'Resting reference']],
       [120, { speed: 0, wasser: 40, temp: 18.0, rampe: 150 }, 40, ['Wasser 40 cm, Band steht', 'Water 40 cm, belt stopped']],
       [330, { speed: 4.5, wasser: 40, temp: 18.0 }, 62, ['Schritt 4,5 km/h, 40 cm', 'Walk 4.5 km/h, 40 cm']],
@@ -19,7 +19,7 @@
       [900, { speed: 5.5, wasser: 55, temp: 18.0, rampe: 60 }, 80, ['Schritt 5,5 km/h, 55 cm', 'Walk 5.5 km/h, 55 cm']],
       [1200, { speed: 3.5, wasser: 40, temp: 18.0, rampe: 60 }, 58, ['Auslauf 3,5 km/h, 40 cm', 'Cool-down 3.5 km/h, 40 cm']],
       [1380, { speed: 0, wasser: 0, temp: 18.0, rampe: 120 }, 42, ['Erholung, Wasser abgelassen', 'Recovery, water drained']]], ende: 1560, luecke: [960, 985] },
-    laufband: { name: ['Laufband', 'Treadmill'], quelle: 'Siemens S7-1200 · Webserver', felder: ['speed', 'steigung'], ruhe: 34, schritte: [
+    laufband: { name: ['Laufband', 'Treadmill'], quelle: ['Siemens S7-1200 → Bluetooth-Gateway', 'Siemens S7-1200 → Bluetooth gateway'], felder: ['speed', 'steigung'], ruhe: 34, schritte: [
       [0, { speed: 0, steigung: 0 }, 34, ['Ruhe-Referenz', 'Resting reference']],
       [180, { speed: 6.0, steigung: 0 }, 58, ['Schritt, eben', 'Walk, flat']],
       [480, { speed: 6.0, steigung: 4 }, 70, ['Schritt, 4 % Steigung', 'Walk, 4 % incline']],
@@ -146,7 +146,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="vf-x" onclick="Vorfuehrung.wahl()">${E('Anderes Gerät', 'Other equipment')}</button><button class="vf-x" onclick="Vorfuehrung.zu()">${E('Schließen', 'Close')}</button></div></div>
         <div class="vf-grid">
           <div class="vf-box"><div class="vf-quelle"><span class="vf-sim">${E('Simulation', 'Simulation')}</span><span>${E('Beispielwerte, keine echte Verbindung', 'Example values, no real connection')}<br><small style="color:var(--text-dim)">${E('Visite liest die Werte nur, sie steuert das Gerät nie.', 'Visite only reads the values, it never controls the device.')}</small></span></div>
-            ${werte}<details class="vf-roh"><summary>${E('Für Techniker: Nachricht der Steuerung', 'For technicians: controller message')}</summary><small>${A.quelle}</small><code id="vfRoh">–</code></details><div class="vf-log" id="vfLog"></div></div>
+            ${werte}<details class="vf-roh"><summary>${E('Für Techniker: Nachricht der Steuerung', 'For technicians: controller message')}</summary><small>${E(...A.quelle)}</small><code id="vfRoh">–</code></details><div class="vf-log" id="vfLog"></div></div>
           <div class="vf-box"><div class="vf-hf"><b id="vfHf">–</b><span>${E('Schläge/min · Polar H10', 'bpm · Polar H10')}<br><small id="vfSig" style="color:var(--text-dim)"></small></span><span class="vf-uhr" id="vfUhr">00:00</span></div>
             <svg class="vf-svg" id="vfSvg" viewBox="0 0 700 220" role="img" aria-label="${E('Herzfrequenz im Verlauf der Einheit', 'Heart rate over the session')}"></svg>
             <div class="vf-stufen" id="vfStufen"></div></div>

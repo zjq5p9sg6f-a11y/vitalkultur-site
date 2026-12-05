@@ -38,8 +38,8 @@ ul{padding-left:20px}li{margin:4px 0;color:var(--t2)}li b{color:var(--t)}
 <div class="kopf"><a class="marke" href="/carlon-equine-visite/reha/en/">CARLON · EQUINE VISITE</a><span><a href="/carlon-equine-visite/reha/en/#hersteller">← For equipment manufacturers</a> · <a href="/carlon-equine-visite/geraetedatei/" hreflang="de" lang="de">Deutsch</a></span></div>
 
 <div class="eb">Controller data · file and live</div>
-<h1>Your controller file, <em>taken into Visite.</em></h1>
-<p class="lead">Drop a log file from your treadmill, aqua trainer or horse walker here. You immediately see which columns Visite recognises and which stages it creates. The file stays on your device; nothing is uploaded.</p>
+<h1>Your controller file, <em>taken into Visite.</em></h1>
+<p class="lead">Drop a log file from your treadmill, aqua trainer or horse walker here. You immediately see which columns Visite recognises and which stages it creates. The file stays on your device; nothing is uploaded.</p>
 
 <div class="zone" id="zone" role="button" tabindex="0" aria-label="Choose a file or drop it here">
   <b>Drop a file here or tap</b><span>CSV or TXT, e.g. from a data log, panel export or Excel</span>
@@ -50,65 +50,62 @@ ul{padding-left:20px}li{margin:4px 0;color:var(--t2)}li b{color:var(--t)}
 <div class="erg" id="erg" hidden>
   <div class="karte"><h3 id="eTitel"></h3><div id="eInfo"></div></div>
   <div class="karte"><h3>Columns</h3><div class="tw"><table id="eSp"></table></div></div>
-  <div class="karte"><h3 id="eStT">Detected stages</h3><div class="tw"><table id="eSt"></table></div><p id="eHin" style="color:var(--t3);font-size:14px;margin:10px 0 0"></p></div>
+  <div class="karte"><h3 id="eStT">Detected stages</h3><div class="tw"><table id="eSt"></table></div><p id="eHin" style="color:var(--t3);font-size:14px;margin:10px 0 0"></p></div>
 </div>
 
-<h2>How it works for the facility</h2>
+<h2>How it works for the facility</h2>
 <div class="raster">
   <div><b>1 · Get the file</b><span>From the operator panel, the controller web server or a USB stick, after the session.</span></div>
   <div><b>2 · Add it to the record</b><span>Under the rehab session tap “Import controller log” and choose the file. Check the mapping the first time.</span></div>
   <div><b>3 · Done</b><span>Visite remembers the profile per device. After that one tap is enough; manual entry remains as a fallback.</span></div>
 </div>
 
-<h2>For manufacturers: the open format</h2>
-<p style="color:var(--t2);margin:0 0 12px">Visite reads many file formats itself. For a new export, this format is best: one row per second, semicolon, decimal point, UTF-8.</p>
+<h2>For manufacturers: the open format</h2>
+<p style="color:var(--t2);margin:0 0 12px">Visite reads many file formats itself. For a new export, this format is best: one row per second, semicolon, decimal <span class=nw>point, UTF-8.</span></p>
 <pre>schema_version;machine_id;session_id;timestamp;elapsed_s;speed_kmh;incline_pct;water_depth_cm;water_temp_c
 1.0;aquatrainer-1;session-001;2026-11-23T09:05:00Z;300;4.5;0.0;40.0;18.0</pre>
 <ul>
-  <li><b>timestamp</b> with time zone (Z or +01:00); alternatively the controller date and time or seconds from start.</li>
-  <li><b>speed_kmh</b> belt speed in km/h, <b>incline_pct</b> incline in percent (not degrees), <b>water_depth_cm</b> water depth above the belt surface, <b>water_temp_c</b> in °C.</li>
-  <li>Missing value: empty field, never 0. No names of horses, owners or customers in the file.</li>
-  <li>Visite also recognises other column names, comma as decimal separator, m/s, mph or °F.</li>
+  <li><b>timestamp</b> with time zone (Z or +01:00); alternatively the controller date and time or seconds from start.</li>
+  <li><b>speed_kmh</b> belt speed in km/h, <b>incline_pct</b> incline in percent (not degrees), <b>water_depth_cm</b> water depth above the belt surface, <b>water_temp_c</b> in °C.</li>
+  <li>Missing value: empty field, never 0. No names of horses, owners or customers in the file.</li>
+  <li>Visite also recognises other column names, comma as decimal separator, m/s, mph or °F.</li>
 </ul>
 
-<h2>Live, every second</h2>
-<p style="color:var(--t2);margin:0 0 12px">If your controller or a gateway outputs the values continuously, for example a Siemens S7 through its web server or a LOGO! 8.4 through MQTT, Visite takes them during the session and creates the stages itself once new values hold for 30 seconds. Set it up in the recording under “Live values from the controller”: choose the route, enter the address, “Connect and test”. Incoming values appear with a suggested meaning; one tap saves it for the device.</p>
-<div class="raster">
-  <div><b>Network address</b><span>Visite polls an address on the facility network every second, e.g. <code>http://192.168.0.10/werte.json</code>. The response needs the headers <code>Access-Control-Allow-Origin: https://vitalkultur.com</code> and <code>Access-Control-Allow-Private-Network: true</code>. Chrome and Edge ask once whether Visite may access the local network.</span></div>
-  <div><b>MQTT</b><span>The controller publishes to a broker on site (LOGO! 8.4 supports general MQTT brokers). Visite reads via encrypted WebSocket, e.g. <code>wss://broker.facility.local:8884</code>, with a certificate; the browser does not allow unencrypted <code>ws://</code> from the web version. Enter the topic the LOGO! publishes to. Run the broker with user accounts inside the protected machine network.</span></div>
+<h2>Live, every second</h2>
+<p style="color:var(--t2);margin:0 0 12px">If a gateway outputs the values continuously over Bluetooth, Visite takes them during the session and creates the stages itself once new values hold for 30 seconds. Set it up in the recording under “Live values from the controller”: “Connect and test”. Incoming values appear with a suggested meaning; one tap saves it for the device. The equipment manufacturer builds such a gateway to the open CARLON profile; we provide a reference implementation on request.</p>
+<p style="color:var(--t2);margin:0 0 12px"><b>Not live:</b> network address, MQTT and the S7 web server. Visite only connects to fixed addresses; devices on the facility network are not among them. With these routes the stages come from the log file if the manufacturer has set it up; otherwise the team taps them in.</p>
+<div class="raster" style="grid-template-columns:1fr">
   <div><b>Bluetooth</b><span>Only Chrome or Edge on Android and desktop; Safari, iPhone and iPad do not support Bluetooth in the browser. A gateway with the open CARLON profile 1.0: service <code>c4a7a000-5e2d-4f1c-9b6a-0e1e9a5c0001</code>, value with notification <code>c4a7a001-…0001</code>, content as text.</span></div>
 </div>
 <pre>{"speed_kmh": 4.8, "incline_pct": 2.0, "water_depth_cm": 40, "water_temp_c": 18.5}
 speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 <ul>
-  <li>Both notations work, including nested JSON and your own names; you check the mapping during setup.</li>
-  <li>Visite only calls read methods: polling over the network, a subscription for MQTT, notifications for Bluetooth. This is enforced technically by the rights in the controller (read-only user) and a separate machine network.</li>
-  <li>The strap keeps recording the heartbeats. If the live connection drops, the recording stays complete and the stages can be added from the file.</li>
+  <li>Both notations work, including nested JSON and your own names; you check the mapping during setup.</li>
+  <li>Visite only connects to the gateway you choose in the browser’s selection window, only subscribes to its notifications and writes no values. It sends nothing to the controller. Profile 1.0 does not require pairing; what the gateway offers and whether it accepts writes is decided by the manufacturer.</li>
+  <li>The strap keeps recording the heartbeats. If the live connection drops, the recording stays complete and the stages can be added from the file.</li>
 </ul>
 <div class="raster" style="grid-template-columns:1fr;margin-top:14px"><div style="border-color:rgba(62,207,178,.45)"><b>Making it work together</b><span>If connecting your controller does not work right away, or you have another idea such as a different route or additional values, we work out the solution with you. An example file or a short capture of the live values is enough to start.</span></div></div>
 
-<h2>Siemens LOGO!, S7 and other controllers</h2>
+<h2>Siemens LOGO!, S7 and other controllers</h2>
 <ul>
-  <li><b>LOGO! 8</b>: a data log function block writes CSV with timestamps to the microSD card; record values every second (Siemens states at least 500 ms). From LOGO! 8.4 the data log can be downloaded through the built-in web server.</li>
-  <li><b>S7-1200</b>: DataLogCreate and DataLogWrite create a CSV; download it through the controller web server.</li>
-  <li><b>S7-1200 from firmware V4.5 and S7-1500 live</b>: Visite reads through the controller Web API (JSON-RPC, HTTPS only; login with a user that may only read variables, then the variables, e.g. <code>"Treadmill".Speed</code>). The controller certificate must be accepted once in the browser or replaced with your own. Where facility IT does not allow this, use the read gateway.</li>
-  <li><b>LOGO! 8.4 live</b>: the LOGO! publishes to an MQTT broker on site; Visite reads the LOGO! format (state.reported) directly. If the controller sends integers, e.g. 48 for 4.8 km/h, set the factor 0.1 during setup.</li>
-  <li><b>LOGO! 8.1 to 8.3 and other controllers with Modbus TCP, live</b>: a browser cannot read Modbus itself. The <a href="../carlon-lesegateway.py" download>CARLON read gateway</a> (one file, Python 3, no extra packages) runs on a computer on the facility network, reads the configured registers only with the read functions 03 and 04 (open source, about 140 lines) and provides them at <code>http://&lt;computer&gt;:8090/werte.json</code>. In Visite choose “Network address”. Which values are in which registers is defined by the equipment manufacturer. Program comments are in German.</li>
-  <li><b>Other manufacturers</b>: controllers that output MQTT or JSON over HTTP are set up via MQTT or the network address; Visite suggests the mapping of the values and you check it once. Controllers with Modbus TCP use the read gateway.</li>
-  <li>Visite only reads. It controls nothing and does not interfere with the emergency stop or safety chain. Changes to the controller program are the responsibility of the equipment manufacturer.</li>
+  <li><b>LOGO! 8</b>: a data log function block writes CSV with timestamps to the microSD card; record values every second (Siemens states at least 500 ms). From LOGO! 8.4 the data log can be downloaded through the built-in web server.</li>
+  <li><b>S7-1200</b>: DataLogCreate and DataLogWrite create a CSV; download it through the controller web server.</li>
+  <li><b>Live via the S7 web server or MQTT</b>: not usable in Visite (see above). A browser cannot read <b>Modbus</b> at all. The stages come from the data log. If you need the values live, a Bluetooth gateway with the CARLON profile is the route; talk to us.</li>
+  <li><b>Other manufacturers</b>: controllers that write a data log as CSV work as above; Visite suggests the column mapping and you check it once. Live through a Bluetooth gateway with the CARLON profile.</li>
+  <li>Visite only reads. It controls nothing and does not interfere with the emergency stop or safety chain. Changes to the controller program are the responsibility of the equipment manufacturer.</li>
 </ul>
-<h2 id="it">For facility IT and manufacturers</h2>
+<h2 id="it">For facility IT and manufacturers</h2>
 <div style="overflow-x:auto"><table>
-<tr><th style="text-align:left">Topic</th><th style="text-align:left">How it is</th></tr>
-<tr><td><b>Browser</b></td><td>Measuring, Bluetooth and live values: Chrome or Edge on desktop or Android. Safari, iPhone and iPad: view records and reports, no measuring.</td></tr>
-<tr><td><b>Data path</b></td><td>Values go from the controller, the broker or the read gateway directly into the browser on site. They do not go to any Vitalkultur server.</td></tr>
-<tr><td><b>Network</b></td><td>Controller in a separate machine network. The measuring device only needs access to the one service you allow: S7 web server (HTTPS, 443), broker (WSS, port of your choice) or read gateway (HTTP, 8090). Only the gateway speaks Modbus (502).</td></tr>
-<tr><td><b>Rights</b></td><td>S7: dedicated user with read rights for variables only. LOGO! 8.4: publishes to the broker itself, Visite only subscribes. Read gateway: only Modbus read functions 03 and 04, answers only the configured origin (default: vitalkultur.com).</td></tr>
-<tr><td><b>Security</b></td><td>Run the broker with user accounts and a certificate. Enabling the web server, MQTT or Modbus on the machine belongs in the manufacturer’s risk assessment; only the manufacturer changes the controller program.</td></tr>
-<tr><td><b>Outage</b></td><td>If the connection fails, the strap keeps recording; stages can be added from the file or tapped. The read gateway reports an unreachable controller and returns the last state with a timestamp.</td></tr>
-<tr><td><b>Stages</b></td><td>A stage begins when the values hold for 30 seconds and ends with the first change. Transitions such as filling, draining or braking are therefore not counted in the stage evaluation.</td></tr>
+<tr><th style="text-align:left">Topic</th><th style="text-align:left">How it is</th></tr>
+<tr><td><b>Browser</b></td><td>Measuring, Bluetooth and live values: Chrome or Edge on desktop or Android. Safari, iPhone and iPad: view records and reports, no measuring.</td></tr>
+<tr><td><b>Data path</b></td><td>Values come from the data log or the Bluetooth gateway directly into the browser on site. They do not go to any Vitalkultur server.</td></tr>
+<tr><td><b>Network</b></td><td>For the data log and Bluetooth the measuring device needs no access to the machine network. You fetch the data log from the controller separately, by memory card or through a computer cleared for it.</td></tr>
+<tr><td><b>Rights</b></td><td>Visite reads the file you select and only receives notifications from the gateway. It writes nothing to the controller.</td></tr>
+<tr><td><b>Security</b></td><td>Visite itself does not connect to the machine. Fetching the data log over the network or running a gateway needs an interface enabled on the controller. That belongs in the manufacturer’s risk assessment; only the manufacturer changes the controller program.</td></tr>
+<tr><td><b>Outage</b></td><td>If the Bluetooth connection fails, the strap keeps recording; stages can be added from the data log or tapped.</td></tr>
+<tr><td><b>Stages</b></td><td>A stage begins when the values hold for 30 seconds and ends with the first change. Transitions such as filling, draining or braking are therefore not counted in the stage evaluation.</td></tr>
 </table></div>
-<p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20controller%20file%20%C2%B7%20manufacturer">Send an example file or live capture</a></p>
+<p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20controller%20file%20%C2%B7%20manufacturer">Send an example file or live capture</a></p>
 
 <div class="fuss">CARLON Equine Visite · Vitalkultur, Iffezheim · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a> · The check runs entirely in your browser.</div>
 </div>
