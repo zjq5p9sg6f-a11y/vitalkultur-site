@@ -15770,4 +15770,43 @@ const Kopf={
   }
 };
 document.addEventListener('DOMContentLoaded',()=>Kopf.start());
+/* ── DATUMSFELDER IN OBERFLÄCHENSPRACHE (05.12.2026, Kano r1 Maßnahme 3) ──────────────────────────────
+   Native Datums-/Zeitfelder formatiert der Browser nach SEINER Sprache (Chrome ignoriert lang): im deutschen UI stand
+   „04:15 PM“ und „06/25/2026“. Weicht die Browsersprache von der Oberflächensprache ab, bekommt jedes Feld einen
+   sichtbaren Spiegel in Oberflächensprache; das native Feld bleibt Werthalter (ISO), alle Aufrufstellen lesen weiter
+   .value und bekommen input/change wie bisher. Kalenderknopf öffnet die native Auswahl (showPicker). */
+const DatumsFelder={
+  aktiv(){ const ui=(typeof Sprache!=='undefined'&&Sprache.cur==='en')?'en':'de'; return !String(navigator.language||'').toLowerCase().startsWith(ui); },
+  en(){ return typeof Sprache!=='undefined'&&Sprache.cur==='en'; },
+  z2(n){ return String(n).padStart(2,'0'); },
+  zeit(hm){ const m=/^(\d{2}):(\d{2})/.exec(hm||''); if(!m) return ''; if(!this.en()) return m[1]+':'+m[2]; let h=+m[1]; const ap=h<12?'AM':'PM'; h=h%12||12; return h+':'+m[2]+' '+ap; },
+  datum(d){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d||''); if(!m) return ''; return this.en()?m[2]+'/'+m[3]+'/'+m[1]:m[3]+'.'+m[2]+'.'+m[1]; },
+  zeigen(typ,v){ if(!v) return ''; if(typ==='time') return this.zeit(v); if(typ==='date') return this.datum(v); const [d,t]=String(v).split('T'); return this.datum(d)+(t?', '+this.zeit(t):''); },
+  pZeit(s){ const m=/^\s*(\d{1,2})[:.](\d{2})\s*(am|pm)?\s*$/i.exec(s||''); if(!m) return null; let h=+m[1]; const mi=+m[2]; if(m[3]){ if(h<1||h>12) return null; h=h%12+(/pm/i.test(m[3])?12:0); } if(h>23||mi>59) return null; return this.z2(h)+':'+this.z2(mi); },
+  pDatum(s){ s=String(s||'').trim(); let m, t, mo, j;
+    if((m=/^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(s))){ t=+m[1]; mo=+m[2]; j=+m[3]; }
+    else if((m=/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s))){ mo=+m[1]; t=+m[2]; j=+m[3]; }
+    else if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))){ j=+m[1]; mo=+m[2]; t=+m[3]; } else return null;
+    if(j<100) j+=2000; const d=new Date(Date.UTC(j,mo-1,t)); if(d.getUTCMonth()!==mo-1||d.getUTCDate()!==t) return null;
+    return j+'-'+this.z2(mo)+'-'+this.z2(t); },
+  lesen(typ,s){ if(!String(s).trim()) return ''; if(typ==='time') return this.pZeit(s); if(typ==='date') return this.pDatum(s);
+    const k=String(s).split(/,\s*|\s+(?=\d{1,2}[:.]\d{2})/); const d=this.pDatum(k[0]), t=this.pZeit(k.slice(1).join(' ')); return d&&t?d+'T'+t:null; },
+  muster(typ){ const e=this.en(); return typ==='time'?(e?'h:mm AM':'hh:mm'):typ==='date'?(e?'mm/dd/yyyy':'tt.mm.jjjj'):(e?'mm/dd/yyyy, h:mm AM':'tt.mm.jjjj, hh:mm'); },
+  spiegeln(inp){ if(inp.dataset.dfSpiegel||!inp.isConnected) return; inp.dataset.dfSpiegel='1'; const typ=inp.type;
+    const t=document.createElement('input'); t.type='text'; t.className=inp.className; t.style.cssText=inp.style.cssText; t.placeholder=this.muster(typ);
+    t.inputMode=typ==='time'?'numeric':'text'; t.autocomplete='off'; t.setAttribute('aria-label',inp.getAttribute('aria-label')||inp.title||this.muster(typ)); t.dataset.dfFuer=typ;
+    const neu=()=>{ t.value=this.zeigen(typ,inp.value); t.removeAttribute('aria-invalid'); };
+    const uebernehmen=()=>{ const v=this.lesen(typ,t.value); if(v===null){ t.setAttribute('aria-invalid','true'); return; } t.removeAttribute('aria-invalid'); if(v!==inp.value){ inp.value=v; inp.dispatchEvent(new Event('input',{bubbles:true})); inp.dispatchEvent(new Event('change',{bubbles:true})); } neu(); };
+    t.addEventListener('change',uebernehmen); t.addEventListener('keydown',e=>{ if(e.key==='Enter') uebernehmen(); }); t.addEventListener('click',e=>e.stopPropagation());
+    inp.addEventListener('change',neu); inp.addEventListener('input',neu);
+    const k=document.createElement('button'); k.type='button'; k.className='df-kal'; k.setAttribute('aria-label',this.en()?'Open picker':'Auswahl öffnen');
+    k.innerHTML=(typeof IC!=='undefined'&&IC.calendar)||'▾'; k.addEventListener('click',e=>{ e.preventDefault(); e.stopPropagation(); try{ inp.showPicker(); }catch(_){ inp.focus(); } });
+    const w=document.createElement('span'); w.className='df-wrap'; inp.parentNode.insertBefore(w,inp); w.appendChild(t); w.appendChild(k); w.appendChild(inp);
+    inp.classList.add('df-nativ'); inp.tabIndex=-1; inp.setAttribute('aria-hidden','true'); neu(); },
+  scan(root){ if(!this.aktiv()) return; (root||document).querySelectorAll('input[type=date]:not([data-df-spiegel]),input[type=time]:not([data-df-spiegel]),input[type=datetime-local]:not([data-df-spiegel])').forEach(i=>this.spiegeln(i)); },
+  start(){ const st=document.createElement('style'); st.textContent='.df-wrap{position:relative;display:inline-flex;align-items:center;gap:4px;max-width:100%}.df-wrap>input[type=text]{min-width:0}.df-kal{min-width:36px;min-height:36px;border:0;background:transparent;color:inherit;opacity:.7;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.df-kal svg{width:18px;height:18px}.df-nativ{position:absolute!important;right:0;bottom:0;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none;padding:0!important;border:0!important}';
+    document.head.appendChild(st); this.scan(); let warte=false; new MutationObserver(()=>{ if(warte) return; warte=true; requestAnimationFrame(()=>{ warte=false; this.scan(); }); }).observe(document.body,{childList:true,subtree:true}); }
+};
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>DatumsFelder.start()); else DatumsFelder.start();
+
 </script>
