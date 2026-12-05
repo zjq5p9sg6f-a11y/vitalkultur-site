@@ -1,817 +1,300 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vitalkultur.goatcounter.com https://tile.openstreetmap.org; media-src 'self'; connect-src 'self' https://vitalkultur.goatcounter.com https://anmeldung.carlon.app https://postfach.carlon.app https://lizenz.carlon.app https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vitalkultur.goatcounter.com; media-src 'self'; connect-src 'self' https://vitalkultur.goatcounter.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#050505">
-  <title>Vitalkultur · See what happens between two heartbeats</title>
-  <meta name="description" content="Vitalkultur — an independent team building wellness apps with documented methods. Heart-rate variability, haptic breathwork, heart-rate variability for horses. Built for owners, athletes, vets and researchers who want answers — not promises.">
-  <meta property="og:title" content="Vitalkultur — Heart · Breath · Movement">
-  <meta property="og:description" content="Software for chest-strap sensors such as Polar H10 and Movesense Flash: browser software for equine practices and rehab centres, apps for horse owners, research and breathwork. Data stays on your devices.">
-  <meta property="og:image" content="https://vitalkultur.com/og-image.png?v=2">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Vitalkultur — Science. Made tangible. CARLON · CARLON Equine · CARLON HRV Research">
-  <meta name="twitter:image" content="https://vitalkultur.com/og-image.png?v=2">
-  <link rel="icon" href="/vitalkultur-mark.png">
-  <link rel="apple-touch-icon" href="/vitalkultur-mark.png">
-  <link rel="canonical" href="https://vitalkultur.com/">
-  <meta property="og:url" content="https://vitalkultur.com/">
-  <meta property="og:type" content="website">
-  <meta name="twitter:card" content="summary_large_image">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "Vitalkultur",
-    "url": "https://vitalkultur.com",
-    "logo": "https://vitalkultur.com/assets/vitalkultur-wordmark.png",
-    "description": "An independent team building wellness apps with documented methods: CARLON (haptic breathwork), CARLON Equine (heart-rate variability for horses – observation and research), CARLON HRV Research (research RR-interval logger).",
-    "founder": {"@type": "Person", "name": "Jan Rohwedder"},
-    "address": {"@type": "PostalAddress", "addressCountry": "DE"},
-    "email": "jan@vitalkultur.com",
-    "sameAs": ["https://instagram.com/vitalkultur.de"]
-  }
-  </script>
-  <!-- GoatCounter — cookiefrei. count.js wertet DNT NICHT aus (Herstellerentscheidung),
-     deshalb laden wir es bei Do-Not-Track / Global Privacy Control gar nicht erst.
-     Erst dadurch stimmt die Opt-out-Zusage in der Datenschutzerklaerung. -->
-<script>(function(){var d=navigator.doNotTrack||window.doNotTrack||navigator.msDoNotTrack;
-if(d=='1'||d=='yes'||navigator.globalPrivacyControl===true)return;
-var s=document.createElement('script');s.async=true;s.src='//gc.zgo.at/count.js';
-s.setAttribute('data-goatcounter','https://vitalkultur.goatcounter.com/count');
-document.head.appendChild(s);})();</script>
-  <style>
-    @font-face {
-      font-family: 'Jost';
-      font-style: normal; font-weight: 100 900; font-display: swap;
-      src: url('/fonts/jost-variable.woff2') format('woff2');
-    }
-    :root {
-      --bg-void: #050505;
-      --bg-near: #0a0a0a;
-      --bg-card: rgba(255,255,255,0.025);
-      --bg-card-hover: rgba(255,255,255,0.045);
-      --border: rgba(255,255,255,0.07);
-      --border-strong: rgba(255,255,255,0.14);
-      --text: #f4f4f4;
-      --text-soft: rgba(244,244,244,0.78);
-      --text-dim: rgba(244,244,244,0.50);
-      --text-faint: rgba(244,244,244,0.52);
-      --gold: #d4a574;
-      --gold-soft: rgba(212,165,116,0.4);
-      --gold-glow: rgba(212,165,116,0.20);
-      --cyan: #3ECFB2;
-      --cyan-soft: rgba(62,207,178,0.4);
-      --cyan-glow: rgba(62,207,178,0.22);
-      --teal: #3ECFB2;
-      --teal-soft: rgba(62,207,178,0.4);
-      --teal-glow: rgba(62,207,178,0.20);
-      --r-card: 22px;
-      --r-button: 14px;
-      --maxw: 1180px;
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
-    body {
-      font-family: 'Jost', system-ui, -apple-system, sans-serif;
-      background: var(--bg-void); color: var(--text);
-      font-weight: 300; line-height: 1.55;
-      overflow-x: hidden; min-height: 100vh;
-      position: relative;
-    }
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<title>Vitalkultur · Heart rate and HRV software for horses and people</title>
+<meta name="description" content="Software for chest-strap sensors such as the Polar H10 and Movesense: a browser cockpit for equine practices and rehab centres, a free recording page for horse owners, and apps for horses, research and breathwork.">
+<link rel="canonical" href="https://vitalkultur.com/">
+<link rel="alternate" hreflang="en" href="https://vitalkultur.com/">
+<link rel="alternate" hreflang="de" href="https://vitalkultur.com/de/">
+<link rel="alternate" hreflang="x-default" href="https://vitalkultur.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vitalkultur.com/">
+<meta property="og:locale" content="en_GB">
+<meta property="og:title" content="Vitalkultur · Heart rate and HRV for horses and people">
+<meta property="og:description" content="Software for chest-strap sensors such as the Polar H10 and Movesense. Compared with the individual's own baseline. For observation, not diagnosis.">
+<meta property="og:image" content="https://vitalkultur.com/og-image.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://vitalkultur.com/og-image.png?v=2">
+<link rel="icon" href="/vitalkultur-mark.png">
+<link rel="apple-touch-icon" href="/vitalkultur-mark.png">
+<link rel="preload" href="/fonts/jost-variable.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Vitalkultur","url":"https://vitalkultur.com/","logo":"https://vitalkultur.com/assets/vitalkultur-wordmark.png","description":"Software for measuring heart rate and HRV in horses and people with chest-strap sensors.","founder":{"@type":"Person","name":"Jan Rohwedder"},"address":{"@type":"PostalAddress","addressCountry":"DE"},"email":"jan@vitalkultur.com","sameAs":["https://instagram.com/vitalkultur.de"]}</script>
+<script>(function(){var d=navigator.doNotTrack||window.doNotTrack||navigator.msDoNotTrack;if(d=='1'||d=='yes'||navigator.globalPrivacyControl===true)return;var s=document.createElement('script');s.async=true;s.src='//gc.zgo.at/count.js';s.setAttribute('data-goatcounter','https://vitalkultur.goatcounter.com/count');document.head.appendChild(s);})();</script>
+<style>
+@font-face{font-family:'Jost';font-style:normal;font-weight:100 900;font-display:swap;src:url('/fonts/jost-variable.woff2') format('woff2')}
+:root{
+  --bg:#050505;--karte:rgba(255,255,255,.03);--karte-hover:rgba(255,255,255,.055);
+  --linie:rgba(255,255,255,.09);--linie-stark:rgba(255,255,255,.16);
+  --text:#f4f4f4;--text-2:rgba(244,244,244,.80);--text-3:rgba(244,244,244,.64);
+  --gold:#d4a574;--tuerkis:#3ECFB2;--tuerkis-weich:rgba(62,207,178,.45);
+  --rand:clamp(20px,5vw,48px);--breite:1120px;--r:20px;
+  --t-klein:13.5px;--t-text:clamp(16px,1.05vw + 12px,18px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
+body{font-family:'Jost',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);font-weight:350;font-size:var(--t-text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:clip}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60% 50% at 20% 0%,rgba(212,165,116,.08),transparent 60%),radial-gradient(55% 50% at 85% 20%,rgba(62,207,178,.07),transparent 60%)}
+header,main,footer{position:relative;z-index:1}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--tuerkis);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--breite);margin:0 auto;padding-inline:max(var(--rand),env(safe-area-inset-left)) max(var(--rand),env(safe-area-inset-right))}
+.sprung{position:absolute;left:-999px;top:8px;background:var(--text);color:#000;padding:10px 14px;border-radius:10px;z-index:9}
+.sprung:focus{left:12px}
 
-    /* Atmospheric background layers */
-    body::before {
-      content: ''; position: fixed; inset: 0; z-index: 0;
-      background:
-        radial-gradient(50% 70% at 30% 10%, rgba(212,165,116,0.07) 0%, transparent 55%),
-        radial-gradient(45% 65% at 75% 35%, rgba(62,207,178,0.06) 0%, transparent 60%),
-        radial-gradient(40% 60% at 25% 95%, rgba(62,207,178,0.05) 0%, transparent 60%);
-      pointer-events: none;
-    }
-    body::after {
-      content: ''; position: fixed; inset: 0; z-index: 0;
-      background:
-        repeating-linear-gradient(0deg, transparent 0, transparent 49px, rgba(255,255,255,0.012) 50px),
-        repeating-linear-gradient(90deg, transparent 0, transparent 49px, rgba(255,255,255,0.012) 50px);
-      pointer-events: none; opacity: 0.6;
-    }
-    main, header, footer { position: relative; z-index: 1; }
+/* Kopf */
+.kopf{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:max(18px,env(safe-area-inset-top)) 0}
+.kopf .marke{display:flex;align-items:center;min-height:44px}
+.kopf .marke img{height:30px;width:auto;display:block}
+.sprache{display:flex;border:1px solid var(--linie-stark);border-radius:999px;overflow:hidden;font-size:14px;letter-spacing:.06em}
+.sprache a{display:flex;align-items:center;justify-content:center;min-width:48px;min-height:44px;text-decoration:none;color:var(--text-3)}
+.sprache a[aria-current]{color:var(--text);background:rgba(255,255,255,.08)}
 
-    /* Nav */
-    .topnav {
-      max-width: var(--maxw); margin: 0 auto;
-      padding: 26px 32px 0;
-      display: flex; align-items: center; justify-content: space-between; gap: 24px;
-    }
-    .brand-wordmark {
-      display: flex; align-items: center; gap: 14px;
-      text-decoration: none; color: var(--text);
-    }
-    .brand-wordmark img {
-      height: 42px; width: auto;
-      opacity: 0.95;
-      transition: opacity 200ms;
-    }
-    .brand-wordmark:hover img { opacity: 1; }
-    @media (max-width: 460px) {
-      .brand-wordmark img { height: 34px; width: auto; }
-    }
-    .brand-tagline-mini {
-      font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase;
-      color: var(--text-faint); font-weight: 400;
-      padding-left: 14px; border-left: 1px solid var(--border);
-    }
-    @media (max-width: 640px) {
-      .brand-tagline-mini { display: none; }
-    }
-    .topnav-right { display: flex; gap: 10px; align-items: center; }
-    .lang-toggle {
-      background: transparent; border: 1px solid var(--border-strong);
-      color: var(--text-soft); font-family: ui-monospace, monospace;
-      font-size: 11px; letter-spacing: 0.12em;
-      /* Touch-target ≥44px — Apple HIG */
-      padding: 14px 16px; border-radius: 10px; cursor: pointer;
-      min-height: 44px; min-width: 44px;
-      display: inline-flex; align-items: center; justify-content: center;
-      transition: background 200ms, color 200ms, border-color 200ms;
-    }
-    .lang-toggle:hover { background: var(--bg-card-hover); color: var(--text); border-color: var(--text-dim); }
-    .lang-toggle .active { color: var(--gold); font-weight: 500; }
+/* Einstieg */
+.einstieg{padding-block:clamp(40px,8vw,96px) clamp(28px,5vw,56px);text-align:center}
+.oberzeile{font-size:var(--t-klein);letter-spacing:.16em;text-transform:uppercase;color:var(--tuerkis);font-weight:500}
+h1{font-weight:250;font-size:clamp(38px,6.4vw,76px);line-height:1.06;letter-spacing:-.015em;margin:18px auto 0;max-width:14ch}
+@media (min-width:700px){h1{max-width:19ch}}
+h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 10%,var(--tuerkis) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.einstieg p{max-width:38em;margin:22px auto 0;color:var(--text-2)}
+.schlaege{width:min(640px,100%);margin:clamp(28px,4vw,44px) auto 0}
+.reihe{display:flex;align-items:stretch;height:74px;border-left:2px solid var(--gold)}
+.reihe .rr{position:relative;border-right:2px solid var(--tuerkis);display:flex;align-items:flex-end;justify-content:center;background:linear-gradient(180deg,transparent 0 46%,rgba(255,255,255,.10) 46% calc(46% + 1px),transparent calc(46% + 1px))}
+.reihe .rr:nth-child(odd){border-right-color:var(--gold)}
+.reihe .rr span{font-size:var(--t-klein);font-variant-numeric:tabular-nums;color:var(--text-2);padding-bottom:2px;letter-spacing:.02em}
+.reihe .rr span small{font-size:12px;color:var(--text-3);margin-left:2px}
+@media (max-width:699px){.reihe .rr:nth-child(n+6){display:none}
+  /* Handy: erste Karte ins erste Bild (Rat R2, Fable) */
+  h1{font-size:clamp(31px,8.4vw,36px);max-width:17ch;margin-left:0}.einstieg{padding-block:22px 4px;text-align:left}.einstieg p{margin-top:14px;margin-left:0}.schlaege{margin-top:18px}.reihe{height:50px}.schlaege figcaption{margin-inline:0}.verlauf{height:32px;margin-top:10px}#produkte{padding-top:22px}.gruppe{margin-top:20px}}
+.verlauf{display:block;width:100%;height:44px;margin-top:14px}
+.verlauf polyline{fill:none;stroke:url(#verlaufsfarbe);stroke-width:1.4;vector-effect:non-scaling-stroke}
+.schlaege figcaption{margin-top:12px;font-size:var(--t-klein);color:var(--text-3);line-height:1.5;max-width:44em;margin-inline:auto}
+/* Breite Schirme: Text links, Herzschläge rechts, damit die erste Kartenreihe ohne Scrollen sichtbar ist (Rat R2, Fable+Opus 02.12.) */
+@media (min-width:1000px){
+  .einstieg{display:grid;grid-template-columns:1.05fr 1fr;column-gap:clamp(40px,5vw,72px);align-items:center;text-align:left;padding-block:clamp(36px,4vw,64px) clamp(8px,1.5vw,20px)}
+  .einstieg>*{grid-column:1}
+  .einstieg h1{margin-left:0;font-size:clamp(42px,4.3vw,64px);max-width:none}
+  .einstieg p{margin-left:0}
+  .einstieg .schlaege{grid-column:2;grid-row:1 / span 3;width:100%;margin:0}
+  .einstieg .schlaege figcaption{margin-inline:0}
+  #produkte{padding-top:clamp(20px,2.5vw,36px)}
+}
 
-    /* Hero */
-    .hero {
-      max-width: var(--maxw); margin: 100px auto 48px;
-      padding: 0 32px; text-align: center;
-      position: relative;
-    }
-    .hero-glow {
-      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-      width: 110%; max-width: 800px; aspect-ratio: 2 / 1;
-      background: radial-gradient(50% 60% at 50% 50%, rgba(212,165,116,0.10), transparent 70%);
-      pointer-events: none; z-index: -1;
-      filter: blur(40px);
-    }
-    .hero .eyebrow {
-      font-size: 11px; letter-spacing: 0.34em; text-transform: uppercase;
-      color: var(--text-dim); font-weight: 400;
-      margin-bottom: 28px;
-    }
-    .hero .eyebrow .dot {
-      display: inline-block;
-      width: 6px; height: 6px; border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 10px var(--gold-glow);
-      margin: 0 12px 1px;
-      vertical-align: middle;
-    }
-    .fuer-wen{max-width:1040px;margin:34px auto 0;padding:0 4px;display:flex;flex-direction:column;gap:12px}
-    .fuer-wen .fw-k{text-align:center;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted,#8a94a6)}
-    .fuer-wen .fw-gross{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    .fuer-wen .fw-klein{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-    .fuer-wen .fw{position:relative;display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;text-decoration:none;color:inherit;text-align:left;min-height:64px;
-      background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.10);box-shadow:0 1px 0 rgba(255,255,255,.04) inset;transition:transform .2s,border-color .2s,background .2s}
-    .fuer-wen .fw:hover,.fuer-wen .fw:focus-visible{transform:translateY(-2px);border-color:rgba(62,207,178,.55);background:linear-gradient(180deg,rgba(62,207,178,.09),rgba(62,207,178,.03))}
-    .fuer-wen .fw-b2b{padding:22px 22px;align-items:flex-start;background:linear-gradient(160deg,rgba(62,207,178,.10),rgba(255,255,255,.02) 60%);border-color:rgba(62,207,178,.28)}
-    .fuer-wen .fw-ic{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(62,207,178,.12);color:#3ECFB2}
-    .fuer-wen .fw-ic svg{width:24px;height:24px}
-    .fuer-wen .fw-img{background:none}.fuer-wen .fw-img img{width:40px;height:40px;border-radius:10px;display:block}
-    .fuer-wen .fw-t{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
-    .fuer-wen .fw-t b{font-size:15.5px;font-weight:600;letter-spacing:.005em}
-    .fuer-wen .fw-b2b .fw-t b{font-size:19px}
-    .fuer-wen .fw-t span{font-size:13px;color:var(--muted,#8a94a6);line-height:1.45}
-    .fuer-wen .fw-b2b .fw-t span{font-size:14px;color:rgba(232,238,245,.78)}
-    .fuer-wen .fw-t em{font-style:normal;font-size:12.5px;color:#3ECFB2;margin-top:6px;font-weight:500}
-    .fuer-wen .fw-pf{flex:none;align-self:center;color:var(--muted,#8a94a6);font-size:16px;transition:transform .2s,color .2s}
-    .fuer-wen .fw:hover .fw-pf{transform:translateX(3px);color:#3ECFB2}
-    .fuer-wen .fw-methode{align-self:center;font-size:13px;color:#3ECFB2;text-decoration:none;padding:10px 6px;min-height:44px;display:inline-flex;align-items:center}
-    @media(max-width:760px){.fuer-wen .fw-gross,.fuer-wen .fw-klein{grid-template-columns:1fr}.fuer-wen .fw-b2b{padding:18px}.fuer-wen .fw-b2b .fw-t b{font-size:17px}}
-    .hero h1 {
-      font-size: clamp(44px, 8vw, 84px);
-      font-weight: 200;
-      line-height: 1.02;
-      letter-spacing: -0.03em;
-      color: var(--text);
-      margin-bottom: 28px;
-    }
-    .hero h1 em {
-      font-style: normal;
-      background: linear-gradient(120deg, var(--gold) 0%, var(--cyan) 55%, var(--teal) 100%);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-      filter: drop-shadow(0 0 24px rgba(212,165,116,0.15));
-    }
-    .hero p {
-      font-size: clamp(17px, 2vw, 21px);
-      color: var(--text-soft);
-      max-width: 680px; margin: 0 auto;
-      font-weight: 300; line-height: 1.6;
-    }
+/* Abschnitte */
+section{padding-block:clamp(36px,6vw,72px)}
+h2{font-weight:300;font-size:clamp(28px,3.6vw,42px);line-height:1.2;letter-spacing:-.01em}
+h2 em{font-style:normal;color:var(--tuerkis)}
+.vorspann{color:var(--text-2);margin-top:12px;max-width:40em}
+.gruppe{margin-top:clamp(26px,4vw,40px)}
+.gruppe h3{font-size:var(--t-klein);letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);font-weight:500;margin-bottom:12px}
 
-    /* Product grid */
-    .products-section { scroll-margin-top: 34px; }
-    .products-section {
-      max-width: var(--maxw); margin: 60px auto 0;
-      padding: 0 32px;
-    }
-    .products-eyebrow {
-      font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase;
-      color: var(--text-faint);
-      text-align: center; margin-bottom: 20px;
-    }
-    .products {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 22px;
-    }
+/* Produkte: eine Zeile je Produkt */
+.liste{display:grid;gap:12px;grid-template-columns:1fr;list-style:none}
+@media (min-width:700px){.liste{grid-template-columns:1fr 1fr;gap:14px}}
+.produkt{display:grid;grid-template-columns:52px 1fr 20px;gap:4px 16px;align-items:start;align-content:start;height:100%;padding:18px 18px 18px 16px;border:1px solid var(--linie);border-radius:var(--r);background:var(--karte);text-decoration:none;transition:border-color .2s,background .2s}
+.produkt:hover{border-color:var(--tuerkis-weich);background:var(--karte-hover)}
+/* Messstation: zwei Wege je Gerät (Rat R5, Opus+Astra: ein Klickziel für zwei Gerätewege war widersprüchlich) */
+.produkt.geteilt:hover{border-color:var(--linie);background:var(--karte)}
+.produkt.geteilt .fuer,.produkt.geteilt .name{grid-column:2 / -1}
+.wege{grid-column:2 / -1;display:grid;gap:6px;margin-top:10px}
+.wege a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 12px;border:1px solid var(--linie-stark);border-radius:12px;text-decoration:none;color:var(--text-2);font-size:15px;line-height:1.4}
+.wege a b{font-weight:500;color:var(--text)}
+.wege a:hover{border-color:var(--tuerkis-weich);color:var(--text)}
+.wege a>span:last-child{color:var(--tuerkis)}
+.produkt img{width:52px;height:52px;border-radius:13px;grid-row:1 / span 3}
+/* Echte Ansicht nur bei Visite und Reha, erst ab 1000 px (Rat R6, Fable+Opus: nicht auf dem Handy, Seite nicht länger) */
+.produkt img.vorschau,.vorschau-text{display:none}
+@media (min-width:1000px){.produkt img.vorschau{display:block;grid-row:auto;grid-column:2 / -1;width:100%;height:auto;border-radius:10px;border:1px solid var(--linie);margin-top:12px}.vorschau-text{display:block;grid-column:2 / -1;font-size:13px;color:var(--text-3);margin-top:4px}}
+.produkt .fuer{font-size:var(--t-klein);color:var(--tuerkis);letter-spacing:.02em;font-weight:500}
+.produkt .name{font-size:clamp(19px,1.3vw + 13px,22px);font-weight:450;line-height:1.25;color:var(--text)}
+.produkt .satz{grid-column:2;color:var(--text-2);font-size:16px;line-height:1.5;margin-top:2px}
+.produkt .info{grid-column:2;font-size:14.5px;color:var(--text-3);margin-top:8px;line-height:1.45}
+.produkt .info b{font-weight:500;color:var(--text-2)}
+.produkt .pfeil{grid-column:3;grid-row:1 / span 2;align-self:center;color:var(--text-3);font-size:20px;transition:transform .2s,color .2s}
+.produkt:hover .pfeil{transform:translateX(3px);color:var(--tuerkis)}
+.status{display:inline-block;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-weight:500;padding:2px 8px;border-radius:999px;border:1px solid var(--linie-stark);color:var(--text-2);margin-right:6px;vertical-align:1px}
+.status.live{border-color:var(--tuerkis-weich);color:var(--tuerkis)}
+/* Handy: Satz und Infozeile unter das Symbol ziehen (02.12.: Karten waren durch die Symbolspalte doppelt so hoch) */
+@media (max-width:699px){.produkt{grid-template-columns:44px 1fr 20px;gap:2px 14px}.produkt img{width:44px;height:44px;border-radius:11px;grid-row:1 / span 2}.produkt .satz,.produkt .info,.wege{grid-column:1 / -1}.produkt .satz{margin-top:10px}}
 
-    .product-card {
-      position: relative;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-radius: var(--r-card);
-      padding: 32px 30px 26px;
-      text-decoration: none; color: inherit;
-      display: flex; flex-direction: column;
-      transition: border-color 300ms, transform 350ms cubic-bezier(.2,.7,.3,1), background 300ms;
-      overflow: hidden;
-      min-height: 420px;
-    }
-    .product-card::before {
-      content: ''; position: absolute; inset: 0;
-      background: var(--accent-glow, transparent);
-      opacity: 0; transition: opacity 400ms;
-      pointer-events: none; z-index: 0;
-    }
-    .product-card > * { position: relative; z-index: 1; }
-    .product-card:hover {
-      border-color: var(--border-strong);
-      transform: translateY(-4px);
-      background: var(--bg-card-hover);
-    }
-    .product-card:hover::before { opacity: 0.7; }
+/* Weg der Aufnahme */
+.schritte{list-style:none;display:grid;gap:12px;margin-top:clamp(22px,3vw,32px);counter-reset:s}
+@media (min-width:700px){.schritte{grid-template-columns:repeat(3,1fr);gap:14px}}
+.schritte li{counter-increment:s;padding:20px;border:1px solid var(--linie);border-radius:var(--r);background:var(--karte)}
+.schritte li::before{content:counter(s,decimal-leading-zero);display:block;font-size:var(--t-klein);letter-spacing:.14em;color:var(--gold);font-weight:500;margin-bottom:8px}
+.schritte b{display:block;font-weight:450;font-size:19px;margin-bottom:4px}
+.schritte span{color:var(--text-2);font-size:16px;line-height:1.5}
 
-    .product-card.breathwork {
-      /* CARLON-CI: Brand-Cyan #3ECFB2 für alle CARLON-Sub-Produkte
-         (Breathwork + Equine). Gold war alte Variante — jetzt konsistent
-         mit iOS-App-Icon, Watch-Face, Print-Reports und Equine-Viewer. */
-      --accent: var(--cyan); --accent-soft: var(--cyan-soft); --accent-glow-color: var(--cyan-glow);
-      --accent-glow: radial-gradient(70% 90% at 50% -10%, rgba(62,207,178,0.12), transparent 70%);
-    }
-    .product-card.equine {
-      --accent: var(--cyan); --accent-soft: var(--cyan-soft); --accent-glow-color: var(--cyan-glow);
-      --accent-glow: radial-gradient(70% 90% at 50% -10%, rgba(62,207,178,0.12), transparent 70%);
-    }
-    /* Station teilt den Equine-Akzent ebenfalls — Quelle und Ziel derselben
-       Familie. Sie ist die einzige Karte, die man ohne irgendeine
-       Installation SOFORT benutzen kann; das sagt die Karte auch. */
-    .product-card.station {
-      --accent: var(--cyan); --accent-soft: var(--cyan-soft); --accent-glow-color: var(--cyan-glow);
-      --accent-glow: radial-gradient(70% 90% at 50% -10%, rgba(62,207,178,0.12), transparent 70%);
-    }
-    /* Visite teilt den Equine-Akzent — sichtbar dieselbe Familie. */
-    .product-card.visite {
-      --accent: var(--cyan); --accent-soft: var(--cyan-soft); --accent-glow-color: var(--cyan-glow);
-      --accent-glow: radial-gradient(70% 90% at 50% -10%, rgba(62,207,178,0.12), transparent 70%);
-    }
-    /* Mono-Zeile, die die Zugehörigkeit benennt — gleiche Sprache wie .products-eyebrow. */
-    .pair-tag {
-      font-family: var(--font-mono, ui-monospace, monospace);
-      font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase;
-      color: var(--cyan); opacity: 0.9; margin-bottom: 8px;
-    }
-    /* Paar-Brücke unter dem Raster: erklärt den Datenweg in einem Satz. */
-    .pair-bridge {
-      margin-top: 22px; padding: 18px 22px;
-      background: linear-gradient(135deg, rgba(62,207,178,0.05) 0%, rgba(255,255,255,0.02) 100%);
-      border: 1px solid var(--border); border-left: 2px solid var(--cyan);
-      border-radius: var(--r-card, 13px);
-      font-size: 14px; line-height: 1.65; color: var(--text-secondary, #9fb6c4);
-    }
-    .pair-bridge strong { color: var(--text-primary, #e8eef0); font-weight: 600; }
-    .pair-bridge .pb-flow {
-      font-family: var(--font-mono, ui-monospace, monospace);
-      color: var(--cyan); white-space: nowrap;
-    }
-    /* iPhone (29.10.2026): ungebrochen war die Pfeilkette 453 px breit und die Startseite wackelte seitlich;
-       das Leuchten hinter der Überschrift (110 %) ragte ebenfalls hinaus – main schneidet es ab wie auf der Research-Seite */
-    @media (max-width: 520px) { .pair-bridge .pb-flow { white-space: normal; } }
-    main { overflow-x: clip; }
-    .product-card.rrlogger {
-      --accent: var(--teal); --accent-soft: var(--teal-soft); --accent-glow-color: var(--teal-glow);
-      --accent-glow: radial-gradient(70% 90% at 50% -10%, rgba(62,207,178,0.14), transparent 70%);
-    }
+/* Methode */
+.grundsaetze{list-style:none;display:grid;gap:12px;margin-top:clamp(22px,3vw,32px)}
+@media (min-width:700px){.grundsaetze{grid-template-columns:1fr 1fr;gap:14px}}
+.grundsaetze li{padding:20px;border-left:2px solid var(--tuerkis-weich);background:var(--karte);border-radius:0 var(--r) var(--r) 0}
+.grundsaetze b{display:block;font-weight:450;font-size:18px;margin-bottom:4px}
+.grundsaetze span{color:var(--text-2);font-size:16px;line-height:1.5}
+.grenze{margin-top:18px;color:var(--text-2);max-width:68ch;padding:20px;border:1px solid var(--linie-stark);border-radius:var(--r);background:var(--karte)}
+.grenze a,.grundsaetze span a{color:var(--text);text-underline-offset:3px;padding-block:12px}
+.weiter{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin-top:10px;color:var(--tuerkis);text-decoration:none;font-weight:450}
+.weiter:hover{text-decoration:underline;text-underline-offset:4px}
 
-    /* Product header — logo + accent dot */
-    .product-head {
-      display: flex; align-items: flex-start; justify-content: space-between;
-      margin-bottom: 18px;
-    }
-    .product-mark {
-      width: 56px; height: 56px;
-      border-radius: 14px;
-      background: var(--bg-near);
-      border: 1px solid var(--border-strong);
-      display: grid; place-items: center;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.06);
-      overflow: hidden;
-    }
-    .product-mark img {
-      width: 100%; height: 100%; object-fit: contain;
-      padding: 6px;
-    }
-    .product-mark svg { width: 32px; height: 32px; }
-    .product-accent-dot {
-      width: 10px; height: 10px; border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 14px var(--accent-soft);
-      margin-top: 8px;
-    }
+/* Absender */
+.absender{display:grid;gap:18px;align-items:start;padding:clamp(22px,3vw,32px);border:1px solid var(--linie);border-radius:var(--r);background:var(--karte)}
+@media (min-width:900px){.absender{grid-template-columns:1.4fr 1fr;gap:40px}}
+.absender p{color:var(--text-2)}
+.absender dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:16px}
+.absender dt{color:var(--text-3)}
+.absender dd a{color:var(--text);text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
+.absender dt{display:flex;align-items:center;min-height:44px}
 
-    .product-card .platform {
-      font-size: 10px; letter-spacing: 0.26em; text-transform: uppercase;
-      color: var(--text-faint); font-weight: 500;
-      margin-bottom: 10px;
-    }
-    .product-card h3 {
-      font-size: 28px; font-weight: 300;
-      letter-spacing: -0.015em; line-height: 1.1;
-      color: var(--text);
-      margin-bottom: 8px;
-    }
-    .product-card h3 strong { font-weight: 500; color: var(--accent); }
-    .product-card .tagline {
-      font-size: 13.5px; color: var(--text-dim);
-      letter-spacing: 0.01em; line-height: 1.4;
-      margin-bottom: 22px;
-      min-height: 40px;
-    }
-    .product-card .desc {
-      font-size: 14.5px; color: var(--text-soft);
-      line-height: 1.6; flex: 1;
-      margin-bottom: 22px;
-    }
-    .product-card .meta {
-      display: flex; gap: 8px;
-      font-size: 11px; color: var(--text-faint);
-      letter-spacing: 0.05em;
-      margin-bottom: 20px;
-      flex-wrap: wrap;
-    }
-    .product-card .meta-pill {
-      padding: 5px 11px;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      background: rgba(255,255,255,0.02);
-    }
-    .product-card .meta-pill.featured {
-      border-color: var(--accent-soft);
-      color: var(--accent);
-      background: rgba(255,255,255,0.04);
-    }
-    /* Die Zeile trug `space-between` ohne Abstand und ohne Umbruchschutz.
-       Sobald der Status länger wurde, brach der Aufruf mitten im Wort um
-       („Produkt / öffnen") und der Status schob sich darüber — sichtbar
-       schon vor der Messstations-Karte, nur eben unbemerkt.
-       `gap` trennt sie, `nowrap` schützt den Aufruf, und der Status darf
-       umbrechen statt zu drängeln. */
-    .product-card .cta-row {
-      display: flex; align-items: baseline; justify-content: space-between;
-      gap: 14px; flex-wrap: wrap;
-      padding-top: 16px;
-      border-top: 1px solid var(--border);
-    }
-    .product-card .cta {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 13px; font-weight: 500;
-      color: var(--accent);
-      letter-spacing: 0.04em;
-      white-space: nowrap;
-    }
-    .product-card .cta::after {
-      content: '→';
-      transition: transform 200ms;
-      font-size: 15px;
-    }
-    .product-card:hover .cta::after { transform: translateX(5px); }
-    .product-card .status {
-      font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
-      color: var(--text-faint);
-      text-align: right; margin-left: auto;
-    }
-
-    /* Trust strip */
-    .trust-strip {
-      max-width: var(--maxw); margin: 80px auto 0;
-      padding: 36px 32px;
-      border-top: 1px solid var(--border);
-      border-bottom: 1px solid var(--border);
-      display: flex; justify-content: space-around; flex-wrap: wrap;
-      gap: 28px;
-    }
-    .trust-item {
-      display: flex; align-items: center; gap: 10px;
-      font-size: 12px; color: var(--text-dim);
-      letter-spacing: 0.06em;
-    }
-    .trust-item .ico {
-      width: 18px; height: 18px;
-      color: var(--text-dim);
-    }
-
-    /* About strip */
-    .about-strip {
-      max-width: 780px; margin: 80px auto 0;
-      padding: 0 32px; text-align: center;
-    }
-    .about-strip .label {
-      font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase;
-      color: var(--text-faint); margin-bottom: 16px;
-    }
-    .about-strip h2 {
-      text-wrap: balance;   /* gleich lange Zeilen, keine kurze Restzeile (Typo-Prüfung 09.11.) */
-      font-size: clamp(24px, 3.5vw, 34px);
-      font-weight: 200; line-height: 1.3;
-      color: var(--text-soft);
-      letter-spacing: -0.012em;
-    }
-    .about-strip h2 em {
-      font-style: normal; color: var(--text); font-weight: 300;
-    }
-
-    /* Footer */
-    footer {
-      max-width: var(--maxw); margin: 100px auto 0;
-      padding: 60px 32px 50px;
-      border-top: 1px solid var(--border);
-    }
-    .foot-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 60px 40px;
-      margin-bottom: 38px;
-    }
-    @media (max-width: 640px) {
-      .foot-grid { grid-template-columns: 1fr; gap: 36px; }
-    }
-    .foot-brand-col img {
-      height: 36px; width: auto; opacity: 0.9;
-      margin-bottom: 16px; display: block;
-    }
-    .foot-brand-col p {
-      font-size: 13px; color: var(--text-dim); line-height: 1.6;
-      max-width: 320px;
-    }
-    .foot-links-col {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 32px;
-    }
-    .foot-link-group h5 {
-      font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase;
-      color: var(--text-faint); font-weight: 500;
-      margin-bottom: 14px;
-    }
-    .foot-link-group a {
-      display: block;
-      font-size: 13px; color: var(--text-soft);
-      text-decoration: none;
-      padding: 5px 0;
-      transition: color 180ms;
-    }
-    .foot-link-group a:hover { color: var(--text); }
-    .foot-meta {
-      padding-top: 24px;
-      border-top: 1px solid var(--border);
-      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;
-      font-size: 11px; color: var(--text-faint);
-      letter-spacing: 0.04em;
-    }
-    .foot-meta a { color: var(--text-dim); text-decoration: none; }
-    .foot-meta a:hover { color: var(--text); }
-
-    @media (max-width: 760px) {
-      .hero { margin: 56px auto 32px; padding: 0 22px; }
-      .products-section { padding: 0 22px; }
-      .trust-strip { padding: 30px 22px; gap: 18px 24px; }
-      .about-strip { padding: 0 22px; }
-      .product-card { padding: 26px 22px 22px; min-height: auto; }
-      .topnav { padding: 22px 22px 0; }
-      footer { padding: 44px 22px 36px; }
-    }
-    @media (max-width: 460px) {
-      .product-card .platform { font-size: 9px; }
-      .trust-item { font-size: 11px; }
-      .trust-strip { justify-content: flex-start; gap: 16px 20px; }
-      .brand-wordmark img { height: 22px; width: auto; }
-    }
-  </style>
+/* Fuß */
+footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding-block:36px max(36px,env(safe-area-inset-bottom));font-size:15px;color:var(--text-3)}
+.fuss{display:grid;gap:26px}
+@media (min-width:700px){.fuss{grid-template-columns:1.2fr 1fr;align-items:start}}
+.fuss ul{display:grid;grid-template-columns:1fr 1fr;column-gap:24px}
+.fuss h4{font-size:var(--t-klein);letter-spacing:.14em;text-transform:uppercase;font-weight:500;color:var(--text-3);margin-bottom:6px}
+.fuss ul{list-style:none}
+.fuss a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:var(--text-2)}
+.fuss a:hover{color:var(--text)}
+.fuss img{height:26px;width:auto;margin-bottom:10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
 </head>
 <body>
-
-<header class="topnav">
-  <a href="/" class="brand-wordmark" aria-label="Vitalkultur home">
-    <img width="609" height="156" src="/assets/vitalkultur-wordmark.png" alt="Vitalkultur">
-    <span class="brand-tagline-mini" data-en="Heart · Breath · Movement" data-de="Herz · Atem · Bewegung">Heart · Breath · Movement</span>
-  </a>
-  <div class="topnav-right">
-    <button class="lang-toggle" id="langToggle" title="Switch language">
-      <span data-lang-en class="active">EN</span> <span style="opacity:.4">|</span> <span data-lang-de>DE</span>
-    </button>
-  </div>
+<a class="sprung" href="#inhalt">Skip to content</a>
+<header class="wrap kopf">
+  <a class="marke" href="/" aria-label="Vitalkultur, home"><img src="/assets/vitalkultur-wordmark.png" width="609" height="156" alt="Vitalkultur"></a>
+  <nav class="sprache" aria-label="Language">
+    <a href="/" hreflang="en" lang="en" aria-current="true">EN</a>
+    <a href="/de/" hreflang="de" lang="de">DE</a>
+  </nav>
 </header>
 
-<main>
+<main id="inhalt">
+  <div class="wrap einstieg">
+    <div class="oberzeile">Polar H10 · Movesense · Apple Watch</div>
+    <h1>Heart rate and HRV software <em>for horses and people.</em></h1>
+    <p>Over time, you compare your horse's resting HRV with its own earlier recordings. The software stores your recordings on your device, not on our servers. For observation, not for diagnosis.</p>
+    <figure class="schlaege" aria-label="Consecutive heartbeats of a horse at rest; the intervals between them differ">
+      <div class="reihe"><div class="rr" style="flex:1408"><span>1,408<small>ms</small></span></div><div class="rr" style="flex:1357"><span>1,357<small>ms</small></span></div><div class="rr" style="flex:1396"><span>1,396<small>ms</small></span></div><div class="rr" style="flex:1690"><span>1,690<small>ms</small></span></div><div class="rr" style="flex:1562"><span>1,562<small>ms</small></span></div><div class="rr" style="flex:1660"><span>1,660<small>ms</small></span></div><div class="rr" style="flex:1831"><span>1,831<small>ms</small></span></div><div class="rr" style="flex:1534"><span>1,534<small>ms</small></span></div></div>
+      <svg class="verlauf" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="verlaufsfarbe" x1="0" x2="1"><stop offset="0" stop-color="#d4a574"/><stop offset="1" stop-color="#3ECFB2"/></linearGradient></defs><polyline points="0.0,23.9 3.1,22.0 6.2,20.6 9.3,18.5 12.4,18.8 15.5,19.1 18.6,19.2 21.7,22.0 24.8,22.7 27.9,21.3 31.0,23.6 34.1,23.0 37.2,25.3 40.2,24.7 43.3,23.7 46.4,26.3 49.5,26.2 52.6,26.4 55.7,28.0 58.8,29.2 61.9,29.9 65.0,32.4 68.1,30.8 71.2,29.0 74.3,28.8 77.4,30.0 80.5,28.6 83.6,29.7 86.7,26.0 89.8,26.8 92.9,19.7 96.0,17.4 99.1,17.9 102.2,16.3 105.3,14.8 108.4,17.2 111.5,13.8 114.6,14.5 117.6,15.5 120.7,16.5 123.8,16.4 126.9,16.2 130.0,18.8 133.1,17.6 136.2,20.8 139.3,21.5 142.4,20.0 145.5,21.6 148.6,26.1 151.7,26.3 154.8,22.0 157.9,25.2 161.0,24.1 164.1,26.4 167.2,26.6 170.3,26.2 173.4,26.2 176.5,26.7 179.6,25.9 182.7,27.3 185.8,27.5 188.9,27.1 192.0,27.9 195.0,23.7 198.1,25.9 201.2,20.7 204.3,26.4 207.4,22.9 210.5,22.0 213.6,22.9 216.7,21.3 219.8,23.3 222.9,22.1 226.0,18.5 229.1,21.7 232.2,15.6 235.3,24.9 238.4,20.7 241.5,24.9 244.6,27.5 247.7,24.7 250.8,22.8 253.9,26.2 257.0,20.5 260.1,22.0 263.2,20.0 266.3,20.8 269.3,19.5 272.4,20.5 275.5,19.2 278.6,18.7 281.7,19.4 284.8,16.9 287.9,20.0 291.0,18.7 294.1,17.8 297.2,16.6 300.3,17.9 303.4,17.3 306.5,15.7 309.6,17.5 312.7,10.9 315.8,15.5 318.9,13.9 322.0,9.3 325.1,15.5 328.2,4.9 331.3,28.2 334.4,14.7 337.5,15.5 340.6,15.2 343.7,15.0 346.7,14.6 349.8,15.2 352.9,13.7 356.0,14.0 359.1,16.6 362.2,14.0 365.3,17.0 368.4,16.0 371.5,15.2 374.6,16.0 377.7,13.4 380.8,16.2 383.9,16.5 387.0,18.6 390.1,17.1 393.2,16.3 396.3,16.8 399.4,16.7 402.5,22.0 405.6,21.9 408.7,20.0 411.8,15.6 414.9,19.3 418.0,17.4 421.1,15.5 424.1,16.6 427.2,18.1 430.3,17.5 433.4,11.9 436.5,19.3 439.6,15.8 442.7,15.9 445.8,14.4 448.9,17.8 452.0,13.4 455.1,14.6 458.2,18.1 461.3,15.6 464.4,17.3 467.5,16.6 470.6,17.6 473.7,15.6 476.8,15.1 479.9,14.8 483.0,18.4 486.1,15.7 489.2,17.6 492.3,17.3 495.4,18.4 498.5,20.5 501.5,26.7 504.6,22.1 507.7,20.6 510.8,23.6 513.9,21.4 517.0,17.7 520.1,23.5 523.2,22.7 526.3,21.5 529.4,21.0 532.5,23.7 535.6,24.1 538.7,25.0 541.8,26.6 544.9,23.0 548.0,22.8 551.1,25.1 554.2,26.2 557.3,23.2 560.4,27.6 563.5,30.0 566.6,32.5 569.7,32.8 572.8,29.3 575.9,27.0 578.9,25.7 582.0,25.8 585.1,22.9 588.2,24.9 591.3,26.3 594.4,23.5 597.5,20.8 600.6,21.4 603.7,22.1 606.8,20.0 609.9,19.7 613.0,19.6 616.1,14.8 619.2,20.6 622.3,17.3 625.4,18.9 628.5,19.0 631.6,20.3 634.7,17.6 637.8,19.2 640.9,17.1 644.0,19.9 647.1,16.0 650.2,15.8 653.3,16.2 656.3,14.0 659.4,14.8 662.5,13.9 665.6,13.8 668.7,15.3 671.8,15.4 674.9,15.6 678.0,14.3 681.1,16.3 684.2,11.0 687.3,15.7 690.4,14.0 693.5,16.0 696.6,12.6 699.7,16.6 702.8,15.0 705.9,15.4 709.0,15.1 712.1,14.8 715.2,15.8 718.3,15.1 721.4,14.0 724.5,16.3 727.6,15.0 730.7,14.8 733.7,16.4 736.8,14.3 739.9,15.8 743.0,17.5 746.1,14.6 749.2,21.8 752.3,26.4 755.4,26.3 758.5,26.4 761.6,31.9 764.7,37.5 767.8,40.0 770.9,38.1 774.0,23.4 777.1,29.8 780.2,24.9 783.3,16.4 786.4,31.2 789.5,32.6 792.6,24.7 795.7,24.7 798.8,19.5 801.9,23.7 805.0,18.2 808.0,17.8 811.1,18.5 814.2,19.4 817.3,11.5 820.4,17.0 823.5,17.2 826.6,14.8 829.7,15.4 832.8,15.4 835.9,14.9 839.0,23.0 842.1,12.6 845.2,21.8 848.3,14.9 851.4,19.7 854.5,10.3 857.6,17.5 860.7,9.7 863.8,13.7 866.9,11.1 870.0,14.5 873.1,4.0 876.2,20.3 879.3,15.5 882.4,16.7 885.4,17.2 888.5,20.7 891.6,24.7 894.7,24.6 897.8,20.9 900.9,20.8 904.0,21.4 907.1,29.9 910.2,29.0 913.3,22.8 916.4,19.8 919.5,21.0 922.6,12.5 925.7,22.4 928.8,18.9 931.9,20.0 935.0,16.7 938.1,24.6 941.2,16.8 944.3,18.7 947.4,21.7 950.5,15.9 953.6,20.4 956.7,18.2 959.8,21.6 962.8,21.1 965.9,20.9 969.0,26.8 972.1,19.3 975.2,27.1 978.3,33.4 981.4,32.1 984.5,29.3 987.6,33.0 990.7,24.2 993.8,26.3 996.9,24.3 1000.0,23.0"/></svg>
+      <figcaption>Top: intervals between heartbeats in a real resting recording of a horse. Below: all 324 intervals of the 9.5-minute recording, 34 beats per minute on average, one double-detected beat merged. How much the intervals vary is described by heart rate variability (HRV).</figcaption>
+    </figure>
+  </div>
 
-  <section class="hero">
-    <div class="hero-glow"></div>
-    <div class="eyebrow">
-      <span data-en="Heart rate and HRV" data-de="Herzfrequenz und HRV">Heart rate and HRV</span><span class="dot"></span>
-      <span data-en="For horses and people" data-de="Für Pferde und Menschen">For horses and people</span>
-    </div>
-    <h1 data-en="See what happens <em>between two heartbeats.</em>"
-        data-de="Sehen, was <em>zwischen zwei Herzschlägen</em> passiert.">See what happens <em>between two heartbeats.</em></h1>
-    <p data-en="Measured with chest-strap sensors such as Polar H10 and Movesense Flash, beat by beat. Compared with the individual’s own baseline, not with norm tables. For observation, not diagnosis, and recordings stay on your own devices."
-       data-de="Gemessen mit Brustgurt-Sensoren wie Polar H10 und Movesense Flash, Schlag für Schlag. Verglichen mit den eigenen Ausgangswerten, nicht mit Normtabellen. Zur Beobachtung, keine Diagnose, und die Aufnahmen bleiben auf den eigenen Geräten.">Measured with chest-strap sensors such as Polar H10 and Movesense Flash, beat by beat. Compared with the individual’s own baseline, not with norm tables. For observation, not diagnosis, and recordings stay on your own devices.</p>
-    <nav class="fuer-wen" aria-label="Für wen">
-      <span class="fw-k" data-en="Who is it for?" data-de="Für wen?">Who is it for?</span>
-      <div class="fw-gross">
-        <a class="fw fw-b2b" href="/carlon-equine-visite/en/" data-href-en="/carlon-equine-visite/en/" data-href-de="/carlon-equine-visite/"><span class="fw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg></span><span class="fw-t"><b data-en="Equine practices &amp; clinics" data-de="Pferdepraxen &amp; Kliniken">Equine practices &amp; clinics</b><span data-en="Plan the round, follow each horse’s resting HRV between visits." data-de="Tour planen, Ruhe-HRV jedes Pferds zwischen den Besuchen verfolgen.">Plan the round, follow each horse’s resting HRV between visits.</span><em data-en="Pays for itself from 3 reviews a month at €50 · Visite from €149 excl. VAT" data-de="Trägt sich ab 3 Auswertungen à 50 € im Monat · Visite ab 149 € netto">Pays for itself from 3 reviews a month at €50 · Visite from €149 excl. VAT</em></span><span class="fw-pf" aria-hidden="true">→</span></a>
-        <a class="fw fw-b2b" href="/carlon-equine-visite/reha/en/" data-href-en="/carlon-equine-visite/reha/en/" data-href-de="/carlon-equine-visite/reha/"><span class="fw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M3 19c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2"/><path d="M12 4v6M9 7l3 3 3-3"/></svg></span><span class="fw-t"><b data-en="Equine rehab" data-de="Pferde-Reha">Equine rehab</b><span data-en="Heart rate at every equipment stage, a session report for the owner." data-de="Herzfrequenz je Gerätestufe, Sitzungsbericht für die Halterin.">Heart rate at every equipment stage, a session report for the owner.</span><em data-en="Pays for itself from 7 rehab horses at €50 documentation a month · from €349 excl. VAT" data-de="Trägt sich ab 7 Reha-Pferden mit 50 € Dokumentation im Monat · ab 349 € netto">Pays for itself from 7 rehab horses at €50 documentation a month · from €349 excl. VAT</em></span><span class="fw-pf" aria-hidden="true">→</span></a>
+  <section id="produkte" aria-labelledby="h-produkte">
+    <div class="wrap">
+      <h2 id="h-produkte">Which product <em>do you need?</em></h2>
+      <div class="gruppe">
+        <h3>For horses</h3>
+        <ul class="liste">
+          <li><a class="produkt" href="/carlon-equine-visite/en/">
+            <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
+            <span class="fuer">Equine practices and clinics</span>
+            <span class="name">CARLON Equine Visite</span>
+            <span class="satz">Plan your rounds and follow each horse's resting HRV between visits.</span>
+            <span class="info"><span class="status live">Available</span>Browser · 14-day trial · from <b>€149</b> a month excl. VAT</span>
+            <img class="vorschau" src="/assets/start/visite-verlauf-en.webp" width="960" height="210" loading="lazy" alt="CARLON Equine Visite: RMSSD, resting heart rate and SDNN of one horse over three months, each against its own baseline">
+            <span class="vorschau-text">View with example data</span>
+            <span class="pfeil" aria-hidden="true">→</span></a></li>
+          <li><a class="produkt" href="/carlon-equine-visite/reha/en/">
+            <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
+            <span class="fuer">Rehab centres</span>
+            <span class="name">CARLON Equine Visite Reha</span>
+            <span class="satz">Heart rate at each stage on the rehab equipment, comparable week by week at the same setting, with a report for the owner.</span>
+            <span class="info"><span class="status live">Available</span>Browser · 14-day trial · from <b>€349</b> a month excl. VAT</span>
+            <img class="vorschau" src="/assets/start/reha-bericht-en.webp" style="filter:brightness(.8)" width="560" height="157" loading="lazy" alt="CARLON Equine Visite Reha: head of a rehab session report with heart rate at the reference stage and data quality">
+            <span class="vorschau-text">Session report from a real recording</span>
+            <span class="pfeil" aria-hidden="true">→</span></a></li>
+          <li><div class="produkt geteilt">
+            <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
+            <span class="fuer">Horse owners: a recording for the practice</span>
+            <span class="name">CARLON Equine Recording Station</span>
+            <span class="satz">Record your horse's heartbeats in the stable with a Polar H10 on a horse girth strap. The practice opens the file in CARLON Equine Visite.</span>
+            <span class="wege">
+              <a href="/messen/"><span><b>Android or computer</b> · in Chrome or Edge, free</span><span aria-hidden="true">→</span></a>
+              <a href="/carlon-equine/"><span><b>iPhone or iPad</b> · CARLON Equine app (beta)</span><span aria-hidden="true">→</span></a>
+            </span></div></li>
+          <li><a class="produkt" href="/carlon-equine/">
+            <img src="/assets/equine-mark-112.png" width="52" height="52" alt="">
+            <span class="fuer">Horse owners and trainers: recordings for yourself</span>
+            <span class="name">CARLON Equine</span>
+            <span class="satz">Resting HRV in the stable, heart rate and speed when riding.</span>
+            <span class="info"><span class="status">Beta</span>Free via Apple TestFlight · iPhone · iPad · Polar H10</span>
+            <span class="pfeil" aria-hidden="true">→</span></a></li>
+        </ul>
       </div>
-      <div class="fw-klein">
-        <a class="fw" href="/carlon-equine/"><span class="fw-ic fw-img" aria-hidden="true"><img src="/assets/equine-mark-112.png" alt="" width="40" height="40"></span><span class="fw-t"><b data-en="Horse owners &amp; trainers" data-de="Pferdebesitzer &amp; Trainer">Horse owners &amp; trainers</b><span>CARLON Equine · iPhone</span></span><span class="fw-pf" aria-hidden="true">→</span></a>
-        <a class="fw" href="/hrv-research/"><span class="fw-ic fw-img" aria-hidden="true"><img src="/assets/research-app-icon-112.png" alt="" width="40" height="40"></span><span class="fw-t"><b data-en="Research" data-de="Forschung">Research</b><span>CARLON HRV Research · iPhone</span></span><span class="fw-pf" aria-hidden="true">→</span></a>
-        <a class="fw" href="/breathwork/"><span class="fw-ic fw-img" aria-hidden="true"><img src="/assets/breathwork-app-icon-224.png" alt="" width="40" height="40"></span><span class="fw-t"><b data-en="Breathwork" data-de="Atemarbeit">Breathwork</b><span>CARLON Breathwork · Apple Watch</span></span><span class="fw-pf" aria-hidden="true">→</span></a>
+      <div class="gruppe">
+        <h3>Research and breathing training</h3>
+        <ul class="liste">
+          <li><a class="produkt" href="/hrv-research/">
+            <img src="/assets/research-app-icon-112.png" width="52" height="52" alt="">
+            <span class="fuer">Researchers and students, horses and people</span>
+            <span class="name">CARLON HRV Research</span>
+            <span class="satz">Up to four sensors at once, raw RR data for Kubios, Python and R.</span>
+            <span class="info"><span class="status">Beta</span>Free via Apple TestFlight · iPhone · Polar H10 · Movesense</span>
+            <span class="pfeil" aria-hidden="true">→</span></a></li>
+          <li><a class="produkt" href="/breathwork/">
+            <img src="/assets/breathwork-app-icon-224.png" width="52" height="52" alt="">
+            <span class="fuer">People who train their breathing</span>
+            <span class="name">CARLON Breathwork</span>
+            <span class="satz">The Apple Watch guides you through breathing patterns with vibration and shows your heart rate.</span>
+            <span class="info"><span class="status">Beta</span>Free via Apple TestFlight · Apple Watch · iPhone</span>
+            <span class="pfeil" aria-hidden="true">→</span></a></li>
+        </ul>
       </div>
-      <a class="fw-methode" href="/carlon-equine/methodology.html" data-href-en="/carlon-equine/methodology.html" data-href-de="/carlon-equine/methodik.html" data-en="How we calculate: the method in full →" data-de="So rechnen wir: die Methode im Detail →">How we calculate: the method in full →</a>
-    </nav>
+    </div>
   </section>
 
-  <section class="products-section" id="apps">
-    <div class="products-eyebrow" data-en="One engine · one ecosystem" data-de="Eine Engine · ein Ökosystem">Eine Engine · ein Ökosystem</div>
-    <p class="products-intro" style="max-width:660px;margin:6px auto 30px;text-align:center;font-size:15px;line-height:1.65;color:var(--muted,#8a94a6)" data-en="One foundation behind every product: the same HRV analysis core, sensors such as Polar H10 and Movesense Flash, and recordings that stay on your own devices. From breath on the wrist (<strong style='color:var(--text,#e8eef5);font-weight:500'>Breathwork</strong>) and the horse’s heart (<strong style='color:var(--text,#e8eef5);font-weight:500'>Equine</strong>, <strong style='color:var(--text,#e8eef5);font-weight:500'>Visite</strong>) to raw RR intervals for science (<strong style='color:var(--text,#e8eef5);font-weight:500'>Research</strong>)." data-de="Ein Fundament hinter jedem Produkt: derselbe HRV-Rechenkern, Sensoren wie Polar H10 und Movesense Flash und Aufnahmen, die auf den eigenen Geräten bleiben. Vom Atem am Handgelenk (<strong style='color:var(--text,#e8eef5);font-weight:500'>Breathwork</strong>) über das Herz des Pferds (<strong style='color:var(--text,#e8eef5);font-weight:500'>Equine</strong>, <strong style='color:var(--text,#e8eef5);font-weight:500'>Visite</strong>) bis zu rohen RR-Intervallen für die Forschung (<strong style='color:var(--text,#e8eef5);font-weight:500'>Research</strong>).">One foundation behind every product: the same HRV analysis core, sensors such as Polar H10 and Movesense Flash, and recordings that stay on your own devices. From breath on the wrist (<strong style='color:var(--text,#e8eef5);font-weight:500'>Breathwork</strong>) and the horse’s heart (<strong style='color:var(--text,#e8eef5);font-weight:500'>Equine</strong>, <strong style='color:var(--text,#e8eef5);font-weight:500'>Visite</strong>) to raw RR intervals for science (<strong style='color:var(--text,#e8eef5);font-weight:500'>Research</strong>).</p>
-    <div class="products">
+  <section id="methode" aria-labelledby="h-methode">
+    <div class="wrap">
+      <h2 id="h-methode">How we measure in horses <em>and where the limits are.</em></h2>
+      <ul class="grundsaetze">
+        <li><b>Own baseline</b><span>A baseline is built from at least three comparable recordings of the same horse.</span></li>
+        <li><b>Artefacts corrected and marked</b><span>Correction based on <a href="https://doi.org/10.1080/03091902.2019.1640306" rel="noopener">Lipponen and Tarvainen (2019)</a>, developed on human data. We scaled the thresholds for horses ourselves; there are no published test data for this yet. For intervals the software classifies as artefacts, it estimates replacement values from neighbouring beats; these stay marked.</span></li>
+        <li><b>Long pauses shown separately</b><span>The software shows intervals it marks as longer pauses separately and does not count them as artefacts. What such a pause means is for the vet to judge.</span></li>
+        <li><b>Minimum length</b><span>For the full variability profile we have set a minimum of 7 minutes and 200 beats ourselves.</span></li>
+      </ul>
+      <p class="grenze">A study of 28 horses compared the Polar H10 (with M430 receiver) with ECG at rest and during groundwork (<a href="https://doi.org/10.3389/fvets.2022.939534" rel="noopener">Kapteijn et al. 2022</a>). After artefact correction, the authors reported good agreement between H10 and ECG-derived values for heart rate, SDNN and RMSSD. The study used Hylofit electrodes and Kubios. It did not test our software. The software shows measurements and their trend. It does not diagnose and does not replace a vet.</p>
+      <a class="weiter" href="/carlon-equine/methodology.html">Read the full method <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
 
-      <div class="product-card visite">
-        <div class="product-head">
-          <div class="product-mark" aria-hidden="true">
-            <img src="/assets/equine-mark-224.png" alt="" width="56" height="56">
-          </div>
-          <span class="product-accent-dot"></span>
+  <section id="absender" aria-labelledby="h-absender">
+    <div class="wrap">
+      <div class="absender">
+        <div>
+          <h2 id="h-absender">Who is <em>behind it.</em></h2>
+          <p class="vorspann">Vitalkultur is a small software company in Iffezheim, Germany, founded by Jan Rohwedder. The software is developed and maintained there.</p>
         </div>
-        <div class="pair-tag" data-en="Browser cockpit for practices, clinics and rehab centres" data-de="Browser-Cockpit für Praxen, Kliniken und Reha-Zentren">Browser cockpit for practices, clinics and rehab centres</div>
-        <div class="platform" data-en="Browser · no installation · 14-day trial" data-de="Browser · ohne Installation · 14 Tage testen">Browser · no installation · 14-day trial</div>
-        <h3>CARLON Equine <strong>Visite</strong></h3>
-        <div class="tagline"
-             data-en="Resting HRV before the visit, the tour day under control, rehab sessions documented at the equipment."
-             data-de="Ruhe-HRV vor dem Besuch, der Tourtag im Griff, Reha-Einheiten am Gerät dokumentiert.">Resting HRV before the visit, the tour day under control, rehab sessions documented at the equipment.</div>
-        <div class="vk-einstieg">
-          <a class="vk-e" href="/carlon-equine-visite/en/" data-href-en="/carlon-equine-visite/en/" data-href-de="/carlon-equine-visite/">
-            <b data-en="Practice &amp; clinic" data-de="Praxis &amp; Klinik">Practice &amp; clinic</b>
-            <span data-en="Tour planning, resting HRV trend, measurement report, ward display" data-de="Tourenplanung, Ruhe-HRV im Verlauf, Messwertbericht, Stationswand">Tour planning, resting HRV trend, measurement report, ward display</span>
-            <i data-en="from €149 a month, excl. VAT →" data-de="ab 149&nbsp;€ netto im Monat →">from €149 a month, excl. VAT →</i>
-          </a>
-          <a class="vk-e vk-e-reha" href="/carlon-equine-visite/reha/en/" data-href-en="/carlon-equine-visite/reha/en/" data-href-de="/carlon-equine-visite/reha/">
-            <b data-en="Equine rehab" data-de="Pferde-Reha">Equine rehab</b>
-            <span data-en="13 modalities from water treadmill to lunge, session report, progress report for the owner" data-de="13 Anwendungen vom Aquatrainer bis zur Longe, Sitzungsbericht, Verlauf für die Halterin">13 modalities from water treadmill to lunge, session report, progress report for the owner</span>
-            <i data-en="from €349 a month, excl. VAT →" data-de="ab 349&nbsp;€ netto im Monat →">from €349 a month, excl. VAT →</i>
-          </a>
-        </div>
-        <div class="cta-row">
-          <a class="cta" href="/carlon-equine/app/?demo=today" data-en="Open the demo" data-de="Demo öffnen">Open the demo</a>
-          <span class="status" data-en="Live · 14-day trial" data-de="Live · 14 Tage testen">Live · 14-day trial</span>
-        </div>
+        <dl>
+          <dt>Email</dt><dd><a href="mailto:jan@vitalkultur.com">jan@vitalkultur.com</a></dd>
+        </dl>
       </div>
-
-      <a class="product-card station" href="/messen">
-        <div class="product-head">
-          <div class="product-mark" aria-hidden="true">
-            <img src="/assets/equine-mark-224.png" alt="" width="56" height="56">
-          </div>
-          <span class="product-accent-dot"></span>
-        </div>
-        <div class="pair-tag" data-en="Source in the CARLON Equine circle" data-de="Quelle im CARLON-Equine-Kreis">Source in the CARLON Equine circle</div>
-        <div class="platform" data-en="Browser · nothing to install" data-de="Browser · ohne Installation">Browser · nothing to install</div>
-        <h3>CARLON Equine <strong>Messstation</strong></h3>
-        <div class="tagline"
-             data-en="For horse owners. Record your horse's heart rhythm yourself — in the barn."
-             data-de="Für Pferdebesitzer. Den Herzrhythmus deines Pferdes selbst aufnehmen — im Stall.">For horse owners. Record your horse's heart rhythm yourself — in the barn.</div>
-        <div class="desc"
-             data-en="Open the page, connect the Polar H10, record. No app, no account, no waiting. At the end a file appears on your device — you send it to your vet like a photo, on whatever channel you already use. Nothing is uploaded. On the iPhone Apple does not permit Bluetooth in the browser; the station says so and shows the way. <strong>No belt at hand? The station plays back a real recording</strong> — same display, real data."
-             data-de="Seite öffnen, Polar H10 verbinden, aufnehmen. Ohne App, ohne Konto, ohne Wartezeit. Am Ende entsteht eine Datei auf deinem Gerät — die schickst du deiner Tierärztin wie ein Foto, auf dem Weg, den ihr ohnehin nutzt. Hochgeladen wird nichts. Auf dem iPhone lässt Apple Bluetooth im Browser nicht zu; die Station sagt es und zeigt den Weg. <strong>Kein Gurt zur Hand? Die Station spielt eine echte Aufnahme ab</strong> — dieselbe Anzeige, echte Daten.">Open the page, connect the Polar H10, record. No app, no account, no waiting. At the end a file appears on your device — you send it to your vet like a photo, on whatever channel you already use. Nothing is uploaded. On the iPhone Apple does not permit Bluetooth in the browser; the station says so and shows the way. <strong>No belt at hand? The station plays back a real recording</strong> — same display, real data.</div>
-        <div class="meta">
-          <span class="meta-pill featured" data-en="Nothing to install" data-de="Nichts zu installieren">Nothing to install</span>
-          <span class="meta-pill" data-en="Stays on your device" data-de="Bleibt auf deinem Gerät">Stays on your device</span>
-          <span class="meta-pill" data-en="Chrome · Android or computer" data-de="Chrome · Android oder Computer">Chrome · Android or computer</span>
-        </div>
-        <div class="cta-row">
-          <span class="cta" data-en="Measure now" data-de="Jetzt messen">Measure now</span>
-          <span class="status" data-en="Live" data-de="Live">Live</span>
-        </div>
-      </a>
-
-      <a class="product-card equine" href="/carlon-equine/">
-        <div class="product-head">
-          <div class="product-mark" aria-hidden="true">
-            <img src="/assets/equine-mark-224.png" alt="" width="56" height="56">
-          </div>
-          <span class="product-accent-dot"></span>
-        </div>
-        <div class="platform">iPhone · Polar H10</div>
-        <h3>CARLON <strong>Equine</strong></h3>
-        <div class="tagline"
-             data-en="Research-grade HRV for horses. With every metric vets ask for."
-             data-de="Forschungs-HRV für Pferde. Mit jeder Metrik, die Tierärzte verlangen.">Research-grade HRV for horses. With every metric vets ask for.</div>
-        <div class="desc"
-             data-en="The owner records at home, in the horse’s own stable, without the stress of travelling. Polar H10 → iPhone → 15+ scientific visualisations (DFA-α₁, Welch PSD, Baevsky, Poincaré, MSE). Every recording can be sent to your vet as a signed file."
-             data-de="Der Halter misst selbst — im vertrauten Stall, ohne Transport-Stress. Polar H10 → iPhone → 15+ wissenschaftliche Visualisierungen (DFA-α₁, Welch PSD, Baevsky, Poincaré, MSE). Jede Aufnahme lässt sich als signierte Datei an die Tierärztin weitergeben.">Polar H10 → iPhone → 15+ scientific visualisations (DFA-α₁, Welch PSD, Baevsky, Poincaré, MSE). Browser-based HRV analysis built for clinics, mobile vets and equine research.</div>
-        <div class="meta">
-          <span class="meta-pill featured" data-en="Signed export" data-de="Signierter Export">Signed export</span>
-          <span class="meta-pill" data-en="iOS app in beta" data-de="iOS-App in Beta">iOS app in beta</span>
-          <span class="meta-pill">iOS 17+</span>
-        </div>
-        <div class="cta-row">
-          <span class="cta" data-en="Open product" data-de="Produkt öffnen">Open product</span>
-          <span class="status" data-en="Beta" data-de="Beta">Beta</span>
-        </div>
-      </a>
-
-      <!-- ══════════════════════════════════════════════════════════════════
-           DIE MESSSTATION — steht bewusst VOR der Visite: sie ist die
-           Quelle, die Visite das Ziel, und in dieser Reihenfolge liest sich
-           das Raster wie der Datenweg selbst.
-
-           Sie war bis zum 07.08.2026 auf `noindex`, in keiner sitemap und
-           von keiner Seite verlinkt — erreichbar ausschliesslich ueber einen
-           gedruckten Aushang im Stall. Damit konnte ausgerechnet die eine
-           Seite, die sich von selbst weitertraegt, von niemandem gefunden
-           werden.
-
-           UNTERSCHIED ZUR APP, sichtbar in der Karte: die App ist das
-           vollstaendige Instrument auf Apple-Geraeten, die Station ist der
-           eine Griff, der ohne alles funktioniert. Beide muenden in die
-           Visite. -->
-
-      <a class="product-card rrlogger" href="/hrv-research/">
-        <div class="product-head">
-          <div class="product-mark" aria-hidden="true">
-            <img src="/assets/research-app-icon-224.png" alt="" width="56" height="56" style="border-radius:12px;">
-          </div>
-          <span class="product-accent-dot"></span>
-        </div>
-        <div class="platform">iPhone · Polar H10 · Movesense</div>
-        <h3>CARLON <strong>HRV Research</strong></h3>
-        <div class="tagline"
-             data-en="Your HRV study, from one iPhone."
-             data-de="Deine HRV-Studie mit einem iPhone.">Your HRV study, from one iPhone.</div>
-        <div class="desc"
-             data-en="Up to four Polar H10 or Movesense sensors at once, recording in their own memory. Mark protocol phases with one tap, follow DFA α1 over time and export the original RR data for Kubios, Python and R – with a PDF report and publication-ready figures. No account, no server."
-             data-de="Bis zu vier Polar H10 oder Movesense gleichzeitig, mit Aufnahme im eigenen Speicher. Protokollphasen per Tipp markieren, DFA α1 im Verlauf sehen und die Original-RR-Daten für Kubios, Python und R exportieren – mit PDF-Bericht und publikationsfertigen Grafiken. Kein Konto, kein Server.">Up to four Polar H10 or Movesense sensors at once, recording in their own memory. Mark protocol phases with one tap, follow DFA α1 over time and export the original RR data for Kubios, Python and R – with a PDF report and publication-ready figures. No account, no server.</div>
-        <div class="meta">
-          <span class="meta-pill featured" data-en="Up to 4 sensors" data-de="Bis zu 4 Sensoren">Up to 4 sensors</span>
-          <span class="meta-pill">DFA α1</span>
-          <span class="meta-pill">iOS 17+</span>
-        </div>
-        <div class="cta-row">
-          <span class="cta" data-en="Open product" data-de="Produkt öffnen">Open product</span>
-          <span class="status" data-en="Beta" data-de="Beta">Beta</span>
-        </div>
-      </a>
-
-      <a class="product-card breathwork" href="/breathwork/">
-        <div class="product-head">
-          <div class="product-mark" aria-hidden="true">
-            <!-- Echtes iOS-App-Icon (Flower-of-Life-Wordmark in CARLON-Cyan)
-                 statt des alten Gold-Marks. Konsistent mit der App im Store. -->
-            <img src="/assets/breathwork-app-icon-224.png" alt="" width="56" height="56" style="border-radius:12px;">
-          </div>
-          <span class="product-accent-dot"></span>
-        </div>
-        <div class="platform">Apple Watch · iPhone</div>
-        <h3>CARLON <strong>Breathwork</strong></h3>
-        <div class="tagline"
-             data-en="Your wrist becomes your breath coach. Eyes closed. Phone away."
-             data-de="Dein Handgelenk wird dein Atem-Coach. Augen zu. Handy weg.">Your wrist becomes your breath coach. Eyes closed. Phone away.</div>
-        <div class="desc"
-             data-en="Breathwork that lives on your wrist instead of your screen. Haptic guidance for every inhale, hold and exhale — from Box Breathing to Tummo, from coherence breathing to your own patterns. Heart rate during every session, watch complications, beat by beat with a chest strap. Native to the watch."
-             data-de="Breathwork direkt am Handgelenk statt auf dem Bildschirm. Haptik führt jedes Ein-, Halte- und Ausatmen — von Box Breathing bis Tummo, von Kohärenzatmung bis zu deinen eigenen Mustern. Herzfrequenz in jeder Sitzung, Watch-Komplikationen, mit Brustgurt Schlag für Schlag. Watch-nativ.">Breathwork that lives on your wrist instead of your screen. Haptic guidance for every inhale, hold and exhale — from Box Breathing to Tummo, from coherence breathing to your own patterns. Heart rate during every session, watch complications, beat by beat with a chest strap. Native to the watch.</div>
-        <div class="meta">
-          <span class="meta-pill featured" data-en="Haptic-guided" data-de="Haptisch geführt">Haptic-guided</span>
-          <span class="meta-pill" data-en="19 patterns" data-de="19 Atemmuster">19 patterns</span>
-          <span class="meta-pill" data-en="Watch-native" data-de="Watch-nativ">Watch-native</span>
-        </div>
-        <div class="cta-row">
-          <span class="cta" data-en="Open product" data-de="Produkt öffnen">Open product</span>
-          <span class="status" data-en="Beta" data-de="Beta">Beta</span>
-        </div>
-      </a>
-    </div>
-
-    <!-- Brücke: erklärt den Datenweg der Equine-Werkzeuge in einem Satz.
-         Steht bewusst UNTER dem Raster, damit es unabhängig davon
-         funktioniert, wie viele Karten pro Zeile umbrechen.
-         Seit dem 07.08.2026 sind es ZWEI Quellen und ein Ziel — die
-         Messstation nimmt genauso auf wie die App, nur ohne Installation.
-         Der Satz nennt beide, sonst sieht die Station aus wie ein Anhängsel
-         statt wie der zweite Weg in dieselbe Praxis. -->
-    <div class="pair-bridge"
-         data-en="<strong>Two sources, one destination.</strong> <span class='pb-flow'>Recording station or app → file → your vet reads it</span>. Record your horse where it is relaxed, either in the browser with nothing to install or with the app on Apple devices. Both kinds of recording reach CARLON Equine Visite the same way, as a file you send yourself. No account is needed, and nothing passes through our servers. If your practice sent you the link, the file is already encrypted for them."
-         data-de="<strong>Zwei Quellen, ein Ziel.</strong> <span class='pb-flow'>Messstation oder App → Datei → Tierärztin liest</span>. Gemessen wird, wo das Pferd ruhig ist — im Browser ohne jede Installation oder mit der App auf Apple-Geräten. Beide Aufnahmen nehmen denselben Weg in CARLON Equine Visite: als Datei, die ihr selbst verschickt. Kein Konto ist nötig, und über unsere Server läuft dabei nichts. Kam der Link von der Praxis, ist die Datei schon für sie verschlüsselt."><strong>Zwei Quellen, ein Ziel.</strong> <span class="pb-flow">Messstation oder App → Datei → Tierärztin liest</span>. Gemessen wird, wo das Pferd ruhig ist — im Browser ohne jede Installation oder mit der App auf Apple-Geräten. Beide Aufnahmen nehmen denselben Weg in CARLON Equine Visite: als Datei, die ihr selbst verschickt. Kein Konto ist nötig, und über unsere Server läuft dabei nichts. Kam der Link von der Praxis, ist die Datei schon für sie verschlüsselt.</div>
-  </section>
-
-  <section class="trust-strip">
-    <div class="trust-item">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2 L4 6 v6 c0 5 3.5 9 8 10 4.5 -1 8 -5 8 -10 V6z"/></svg>
-      <span data-en="Your data stays local" data-de="Daten bleiben lokal">Your data stays local</span>
-    </div>
-    <div class="trust-item">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19l5-9 4 5 4-8 3 4"/></svg>
-      <span data-en="Methods disclosed" data-de="Methode offengelegt">Methods disclosed</span>
-    </div>
-    <div class="trust-item">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12c0 5-3 9-9 9s-9-4-9-9 4-9 9-9c2 0 4 .5 5 1.5"/><path d="M9 12l2 2 5-5"/></svg>
-      <span data-en="Tracking-free apps" data-de="Apps ohne Tracking">Tracking-free apps</span>
-    </div>
-    <div class="trust-item">
-      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2v20M2 12h20"/><circle cx="12" cy="12" r="5"/></svg>
-      <span data-en="Independent" data-de="Unabhängig">Independent</span>
     </div>
   </section>
-
-  <section class="about-strip">
-    <div class="label" data-en="The philosophy" data-de="Die Philosophie">The philosophy</div>
-    <h2 data-en="We don't just show numbers. <em>We show where they come from.</em> Methods disclosed, raw data exportable, observation rather than diagnosis."
-        data-de="Wir zeigen nicht nur Werte. <em>Wir zeigen, woher sie kommen.</em> Methode offengelegt, Rohdaten exportierbar, Beobachtung statt Diagnose.">We don't just show the science — we make it <em>tangible.</em> Peer‑reviewed depth, translated into something you can feel, decide on, act on.</h2>
-  </section>
-
 </main>
 
 <footer>
-  <div class="foot-grid">
-    <div class="foot-brand-col">
-      <img width="609" height="156" src="/assets/vitalkultur-wordmark.png" alt="Vitalkultur">
-      <p data-en="Vitalkultur builds software for measuring heart rate and HRV in horses and people."
-         data-de="Vitalkultur entwickelt Software zur Messung von Herzfrequenz und HRV bei Pferden und Menschen.">Vitalkultur builds software for measuring heart rate and HRV in horses and people.</p>
+  <div class="wrap fuss">
+    <div>
+      <img src="/assets/vitalkultur-wordmark.png" width="609" height="156" alt="Vitalkultur">
     </div>
-    <div class="foot-links-col">
-      <div class="foot-link-group">
-        <h5 data-en="Apps" data-de="Apps">Apps</h5>
-        <a href="/breathwork/">CARLON Breathwork</a>
-        <a href="/carlon-equine/">CARLON Equine</a>
-        <a href="/hrv-research/">CARLON HRV Research</a>
-      </div>
-      <div class="foot-link-group">
-        <h5 data-en="Vitalkultur" data-de="Vitalkultur">Vitalkultur</h5>
-        <a href="/support.html" data-en="Support" data-de="Support">Support</a>
-        <a href="/privacy.html" data-en="Privacy" data-de="Datenschutz">Privacy</a>
-        <a href="/terms.html" data-en="Terms" data-de="AGB">Terms</a>
-        <a href="/impressum.html">Impressum</a>
-        <a href="https://instagram.com/vitalkultur.de" target="_blank" rel="noopener">Instagram</a>
-      </div>
-    </div>
-  </div>
-  <div class="foot-meta">
-    <span>© Jan Rohwedder · <a href="mailto:jan@vitalkultur.com">jan@vitalkultur.com</a></span>
+    <nav aria-label="Vitalkultur">
+      <h4>Vitalkultur</h4>
+      <ul>
+        <li><a href="/support.html">Support</a></li>
+        <li><a href="/privacy.html">Privacy</a></li>
+        <li><a href="/terms.html">Terms</a></li>
+        <li><a href="/impressum.html">Legal notice</a></li>
+        <li><a href="https://instagram.com/vitalkultur.de" rel="noopener">Instagram</a></li>
+      </ul>
+    </nav>
   </div>
 </footer>
-
-<script>
-  (function() {
-    function detectLang() {
-      const q = new URLSearchParams(location.search).get('lang');   /* 21.11.2026: ?lang=en|de für geteilte Links und Audits */
-      if (q === 'en' || q === 'de') { try { localStorage.setItem('vk.lang', q); } catch (e) {} return q; }
-      const stored = localStorage.getItem('vk.lang');
-      if (stored === 'en' || stored === 'de') return stored;
-      return (navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en';
-    }
-    let lang = detectLang();
-    function applyLang() {
-      document.documentElement.lang = lang;
-      document.title = lang === 'de' ? 'Vitalkultur · Sehen, was zwischen zwei Herzschlägen passiert' : 'Vitalkultur · See what happens between two heartbeats';
-      document.querySelectorAll('[data-en]').forEach(el => {
-        const txt = el.getAttribute('data-' + lang);
-        if (txt != null) el.innerHTML = txt;
-      });
-      document.querySelectorAll('[data-href-en]').forEach(el => el.setAttribute('href', el.getAttribute('data-href-' + lang)));
-      document.querySelectorAll('[data-lang-en]').forEach(el => el.classList.toggle('active', lang === 'en'));
-      document.querySelectorAll('[data-lang-de]').forEach(el => el.classList.toggle('active', lang === 'de'));
-    }
-    document.getElementById('langToggle').addEventListener('click', () => {
-      lang = (lang === 'en') ? 'de' : 'en';
-      localStorage.setItem('vk.lang', lang);
-      applyLang();
-    });
-    applyLang();
-  })();
-</script>
-
-<style>.vk-einstieg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}@media(max-width:520px){.vk-einstieg{grid-template-columns:1fr}}
-.vk-e{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(0,0,0,.25);text-decoration:none;color:inherit;transition:border-color .2s,transform .2s;min-height:44px}
-.vk-e:hover,.vk-e:focus-visible{border-color:rgba(62,207,178,.6);transform:translateY(-1px)}.vk-e b{font-size:15px;font-weight:600}.vk-e span{font-size:12.5px;line-height:1.4;opacity:.78}.vk-e i{font-style:normal;font-size:13px;color:#3ECFB2;margin-top:auto}
-.vk-e-reha{border-color:rgba(242,196,107,.35)}.product-card.visite .cta{text-decoration:none}</style>
 </body>
 </html>
