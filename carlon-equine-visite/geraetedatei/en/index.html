@@ -72,8 +72,8 @@ ul{padding-left:20px}li{margin:4px 0;color:var(--t2)}li b{color:var(--t)}
 </ul>
 
 <h2>Live, every second</h2>
-<p style="color:var(--t2);margin:0 0 12px">If a gateway outputs the values continuously over Bluetooth, Visite takes them during the session and creates the stages itself once new values hold for 30 seconds. Set it up in the recording under “Live values from the controller”: “Connect and test”. Incoming values appear with a suggested meaning; one tap saves it for the device. The equipment manufacturer builds such a gateway to the open CARLON profile; we provide a reference implementation on request.</p>
-<p style="color:var(--t2);margin:0 0 12px"><b>Not live:</b> network address, MQTT and the S7 web server. Visite only connects to fixed addresses; devices on the facility network are not among them. With these routes the stages come from the log file if the manufacturer has set it up; otherwise the team taps them in.</p>
+<p style="color:var(--t2);margin:0 0 12px">If a gateway outputs the values continuously over Bluetooth, Visite takes them during the session and creates the stages itself once new values hold for 30 seconds. Set it up in the recording under “Live values from the controller”: “Connect and test”. Incoming values appear with a suggested meaning; one tap saves it for the device. Equipment manufacturers can build such a gateway to CARLON profile 1.0 (identifiers below); we provide a reference implementation on request. Ask your manufacturer whether one exists for your equipment.</p>
+<p style="color:var(--t2);margin:0 0 12px"><b>Not live:</b> network address, MQTT and the S7 web server. Visite only opens network connections to fixed addresses; devices on the facility network are not among them. Bluetooth is not affected. With these routes the stages come from the log file if the manufacturer has set it up; otherwise the team taps them in.</p>
 <div class="raster" style="grid-template-columns:1fr">
   <div><b>Bluetooth</b><span>Only Chrome or Edge on Android and desktop; Safari, iPhone and iPad do not support Bluetooth in the browser. A gateway with the open CARLON profile 1.0: service <code>c4a7a000-5e2d-4f1c-9b6a-0e1e9a5c0001</code>, value with notification <code>c4a7a001-…0001</code>, content as text.</span></div>
 </div>
@@ -90,7 +90,7 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 <ul>
   <li><b>LOGO! 8</b>: a data log function block writes CSV with timestamps to the microSD card; record values every second (Siemens states at least 500 ms). From LOGO! 8.4 the data log can be downloaded through the built-in web server.</li>
   <li><b>S7-1200</b>: DataLogCreate and DataLogWrite create a CSV; download it through the controller web server.</li>
-  <li><b>Live via the S7 web server or MQTT</b>: not usable in Visite (see above). A browser cannot read <b>Modbus</b> at all. The stages come from the data log. If you need the values live, a Bluetooth gateway with the CARLON profile is the route; talk to us.</li>
+  <li><b>Live via the S7 web server or MQTT</b>: not usable in Visite (see above). Visite does not read <b>Modbus</b> directly. If a data log is set up in the controller, the stages come from it; otherwise the team taps them in. If you need the values live, a compatible Bluetooth gateway with the CARLON profile is the route; talk to us.</li>
   <li><b>Other manufacturers</b>: controllers that write a data log as CSV work as above; Visite suggests the column mapping and you check it once. Live through a Bluetooth gateway with the CARLON profile.</li>
   <li>Visite only reads. It controls nothing and does not interfere with the emergency stop or safety chain. Changes to the controller program are the responsibility of the equipment manufacturer.</li>
 </ul>
@@ -101,8 +101,8 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 <tr><td><b>Data path</b></td><td>Values come from the data log or the Bluetooth gateway directly into the browser on site. They do not go to any Vitalkultur server.</td></tr>
 <tr><td><b>Network</b></td><td>For the data log and Bluetooth the measuring device needs no access to the machine network. You fetch the data log from the controller separately, by memory card or through a computer cleared for it.</td></tr>
 <tr><td><b>Rights</b></td><td>Visite reads the file you select and only receives notifications from the gateway. It writes nothing to the controller.</td></tr>
-<tr><td><b>Security</b></td><td>Visite itself does not connect to the machine. Fetching the data log over the network or running a gateway needs an interface enabled on the controller. That belongs in the manufacturer’s risk assessment; only the manufacturer changes the controller program.</td></tr>
-<tr><td><b>Outage</b></td><td>If the Bluetooth connection fails, the strap keeps recording; stages can be added from the data log or tapped.</td></tr>
+<tr><td><b>Security</b></td><td>Visite itself does not connect to the controller. Fetching the data log over the network or running a gateway needs an interface enabled on the controller. That belongs in the manufacturer’s risk assessment; only the manufacturer changes the controller program.</td></tr>
+<tr><td><b>Outage</b></td><td>If the connection to the gateway drops, Visite receives no further equipment values; stages can be added from an existing data log or tapped.</td></tr>
 <tr><td><b>Stages</b></td><td>A stage begins when the values hold for 30 seconds and ends with the first change. Transitions such as filling, draining or braking are therefore not counted in the stage evaluation.</td></tr>
 </table></div>
 <p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20controller%20file%20%C2%B7%20manufacturer">Send an example file or live capture</a></p>
