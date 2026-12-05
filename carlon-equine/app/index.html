@@ -2272,7 +2272,7 @@ header.k7 #tierPill,header.k7 .post-pill{display:none}
 <script src="langzeit/langzeit-kern.js"></script>
 <script src="reha-kern.js"></script>
 <script src="bestand-kern.js?v=2"></script>
-<script src="symbole.js?v=20261204e"></script>
+<script src="symbole.js?v=20261205c"></script>
 <script src="steuerung.js?v=4"></script>
 <script src="steuerung-live.js?v=5"></script>
 <script src="vorfuehrung.js?v=2"></script>
@@ -3019,7 +3019,7 @@ const Reha={
     const liste=RehaLive.LISTE.slice().sort((a,b)=>(b===letzt)-(a===letzt));
     UI.modal(`<div class="modal-head"><button class="closex" onclick="UI.closeModal()" aria-label="${en?'Close':'Schließen'}">${IC.x}</button><h3>${en?'Which equipment?':'An welchem Gerät?'}</h3></div>
       <div class="modal-body"><p style="color:var(--text-secondary);font-size:13.5px;margin:0 0 12px;line-height:1.5">${en?'Then select the Polar H10 in the browser dialog. Recording starts as soon as live beats arrive and the strap records in its own memory.':'Danach im Dialog des Browsers den Polar H10 wählen. Die Aufnahme beginnt, sobald Live-Schläge ankommen und der Gurt in seinem eigenen Speicher mitschreibt.'}</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${liste.map(g=>`<button class="btn ${g===letzt?'primary':''}" style="min-height:64px;font-size:15px;justify-content:center" onclick="UI.closeModal();RehaLive.starten('${hid}','${g}')">${esc(RehaKern.GERAETE[g][en?'en':'de'])}${g===letzt?`<small style="display:block;font-size:11px;opacity:.8">${en?'as last time':'wie letztes Mal'}</small>`:''}</button>`).join('')}</div></div>`); },
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${liste.map(g=>`<button class="btn ${g===letzt?'primary':''}" style="min-height:64px;font-size:15px;justify-content:center;flex-direction:column" onclick="UI.closeModal();RehaLive.starten('${hid}','${g}')">${window.CarlonSymbol?CarlonSymbol.geraet(g,40):''}${esc(RehaKern.GERAETE[g][en?'en':'de'])}${g===letzt?`<small style="display:block;font-size:11px;opacity:.8">${en?'as last time':'wie letztes Mal'}</small>`:''}</button>`).join('')}</div></div>`); },
   /* 20.11.2026: in der Demo NUR an den Demo-Pferden (beim Laden gemerkt) – sonst nahm eine bezahlte Fahrpraxis über den
      Demo-Schalter Reha an eigenen Pferden auf (Leistung der teureren Stufe). */
   erlaubt(hid){ if(License.can('reha')&&(typeof Nav==='undefined'||!Nav.bereiche||Nav.bereiche().reha)) return true; const s=State.settings||{}; return !!(s.isDemo && hid && (s.demoPferde||[]).includes(hid)); },
