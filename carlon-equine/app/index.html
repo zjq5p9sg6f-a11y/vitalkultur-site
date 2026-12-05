@@ -3355,11 +3355,12 @@ const Reha={
     const thema=(State.settings&&State.settings.rehaThema)||'hell', dunkel=thema==='dunkel', P0=Report._P; this._C=dunkel?this._CD:this._CL; if(dunkel) Report._P=Object.assign({},P0,this._PD);
     try{ await this._abschluss(h,ohne,dunkel); } finally { Report._P=P0; } },
   async _abschluss(h,ohne,dunkel){ const C=this._C, st=State.settings, S=this.sitzungen(h.id); if(!S.length) return; const K=S.map(s=>this.kennwerte(s.rec)), R=this.RAUSCH, rh=ohne?{}:(h.reha||{}), fazit=ohne?'':(h.rehaFazit||'');
+    const shaAlle=await Pruefwert.rr([].concat(...S.map(x=>x.rec.rr||[]))), belegA=`Abschluss · ${S.length} Einheiten · Belege ${esc(S[0].rec.id)} bis ${esc(S[S.length-1].rec.id)} · Bericht ${esc((()=>{ try{ return String(Neuauswertung.version()||'–').split(' (')[0]; }catch(_){ return '–'; } })())} · Prüfwert ${shaAlle?String(shaAlle).slice(0,12):'–'}`;
     const praxis=esc(st.clinicName||'Ihre Einrichtung'), zusatz=esc([st.clinicAddr,st.clinicWeb].filter(Boolean).join(' · '));
     const logo=st.logo?`<img src="${st.logo}" style="width:74px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff">`:'';
     const von=S[0].rec.startedAt, bis=S[S.length-1].rec.startedAt, tage=Math.round((+new Date(bis)-+new Date(von))/864e5);
     const _mod=[...new Set(S.map(x=>(x.rec.reha||{}).modell||''))]; const kopf=t=>this._kopf(t,esc(h.name),`${fmtDate(von)} bis ${fmtDate(bis)} · <b>${S.length} Einheiten · ${tage} Tage</b>${_mod.length===1&&_mod[0]?' · Gerät: '+esc(_mod[0]):''}`)+this.stamm(h,S[S.length-1].rec);
-    const fuss=(n,m)=>`<div class="rh-fuss"><div>Dokumentation der Herz-Kreislauf-Antwort auf das Reha-Training mit CARLON Equine Visite (Polar H10). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt. Prüfwerte der Originalaufnahmen stehen in den Sitzungsberichten.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div></div>`;
+    const fuss=(n,m)=>`<div class="rh-fuss"><div>Dokumentation der Herz-Kreislauf-Antwort auf das Reha-Training mit CARLON Equine Visite (Polar H10). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt. Prüfwerte der Originalaufnahmen stehen in den Sitzungsberichten.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div><div class="rh-beleg" style="font-size:8.5px;opacity:.75;font-family:ui-monospace,Menlo,monospace">${belegA}</div></div>`;
     const kpi=(l,w,e,f,u)=>`<div class="rh-kpi"><span>${l}</span><b style="color:${f||'var(--ink)'}">${w}</b> <em>${e||''}</em>${u?`<div class="rh-ku">${u}</div>`:''}</div>`;
     const ref=this.referenz(h.id), rp=ref?K.map(k=>({x:k.rec.startedAt,y:this.hfRef(k,ref)})).filter(q=>q.y!=null):[];
     const gA=this.grenzeHF(h.id,bis), hA=rp.length?Math.round(rp[0].y):null, hB=rp.length?Math.round(rp[rp.length-1].y):null, dH=rp.length>=2?this._d(hA,hB,gA.wert,'bpm'):null;
@@ -3462,6 +3463,14 @@ const Reha={
       .rh-titelzeile{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:3px solid var(--acc);padding:8px 0 8px;margin-bottom:11px}.rh-pfz{text-align:right}
       .rh-fuss{position:absolute;left:11mm;right:11mm;bottom:7mm;border-top:1px solid var(--line);padding-top:5px;font-size:9px;color:var(--dim)}.rh-fz{display:flex;justify-content:space-between;margin-top:3px;font-weight:600}</style>`;
   },
+  /* ZEITEN GETRENNT (05.12.2026, Visite P5, Kano: abrechnende Praxis): Aufzeichnung = ganze Reihe, am Gerät = Summe der Stufen mit
+     Gerät, Erholung = Abschnitte ohne Gerät nach der letzten Gerätestufe. Eine Quelle für Bericht und Leistungsnachweis. */
+  zeiten(rec,a){ const d=rec.durationSec||((rec.rr||[]).reduce((x,y)=>x+y,0)/1000), S=(a&&a.stufen)||[], G=S.filter(x=>x.device!=='keines');
+    const ende=G.length?Math.max(...G.map(x=>x.endSec)):null, ger=G.reduce((t,x)=>t+Math.max(0,x.endSec-x.startSec),0);
+    const erh=ende==null?0:S.filter(x=>x.device==='keines'&&x.startSec>=ende-1).reduce((t,x)=>t+Math.max(0,Math.min(x.endSec,d)-x.startSec),0);
+    return {aufzSec:d, geraetSec:Math.min(ger,d), erholSec:Math.min(erh,d)}; },
+  /* Beleg in der Fußzeile jeder Seite: Aufnahme-ID (= beleg_id im Leistungsnachweis), Rechenkern als Berichtsversion, Prüfwert kurz */
+  belegFuss(rid,sha){ let v=null; try{ v=Neuauswertung.version(); }catch(_){ } return `Beleg ${esc(rid)} · Bericht ${esc(String(v||'–').split(' (')[0])} · Prüfwert ${sha?String(sha).slice(0,12):'–'}`; },
   async _drucken(hid,rid,art,dunkel){
     const C=this._C, h=State.horses.find(x=>x.id===hid), r=State.recordings.find(x=>x.id===rid); if(!h||!r) return;
     const st=State.settings, sha=await Pruefwert.rr(r.rr), o=this.kennwerte(r), {a,rr,lastSt,erh,ruheSec,rrRuhe,v,vGes}=o;
@@ -3469,8 +3478,8 @@ const Reha={
     const ref=this.referenz(hid), hfR=this.hfRef(o,ref), hfRv=this.hfRef(vor,ref), hfRe=this.hfRef(erst,ref), R=this.RAUSCH;
     const praxis=esc(st.clinicName||'Ihre Einrichtung'), zusatz=esc([st.clinicAddr,st.clinicWeb].filter(Boolean).join(' · ')), dauer=Math.round(o.dauer);
     const logo=st.logo?`<img src="${st.logo}" style="width:74px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff">`:'';
-    const kopf=t=>this._kopf(t,esc(h.name),`${Report._dt(r.startedAt)} · <b>${Math.round(dauer/60)} min · ${fmt0(rr.length)} Schläge · Einheit ${ix+1} von ${S.length}</b>${r.reha&&r.reha.modell?' · Gerät: '+esc(r.reha.modell):''}`)+this.stamm(h,r);
-    const fuss=(n,m)=>`<div class="rh-fuss"><div>Verlaufsbeobachtung mit CARLON Equine Visite (Polar H10, RR-Intervalle 1 ms). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div></div>`;
+    const kopf=t=>this._kopf(t,esc(h.name),`${Report._dt(r.startedAt)} · <b>${(z=>`Aufzeichnung ${Math.round(z.aufzSec/60)} min · am Gerät ${Math.round(z.geraetSec/60)} min · Erholung ${Math.round(z.erholSec/60)} min`)(this.zeiten(r,a))} · ${fmt0(rr.length)} Schläge · Einheit ${ix+1} von ${S.length}</b>${r.reha&&r.reha.modell?' · Gerät: '+esc(r.reha.modell):''}`)+this.stamm(h,r);
+    const fuss=(n,m)=>`<div class="rh-fuss"><div>Verlaufsbeobachtung mit CARLON Equine Visite (Polar H10, RR-Intervalle 1 ms). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div><div class="rh-beleg" style="font-size:8.5px;opacity:.75;font-family:ui-monospace,Menlo,monospace">${this.belegFuss(r.id,sha)}</div></div>`;
     const kpi=(l,w,e,f,u)=>`<div class="rh-kpi"><span>${l}</span><b style="color:${f||'var(--ink)'}">${w}</b> <em>${e||''}</em>${u?`<div class="rh-ku">${u}</div>`:''}</div>`;
     let abb=0; const fig=t=>`<div class="rh-fig"><b>Abbildung ${++abb}.</b> ${t}</div>`;
     const trRM=this.reihenTrend(K.map(k=>({x:k.rec.startedAt,y:k.ruheRM}))), gRM=trRM&&trRM.n>=6?trRM.mdc:null, gHF=this.grenzeHF(hid,r.startedAt), ruheQ=ruheSec?o.anteil(0,ruheSec):null, ruheOk=ruheQ!=null&&ruheQ<5, tVgl=this.tauVergleich(vor,o), dR=this._d(hfRv,hfR,gHF.wert,'bpm'), dRe=this._d(hfRe,hfR,gHF.wert,'bpm'), dT=tVgl?this._d(vor.tauE,o.tauE,R.tau,'s'):null, dM=gRM!=null?this._d(vor&&vor.ruheRM,o.ruheRM,gRM,'ms',false,1):this._d(vor&&vor.ruheRM,o.ruheRM,R.rmssd,'ms',true,1);
@@ -8500,10 +8509,12 @@ const Views={
     const leistung=en?'Monitored rehab session on the treadmill with documented settings and comparison report':'Begleitete Reha-Einheit mit Herzfrequenz-Aufzeichnung, dokumentierten Gerätestufen und Vergleichsbericht';
     for(const h of State.horses){ let S=[]; try{ S=Reha.sitzungen(h.id); }catch(_){ } const rh=h.reha||{}, verantw=rh.verantwortlich||State.settings.vetName||'';
       for(let i=0;i<S.length;i++){ const x=S[i], d=x.rec.durationSec||((x.rec.rr||[]).reduce((a,b)=>a+b,0)/1000); let g=''; try{ g=Reha.geraet(x); }catch(_){ }
-        Z.push({k:x.rec.startedAt+'|'+x.rec.id, z:[x.rec.startedAt.slice(0,10),h.name,g,Math.round(d/60),(x.a.stufen||[]).filter(z=>z.device!=='keines').length,'einheit',(i+1)+'/'+S.length,x.rec.id,h.owner||'',verantw,leistung,(await Pruefwert.rr(x.rec.rr))||'']}); }
-      RehaMassnahmen.liste(h).forEach(m=>Z.push({k:m.datum+'|'+(m.id||''), z:[m.datum,h.name,RehaMassnahmen.name(m.art)+(m.detail?' · '+m.detail:''),m.dauerMin||'','','massnahme_ohne_gurt','',m.id||'',h.owner||'',verantw,'','']})); }
+        const zt=Reha.zeiten(x.rec,x.a), t0=new Date(x.rec.startedAt), t1=new Date(t0.getTime()+zt.aufzSec*1000), ber=(h.doku||[]).some(e=>e.aufnahme===x.rec.id&&/bericht/i.test(e.art||''));
+        Z.push({k:x.rec.startedAt+'|'+x.rec.id, z:[x.rec.startedAt.slice(0,10),h.name,g,Math.round(d/60),(x.a.stufen||[]).filter(z=>z.device!=='keines').length,'einheit',(i+1)+'/'+S.length,x.rec.id,h.owner||'',verantw,leistung,(await Pruefwert.rr(x.rec.rr))||'',
+          t0.toISOString(),t1.toISOString(),Math.round(zt.aufzSec/60),Math.round(zt.geraetSec/60),Math.round(zt.erholSec/60),'reha_einheit_hf',x.rec._seed?'demo':ber?'bericht_ausgegeben':'gemessen']}); }
+      RehaMassnahmen.liste(h).forEach(m=>Z.push({k:m.datum+'|'+(m.id||''), z:[m.datum,h.name,RehaMassnahmen.name(m.art)+(m.detail?' · '+m.detail:''),m.dauerMin||'','','massnahme_ohne_gurt','',m.id||'',h.owner||'',verantw,'','',m.datum,'','',m.dauerMin||'','','massnahme_'+(m.art||'sonstige'),'erfasst']})); }
     Z.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0);
-    return ['datum;pferd;geraet;dauer_min;stufen;art;einheit;beleg_id;halter;verantwortlich;leistung;pruefwert_rr_sha256'].concat(Z.map(r=>r.z.map(q).join(';'))).join('\r\n'); },
+    return ['datum;pferd;geraet;dauer_min;stufen;art;einheit;beleg_id;halter;verantwortlich;leistung;pruefwert_rr_sha256;beginn;ende;aufzeichnung_min;geraet_min;erholung_min;leistungsposition;status'].concat(Z.map(r=>r.z.map(q).join(';'))).join('\r\n'); },
   async rehaCSV(){ const L=[await this.rehaCSVText()];
     const b=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='Reha-Einheiten_'+new Date().toISOString().slice(0,10)+'.csv'; document.body.appendChild(a); a.click(); a.remove(); },
   revenue(){
