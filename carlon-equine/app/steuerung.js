@@ -131,12 +131,19 @@
     const innen = reihe.filter(x => x.sec >= -5 && x.sec <= dauerSec + 5);
     const gleich = (a, b) => Object.keys(FELDER).every(f => (a[f] == null && b[f] == null) || (a[f] != null && b[f] != null && Math.abs(a[f] - b[f]) < FELDER[f].schwelle));
     const erster = (s) => { let lo = 0, hi = innen.length; while (lo < hi) { const m = (lo + hi) >> 1; if (innen[m].sec > s) hi = m; else lo = m + 1; } return lo; };   /* erster Index mit sec > s (innen ist sortiert) */
-    const flach = (bis, ab = -Infinity) => { const fen = innen.slice(erster(Math.max(bis - haltSec, ab - 1e-9)), erster(bis));   /* Fenster per Suche statt Filter über alles (Laufzeit A3) */   /* ab: nicht vor den Kandidaten zurückschauen (Fable-Paar A6) */
+    const flach = (bis) => { const fen = innen.slice(erster(bis - haltSec), erster(bis));   /* Fenster per Suche statt Filter über alles (Laufzeit A3) */   /* ab: nicht vor den Kandidaten zurückschauen (Fable-Paar A6) */
       if (fen.length < 3) return true;
       return Object.keys(FELDER).every((f) => { const pk = fen.filter((y) => y.w[f] != null); if (pk.length < 3) return true;
         const mt = pk.reduce((q, y) => q + y.sec, 0) / pk.length, mv = pk.reduce((q, y) => q + y.w[f], 0) / pk.length;
         const sxx = pk.reduce((q, y) => q + (y.sec - mt) ** 2, 0); if (!sxx) return true;
-        const st = pk.reduce((q, y) => q + (y.sec - mt) * (y.w[f] - mv), 0) / sxx; return Math.abs(st) * Math.min(haltSec, bis - Math.max(bis - haltSec, ab)) < FELDER[f].schwelle / 4; }); };   /* tatsächliche Fensterlänge (Fable-Paar A13) */
+        const st = pk.reduce((q, y) => q + (y.sec - mt) * (y.w[f] - mv), 0) / sxx; return Math.abs(st) * haltSec < FELDER[f].schwelle / 4; }); };
+    const median = (a) => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+    /* Standtest nur am Aufzeichnungsende (Fable-Paar Runde 4, A1): Mediane der beiden Fensterhälften ab Kandidat vergleichen –
+       rauschfest, anders als die Steigung über ein verkürztes Fenster. */
+    const steht = (k, x) => { const fen = innen.slice(erster(Math.max(k.sec, x.sec - haltSec) - 1e-9), erster(x.sec));
+      if (fen.length < 4) return true; const h = fen.length >> 1;
+      return Object.keys(FELDER).every((f) => { const a = fen.slice(0, h).map((y) => y.w[f]).filter((v) => v != null), b = fen.slice(h).map((y) => y.w[f]).filter((v) => v != null);
+        return !a.length || !b.length || Math.abs(median(b) - median(a)) < FELDER[f].schwelle / 2; }); };   /* ½ Schwelle: Messwerte sind auf 0,1 gerundet, ¼ Schwelle kippte bei Rauschen (A13 87/100) */
     const log = []; let akt = null, kand = null;
     for (const x of innen) {
       if (!akt) { akt = x; log.push(x); continue; }
@@ -148,15 +155,14 @@
       /* 06.12.2026 (Fable-Paar A4/A6): Wird es nie flach (stetige Drift), bestätigt spätestens das dritte Haltefenster – sonst
          gehörte der ganze Rest zu keiner Stufe. Endet die Aufzeichnung mitten in einer Rampe, zählt der letzte Punkt nur, wenn er steht. */
       const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec, letzter = x === innen[innen.length - 1];
+      if (letzter) { if (x.sec - kand.sec >= haltSec / 2 && (steht(kand, x) || lang)) { akt = kand; log.push(kand); kand = null; } continue; }   /* Ende: ½ Fenster alt und steht (A6, A6b, A13, Runde-4-A1) */
       if (x.sec - kand.sec >= haltSec && !flach(x.sec) && !lang) continue;
-      if (letzter && x.sec - kand.sec < haltSec / 2) continue;   /* Ende: Kandidat muss ½ Fenster innerhalb der Schwelle stehen; in einer Rampe wird er laufend neu gesetzt (A6), ein Einzelausreißer ist zu jung (A6b), Rauschen kippt das nicht (A13) */
       if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }   /* A8 (lange flache Rampe → höchstens eine Zwischenstufe) bleibt benannte Grenze; ein Drift-Kennzeichen trennte nicht (38/120 echte Stufen) */
     }
     /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
        Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
        Stufe. Der Wechselbeginn war die erste Abweichung über der Schwelle – bei langsamer Rampe bis 15 s zu spät. Jetzt: der
        letzte Punkt, der noch eng (¼ Schwelle) am Median der alten Stufe lag. */
-    const median = (a) => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
     for (let i = 0; i < log.length; i++) {
       const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
       const pkt = innen.filter((x) => x.sec >= log[i].sec && x.sec < bis);
