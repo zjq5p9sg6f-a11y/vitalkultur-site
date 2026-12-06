@@ -130,7 +130,8 @@
     for (let k = 1; k < reihe.length; k++) for (const f of Object.keys(reihe[k - 1].w)) if (reihe[k].w[f] == null) reihe[k].w[f] = reihe[k - 1].w[f];
     const innen = reihe.filter(x => x.sec >= -5 && x.sec <= dauerSec + 5);
     const gleich = (a, b) => Object.keys(FELDER).every(f => (a[f] == null && b[f] == null) || (a[f] != null && b[f] != null && Math.abs(a[f] - b[f]) < FELDER[f].schwelle));
-    const flach = (bis) => { const fen = innen.filter((y) => y.sec > bis - haltSec && y.sec <= bis);
+    const erster = (s) => { let lo = 0, hi = innen.length; while (lo < hi) { const m = (lo + hi) >> 1; if (innen[m].sec > s) hi = m; else lo = m + 1; } return lo; };   /* erster Index mit sec > s (innen ist sortiert) */
+    const flach = (bis, ab = -Infinity) => { const fen = innen.slice(erster(Math.max(bis - haltSec, ab - 1e-9)), erster(bis));   /* Fenster per Suche statt Filter über alles (Laufzeit A3) */   /* ab: nicht vor den Kandidaten zurückschauen (Fable-Paar A6) */
       if (fen.length < 3) return true;
       return Object.keys(FELDER).every((f) => { const pk = fen.filter((y) => y.w[f] != null); if (pk.length < 3) return true;
         const mt = pk.reduce((q, y) => q + y.sec, 0) / pk.length, mv = pk.reduce((q, y) => q + y.w[f], 0) / pk.length;
@@ -146,10 +147,10 @@
          Stufen): Steigung über das Haltefenster × haltSec < ¼ Schwelle je Feld. Eine langsame Rampe bleibt so Übergang. */
       /* 06.12.2026 (Fable-Paar A4/A6): Wird es nie flach (stetige Drift), bestätigt spätestens das dritte Haltefenster – sonst
          gehörte der ganze Rest zu keiner Stufe. Endet die Aufzeichnung mitten in einer Rampe, zählt der letzte Punkt nur, wenn er steht. */
-      const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec && x.sec - kand.sec >= haltSec / 2, letzter = x === innen[innen.length - 1];
+      const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec, letzter = x === innen[innen.length - 1];
       if (x.sec - kand.sec >= haltSec && !flach(x.sec) && !lang) continue;
-      if (letzter && x.sec - kand.sec < haltSec && !flach(x.sec)) continue;
-      if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }
+      if (letzter && x.sec - kand.sec < haltSec && (x.sec - kand.sec < haltSec / 2 || !flach(x.sec, kand.sec))) continue;   /* Ende: Kandidat mindestens ½ Fenster alt und ab seinem Beginn flach */
+      if (x.sec - kand.sec >= haltSec || letzter) { if (lang && !flach(x.sec)) kand.drift = true; akt = kand; log.push(kand); kand = null; }   /* drift: ohne flache Phase bestätigt (A8), im Ergebnis gekennzeichnet */
     }
     /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
        Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
@@ -160,7 +161,7 @@
       const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
       const pkt = innen.filter((x) => x.sec >= log[i].sec && x.sec < bis);
       if (!pkt.length) continue;
-      const w = {}; for (const f of Object.keys(log[i].w)) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) w[f] = Math.round(m * 100) / 100; }   /* 2 Stellen (Fable-Paar A1): 0,25 km/h darf nicht zu 0,3 kippen und die Ruhe-Grenze < 0,3 verfehlen */
+      const w = Object.assign({}, log[i].w); for (const f of Object.keys(log[i].w).filter((k) => FELDER[k])) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) w[f] = Math.round(m * 100) / 100; }   /* 2 Stellen (Fable-Paar A1): 0,25 km/h darf nicht zu 0,3 kippen und die Ruhe-Grenze < 0,3 verfehlen */
       log[i] = Object.assign({}, log[i], { w });
       if (log[i].ende != null) {
         const eng = (x) => Object.keys(w).every((f) => !FELDER[f] || x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
@@ -176,7 +177,7 @@
       const a = log[i].w, b = log[i + 1].w;
       const f = Object.keys(FELDER).filter((k) => a[k] != null && b[k] != null).sort((x, y) => Math.abs(b[y] - a[y]) / FELDER[y].schwelle - Math.abs(b[x] - a[x]) / FELDER[x].schwelle)[0];
       if (!f) continue; const d = b[f] - a[f]; if (Math.abs(d) < 2 * FELDER[f].schwelle) continue;
-      const tr = innen.filter((x) => x.sec >= log[i].ende - 30 && x.sec <= log[i + 1].sec && x.w[f] != null)
+      const tr = innen.filter((x) => x.sec >= Math.max(log[i].sec, log[i].ende - 30) && x.sec <= log[i + 1].sec && x.w[f] != null)
         .filter((x) => { const q = (x.w[f] - a[f]) / d; return q >= 0.2 && q <= 0.8; });
       if (tr.length < 4) continue;
       const n = tr.length, mt = tr.reduce((s, x) => s + x.sec, 0) / n, mv = tr.reduce((s, x) => s + x.w[f], 0) / n;
@@ -189,7 +190,7 @@
     return { reihe: innen.length, ausserhalb: reihe.length - innen.length,
       log: log.map(x => { const ruht = x.w.speedKmh != null && x.w.speedKmh < 0.3 && geraet !== 'vibration';
         return ruht ? { startSec: Math.max(0, Math.round(x.sec)), device: 'keines', quelle: 'steuerung' }
-          : Object.assign({}, basis(x.sec), x.w, { startSec: Math.max(0, Math.round(x.sec)), device: geraet, quelle: 'steuerung' }, x.ende != null && x.ende > x.sec ? { endSec: Math.round(x.ende) } : {}); }) };
+          : Object.assign({}, basis(x.sec), x.w, { startSec: Math.max(0, Math.round(x.sec)), device: geraet, quelle: 'steuerung' }, x.ende != null && x.ende > x.sec ? { endSec: Math.round(x.ende) } : {}, x.drift ? { drift: true } : {}); }) };
   }
 
   /* Zeitpunkt der ersten Zeile (für die Prüfseite ohne Aufnahme) */
