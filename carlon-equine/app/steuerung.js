@@ -171,13 +171,13 @@
        letzte Punkt, der noch eng (¼ Schwelle) am Median der alten Stufe lag. */
     for (let i = 0; i < log.length; i++) {
       const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
-      const pkt = innen.filter((x) => x.sec >= log[i].sec && x.sec < bis);
+      const pkt = innen.slice(erster(log[i].sec - 1e-9), erster(bis - 1e-9));   /* Intervall per Suche statt Filter über alles (Rat Astra, Laufzeit) */
       if (!pkt.length) continue;
       const w = Object.assign({}, log[i].w); for (const f of Object.keys(log[i].w).filter((k) => FELDER[k])) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) { w[f] = Math.round(m * 100) / 100; if (f === 'speedKmh') log[i]._vRoh = m; } }   /* Ruhe am ungerundeten Median (B1) */   /* 2 Stellen (Fable-Paar A1): 0,25 km/h darf nicht zu 0,3 kippen und die Ruhe-Grenze < 0,3 verfehlen */
       log[i] = Object.assign({}, log[i], { w });
       if (log[i].ende != null) {
         const eng = (x) => Object.keys(w).every((f) => !FELDER[f] || x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
-        const vor = innen.filter((x) => x.sec >= log[i].sec && x.sec < log[i].ende);
+        const vor = innen.slice(erster(log[i].sec - 1e-9), erster(log[i].ende - 1e-9));
         let k = vor.length - 1; while (k >= 0 && !eng(vor[k])) k--;
         if (k >= 0 && k + 1 < vor.length && log[i].ende - vor[k + 1].sec <= 2 * haltSec) log[i].ende = vor[k + 1].sec;   /* höchstens 2 Haltefenster zurück (Fable-Paar A12: langsame Drift in der Stufe) */
       }
@@ -189,7 +189,7 @@
       const a = log[i].w, b = log[i + 1].w;
       const f = Object.keys(FELDER).filter((k) => a[k] != null && b[k] != null).sort((x, y) => Math.abs(b[y] - a[y]) / FELDER[y].schwelle - Math.abs(b[x] - a[x]) / FELDER[x].schwelle)[0];
       if (!f) continue; const d = b[f] - a[f]; if (Math.abs(d) < 2 * FELDER[f].schwelle) continue;
-      const tr = innen.filter((x) => x.sec >= Math.max(log[i].sec, log[i].ende - 30) && x.sec <= log[i + 1].sec && x.w[f] != null)
+      const tr = innen.slice(erster(Math.max(log[i].sec, log[i].ende - 30) - 1e-9), erster(log[i + 1].sec)).filter((x) => x.w[f] != null)
         .filter((x) => { const q = (x.w[f] - a[f]) / d; return q >= 0.2 && q <= 0.8; });
       if (tr.length < 4) continue;
       const n = tr.length, mt = tr.reduce((s, x) => s + x.sec, 0) / n, mv = tr.reduce((s, x) => s + x.w[f], 0) / n;
