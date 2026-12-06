@@ -95,9 +95,7 @@
       und <strong>Privacy by Default</strong> (Art.&nbsp;25 DSGVO) entwickelt. Der
       konsequente Default ist: <strong>Daten bleiben lokal auf deinen Geräten</strong>.
       Es existieren keine von Vitalkultur betriebenen Server, Datenbanken oder
-      Cloud-Dienste für den Betrieb der Apps. Es erfolgt keine Übertragung
-      personenbezogener Daten an Vitalkultur oder Dritte ohne deine ausdrückliche
-      Handlung (Export / Share-Sheet).
+      Cloud-Dienste für den Betrieb der Apps. Personenbezogene Daten gehen nur an Vitalkultur oder Dritte, wenn du es selbst auslöst: durch Export oder Teilen (Share-Sheet) oder durch einen Abruf, den du antippst, etwa die Kalibrierdatei in CARLON Sound (3.6).
     </p>
 
     <p><strong>Wir erheben portfolio-weit NICHT:</strong></p>
@@ -107,7 +105,7 @@
       <li>Verhaltensprofile, Nutzungsmuster, Telemetrie, Crash-Reports an
         externe Dienste</li>
       <li>Bewegungs- oder Standortprofile, GPS-Verläufe (CARLON Equine zeichnet auf Wunsch einen GPS-Verlauf deines Ritts auf. Er bleibt auf deinem Gerät und kommt nie bei uns an, siehe 3.2.)</li>
-      <li>Geräte-Identifier, Werbe-IDs, IP-Adressen <span class=nw>im App-Betrieb</span></li>
+      <li>Geräte-Identifier, Werbe-IDs, IP-Adressen <span class=nw>im App-Betrieb</span> (Ausnahme: beim Abruf der Kalibrierdatei in CARLON Sound sieht miniDSP deine IP-Adresse, siehe 3.6)</li>
       <li>Nutzernamen, E-Mail-Adressen, Konten — die Apps haben keinen Login</li>
     </ul>
     <p>
@@ -383,56 +381,41 @@
          Die Erkennung läuft im Arbeitsspeicher deines Geräts. <strong>Audio wird nur gespeichert</strong>, wenn du
          eine Klangaufnahme startest (Tonlupe, Einmessen) oder die Prüfaufnahme einschaltest (standardmäßig aus) —
          dann als Datei auf deinem Gerät.</p>
-      <p><strong>Herzgurt (optional, Bluetooth):</strong> Verbindest du einen Brustgurt (z.&nbsp;B. Polar&nbsp;H10),
-         werden Herzfrequenz und RR-Intervalle (Abstände zwischen Herzschlägen) neben deine Übungen gelegt. Das sind
-         Gesundheitsdaten im Sinne von Art.&nbsp;9 DSGVO; sie werden ausschließlich lokal verarbeitet und dienen nur
-         der Übungsbegleitung, nicht der Erkennung, Überwachung oder Behandlung von Krankheiten.</p>
       <p><strong>Kalender (optional, nur Schreiben):</strong> Auf Wunsch trägt die App deine Übungszeit als
          wiederkehrenden Termin ein. Sie liest deinen Kalender nicht.</p>
-      <p><strong>Lokale Daten:</strong> Übungssitzungen, Fehler, Tempo, Herzdaten, Gewohnheit und Einstellungen
-         liegen auf deinem Gerät. Sie verlassen es nur, wenn du sie selbst teilst (iOS-Teilen-Menü) oder in einen
-         Ordner exportierst, den du einmal selbst wählst.</p>
+      <p><strong>Lokale Daten:</strong> Übungssitzungen, Fehler, Tempo, Gewohnheit und Einstellungen liegen auf deinem Gerät. Sie verlassen es nur, wenn du sie selbst teilst (iOS-Teilen-Menü) oder in einen Ordner exportierst, den du einmal selbst wählst. Sie bleiben gespeichert, bis du sie in der App löschst oder die App entfernst.</p>
       <p><strong>Kein Konto, keine Analyse:</strong> Die App hat kein Konto und keine Analyse-, Absturz- oder
          Tracking-Werkzeuge. Die App selbst übermittelt keine Daten an Vitalkultur. Schreibst du uns über den Kontakt-Link eine
          E-Mail oder öffnest du unsere Webseite, gelten dafür die übrigen Abschnitte dieser Erklärung. Deine Übungsdaten liegen
          auf deinem Gerät und sind Teil deiner Gerätesicherung (iCloud oder Computer), falls du eine nutzt.</p>
       <p><strong>Einmalkauf über Apple:</strong> „Spielen und Lernen“ kaufst du als Einmalkauf im App Store, ohne Abo. Bezahlung und
-         Kaufabwicklung übernimmt Apple nach den Datenschutzbestimmungen von Apple. Die App prüft dein Kaufrecht nur auf
-         deinem Gerät; Vitalkultur erhält keine Zahlungsdaten und keine Kaufdaten zu deiner Person, nur die anonymisierten Kaufstatistiken nach Abschnitt&nbsp;5.</p>
-      <p><strong>7 Tage kostenlos testen:</strong> Die Probe ist ein kostenloser In-App-Kauf über Apple und startet nur, wenn du sie
+         Kaufabwicklung übernimmt Apple nach den Datenschutzbestimmungen von Apple. Die App prüft nur auf deinem Gerät, ob du „Spielen und Lernen“ gekauft hast oder die Probe läuft; Vitalkultur erhält keine Zahlungsdaten und keine Kaufdaten zu deiner Person, nur die anonymisierten Kaufstatistiken nach Abschnitt&nbsp;5.</p>
+      <p><strong>7 Tage kostenlos testen:</strong> Die 7-Tage-Probe ist ein kostenloser In-App-Kauf über Apple (0&nbsp;€) und startet nur, wenn du sie
          antippst. Die App liest dafür das von Apple signierte Kaufdatum und speichert auf deinem Gerät, welche Uhrzeit sie
          zuletzt gesehen hat, damit sich die Probe nicht durch Zurückstellen der Uhr verlängert. Vitalkultur erhält diese
          Angaben nicht. Den Kauf der Probe speichert Apple in deinem Apple Account.</p>
       <p><strong>Kalibrierdatei für Messmikrofone (optional):</strong> Tippst du bei einem Messmikrofon (z.&nbsp;B.
          miniDSP UMIK-1) nach Eingabe der Seriennummer auf „Laden“, ruft die App die Kalibrierdatei zu dieser Seriennummer
-         direkt bei miniDSP ab (MiniDSP LTD, Kowloon Bay, Hongkong). Dabei erhält miniDSP die Seriennummer, deine IP-Adresse
+         über eine verschlüsselte Verbindung (HTTPS) direkt bei miniDSP ab (MiniDSP LTD, Kowloon Bay, Hongkong). Dabei erhält miniDSP die Seriennummer, deine IP-Adresse
          und die bei einem Webabruf üblichen technischen Angaben (z.&nbsp;B. Zeitpunkt). Vitalkultur erhält und speichert
          davon nichts. Zweck ist allein, die Kalibrierdatei auf dein Gerät zu laden. Rechtsgrundlage ist Art.&nbsp;6 Abs.&nbsp;1
          lit.&nbsp;b DSGVO (Bereitstellung der von dir gewünschten Funktion). Hongkong liegt außerhalb der EU und des EWR; ein
-         Angemessenheitsbeschluss der EU-Kommission besteht nicht. Der Abruf erfolgt nur auf deinen Wunsch und ist für diese
-         Funktion erforderlich (Art.&nbsp;49 Abs.&nbsp;1 lit.&nbsp;b DSGVO). Ob und wie lange miniDSP Zugriffsdaten speichert,
-         bestimmt miniDSP; Näheres in der Datenschutzerklärung von miniDSP. Der Abruf ist freiwillig: Du kannst die
+         Angemessenheitsbeschluss der EU-Kommission besteht nicht. Der Abruf erfolgt nur auf deinen Wunsch. Soweit dabei eine Übermittlung in ein Drittland vorliegt, ist sie für diese von dir gewünschte Funktion erforderlich (Art.&nbsp;49 Abs.&nbsp;1 lit.&nbsp;b DSGVO). Ob und wie lange miniDSP Zugriffsdaten speichert,
+         bestimmt miniDSP; Näheres in der <a href="https://www.minidsp.com/aboutus/privacy-policy" target="_blank" rel="noopener">Datenschutzerklärung von miniDSP</a>. Der Abruf ist freiwillig: Du kannst die
          Kalibrierdatei auch selbst auswählen und importieren oder das Mikrofon ohne sie nutzen.</p>
       <p><strong>Sonst keine Verbindung:</strong> Abgesehen von der Kommunikation mit dem App Store über Apples Systemdienste
          (Produktanzeige, Kauf, Wiederherstellen, Kaufstatus) und diesem Abruf baut die App keine Internetverbindung auf. Die Links
          zu Datenschutz, Impressum und Kontakt öffnen Safari bzw. deine Mail-App. Im App Store ist die App mit „Keine Daten
-         erfasst“ gekennzeichnet: Weder Vitalkultur noch in die App eingebundene Dritte erhalten Daten aus der App.</p>
+         erfasst“ gekennzeichnet: Vitalkultur erhält keine Daten aus der App, und in die App sind keine Dienste Dritter eingebunden. Den Abruf der Kalibrierdatei löst du selbst aus; dabei erhält miniDSP die oben genannten Angaben.</p>
     </div>
 
     <div class="legal-product">
       <h3>3.7 Gemeinsame Hinweise zu CARLON HRV Lab und CARLON Sound</h3>
-      <p><strong>Rechtliche Einordnung der lokalen Verarbeitung.</strong> Beide Apps verarbeiten deine Daten
-         ausschließlich auf deinem Gerät. Vitalkultur erhält keine dieser Daten und kann sie weder einsehen noch
-         berichtigen, herausgeben oder löschen. Soweit Vitalkultur dennoch als Verantwortlicher anzusehen wäre,
-         erfolgt die Verarbeitung zur Bereitstellung der App-Funktionen (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO).
-         Herzfrequenz und RR-Intervalle werden nur verarbeitet, wenn du selbst einen Sensor verbindest
-         (Art.&nbsp;9 Abs.&nbsp;2 lit.&nbsp;a DSGVO); du beendest das jederzeit, indem du den Sensor trennst und die
-         Aufnahmen löschst.</p>
+      <p><strong>Rechtliche Einordnung der lokalen Verarbeitung.</strong> Beide Apps verarbeiten deine Daten auf deinem Gerät. CARLON HRV Lab baut keine Internetverbindung auf. CARLON Sound ruft nur auf deinen Wunsch eine Kalibrierdatei bei miniDSP ab (siehe 3.6) und spricht für Käufe über Apples Systemdienste mit dem App Store. Vitalkultur erhält keine dieser Daten und kann sie weder einsehen noch berichtigen, herausgeben oder löschen. Soweit Vitalkultur dennoch als Verantwortlicher anzusehen wäre, erfolgt die Verarbeitung zur Bereitstellung der App-Funktionen (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO). Herzfrequenz und RR-Intervalle verarbeitet nur CARLON HRV Lab, und nur, wenn du selbst einen Sensor verbindest (Art.&nbsp;9 Abs.&nbsp;2 lit.&nbsp;a DSGVO); du beendest das jederzeit, indem du den Sensor trennst und die Aufnahmen löschst.</p>
       <p><strong>Speicherdauer und Löschung.</strong> Die Daten bleiben gespeichert, bis du sie löschst — in der App,
          über die Dateien-App oder durch Löschen der App. Eine feste Löschfrist gibt es nicht, weil die Daten nur
          bei dir liegen.</p>
-      <p><strong>Freiwilligkeit.</strong> Alle Berechtigungen sind freiwillig. Ohne Mikrofon funktioniert die
-         Tonerkennung nicht, ohne Bluetooth keine Sensor- oder Herzmessung. Eine automatisierte Entscheidungsfindung
+      <p><strong>Freiwilligkeit.</strong> Alle Berechtigungen sind freiwillig. Ohne Mikrofon funktioniert die Tonerkennung in CARLON Sound nicht, ohne Bluetooth keine Sensormessung in CARLON HRV Lab. Eine automatisierte Entscheidungsfindung
          findet nicht statt.</p>
       <p><strong>Daten anderer Personen.</strong> Zeichnest du Daten Dritter auf (z.&nbsp;B. Studienteilnehmende oder
          Schülerinnen und Schüler), bist du selbst dafür verantwortlich, sie zu informieren und nötige Einwilligungen
@@ -458,7 +441,7 @@
     <h2>5. App Store — Datenverarbeitung durch Apple</h2>
     <p>
       Der Kauf der iOS-Apps erfolgt über den <strong>Apple App Store</strong>.
-      Apple Inc. ist dabei eigenständiger Verantwortlicher. Vitalkultur erhält
+      Apple ist dabei eigenständiger Verantwortlicher (im EWR Apple Distribution International Ltd., Irland; sonst Apple Inc., USA). Vitalkultur erhält
       von Apple <strong>keine Zahlungsdaten</strong> — lediglich anonymisierte
       Kaufstatistiken.
     </p>
@@ -647,11 +630,11 @@
     <h2>10. Keine Weitergabe an Dritte</h2>
     <p>
       Vitalkultur gibt <strong>keine personenbezogenen Daten an Dritte</strong>
-      weiter, außer an <strong>Apple Inc.</strong> im Rahmen des
+      weiter, außer an <strong>Apple</strong> im Rahmen des
       App-Store-Kauf-Prozesses, an <strong>Stripe</strong> im Rahmen der
       Zahlungsabwicklung des Abonnements „CARLON Equine Visite" (siehe 8a)
       sowie bei gesetzlicher Verpflichtung zur Offenlegung
-      (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO, z.&nbsp;B. auf behördliche Anordnung).
+      (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO, z.&nbsp;B. auf behördliche Anordnung). Tippst du in CARLON Sound auf „Laden“ für eine Kalibrierdatei, sendet die App die Seriennummer deines Messmikrofons direkt an miniDSP (MiniDSP LTD, Hongkong); dabei sieht miniDSP auch deine IP-Adresse. Vitalkultur ist an diesem Abruf nicht beteiligt (siehe 3.6).
       Aufnahmen aus der Messstation und Befunde aus dem Praxis-Cockpit werden
       von uns <strong>gar nicht übertragen</strong>: Sie entstehen als Datei auf
       dem Gerät und werden von der Besitzerin bzw. der Praxis auf einem selbst
