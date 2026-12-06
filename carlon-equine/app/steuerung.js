@@ -144,8 +144,12 @@
       if (!kand || !gleich(x.w, kand.w)) kand = x;
       /* Bestätigt wird ein Kandidat erst, wenn er STEHT (05.12.2026, Matrix-Probe: 120/180-s-Füllrampe ergab bis 11 statt 6
          Stufen): Steigung über das Haltefenster × haltSec < ¼ Schwelle je Feld. Eine langsame Rampe bleibt so Übergang. */
-      if (x.sec - kand.sec >= haltSec && !flach(x.sec)) continue;
-      if (x.sec - kand.sec >= haltSec || x === innen[innen.length - 1]) { akt = kand; log.push(kand); kand = null; }
+      /* 06.12.2026 (Fable-Paar A4/A6): Wird es nie flach (stetige Drift), bestätigt spätestens das dritte Haltefenster – sonst
+         gehörte der ganze Rest zu keiner Stufe. Endet die Aufzeichnung mitten in einer Rampe, zählt der letzte Punkt nur, wenn er steht. */
+      const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec && x.sec - kand.sec >= haltSec / 2, letzter = x === innen[innen.length - 1];
+      if (x.sec - kand.sec >= haltSec && !flach(x.sec) && !lang) continue;
+      if (letzter && x.sec - kand.sec < haltSec && !flach(x.sec)) continue;
+      if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }
     }
     /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
        Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
@@ -156,10 +160,10 @@
       const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
       const pkt = innen.filter((x) => x.sec >= log[i].sec && x.sec < bis);
       if (!pkt.length) continue;
-      const w = {}; for (const f of Object.keys(log[i].w)) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) w[f] = Math.round(m * 10) / 10; }
+      const w = {}; for (const f of Object.keys(log[i].w)) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) w[f] = Math.round(m * 100) / 100; }   /* 2 Stellen (Fable-Paar A1): 0,25 km/h darf nicht zu 0,3 kippen und die Ruhe-Grenze < 0,3 verfehlen */
       log[i] = Object.assign({}, log[i], { w });
       if (log[i].ende != null) {
-        const eng = (x) => Object.keys(w).every((f) => x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
+        const eng = (x) => Object.keys(w).every((f) => !FELDER[f] || x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
         const vor = innen.filter((x) => x.sec >= log[i].sec && x.sec < log[i].ende);
         let k = vor.length - 1; while (k >= 0 && !eng(vor[k])) k--;
         if (k >= 0 && k + 1 < vor.length) log[i].ende = vor[k + 1].sec;
