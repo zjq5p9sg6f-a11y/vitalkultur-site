@@ -3,7 +3,7 @@ const K = require('./langzeit-kern.js'), gold = require('./gold.json'), utc = ms
 let fehler = 0, maxD = 0;
 for (const [i, f] of gold.entries()) {
   const r = K.rechnen(f.messungen, f.heuteMs, K.PROFIL.pferd, utc), s = f.soll;
-  if (r.lage !== s.lage || r.nAktuell !== s.nAktuell || r.nBasis !== s.nBasis || r.tageswerte.length !== s.nTage) { fehler++; if (fehler < 5) console.log('✗', i, r.lage, s.lage); continue; }
+  if (r.lage !== s.lage || (s.gefroren !== undefined && !!r.gefroren !== s.gefroren) || r.nAktuell !== s.nAktuell || r.nBasis !== s.nBasis || r.tageswerte.length !== s.nTage) { fehler++; if (fehler < 5) console.log('✗', i, r.lage, s.lage); continue; }
   for (const k of ['rho', 'aenderungPct', 'grenzeUntenPct', 'grenzeObenPct', 'sEff']) {
     if ((s[k] === null) !== (r[k] === null)) { fehler++; console.log('✗ null', i, k); continue; }
     if (s[k] !== null) { const d = Math.abs(r[k] - s[k]) / Math.max(1, Math.abs(s[k])); maxD = Math.max(maxD, d); if (d > 1e-9) { fehler++; console.log('✗', i, k, r[k], s[k]); } } }

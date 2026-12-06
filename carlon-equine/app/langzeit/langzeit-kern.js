@@ -6,7 +6,8 @@
   'use strict';
   const PROFIL = {
     // 27.11.2026 R&D EQ-EPISODE Rang 1 (algorithmen-pruefstand c4bbcc5): 14 gegen 56 Tage, ohne Schrumpfung, Hinweis ab 1,9·Grenze am selben Tag.
-    pferd:  { name: 'pferd-v3', mindestDauerSek: 300, maxStoerPct: 5, tageAktuell: 14, mindestAktuell: 3, tageBasis: 56, mindestBasis: 14, sigma0: 0.30, kSchrumpf: 0, sTech: 0.03, rhoMax: 0.7, hinweisFaktor: 1.9 },
+    // pferd-v4 (27.11.2026 A90, R&D equine-a90): Basis einfrieren (a90.js Z. 95–98), Höchstdauer 120 min (ÜBERTRAG aus Menschdaten, Pferd unbelegt).
+    pferd:  { name: 'pferd-v4', mindestDauerSek: 300, maxStoerPct: 5, tageAktuell: 14, mindestAktuell: 3, tageBasis: 56, mindestBasis: 14, sigma0: 0.30, kSchrumpf: 0, sTech: 0.03, rhoMax: 0.7, hinweisFaktor: 1.9, maxDauerSek: 7200, einfrieren: true, einfrierenHoechstTage: 42 },
     mensch: { name: 'mensch-v2-vorlaeufig', mindestDauerSek: 60, maxStoerPct: 5, tageAktuell: 7, mindestAktuell: 3, tageBasis: 28, mindestBasis: 14, sigma0: 0.30, kSchrumpf: 3, sTech: 0.02, rhoMax: 0.7, hinweisFaktor: 1 },
   };
   const ortsTag = ms => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
@@ -21,14 +22,35 @@
   /** messungen: [{zeitMs, rmssdMs, dauerSek, stoerPct, ruhe}] → [{tag, lnRmssd}] (Median je Kalendertag) */
   function tageswerte(m, P = PROFIL.pferd, tag = ortsTag) {
     const je = new Map();
-    for (const x of m) { if (!(x.ruhe && x.dauerSek >= P.mindestDauerSek && x.stoerPct <= P.maxStoerPct && isFinite(x.rmssdMs) && x.rmssdMs > 0)) continue;
+    for (const x of m) { if (!gueltig(x, P)) continue;
       const t = tag(x.zeitMs); if (!je.has(t)) je.set(t, []); je.get(t).push(Math.log(x.rmssdMs)); }
     return [...je.entries()].map(([t, v]) => ({ tag: t, lnRmssd: median(v) })).sort((a, b) => a.tag - b.tag);
   }
-  function rechnen(m, heuteMs, P = PROFIL.pferd, tag = ortsTag) {
-    const tw = tageswerte(m, P, tag), t0 = tag(heuteMs), vor = t => t0 - t;
+  function gueltig(x, P) { return x.ruhe && x.dauerSek >= P.mindestDauerSek && (P.maxDauerSek == null || x.dauerSek <= P.maxDauerSek)
+    && x.stoerPct <= P.maxStoerPct && isFinite(x.rmssdMs) && x.rmssdMs > 0; }
+  /** abTagNr: erster Bewertungstag der Einfrier-Schleife (Tagesnummer; null = erster Tageswert). Wörtlich wie EquineLangzeitV2.rechnen. */
+  function rechnen(m, heuteMs, P = PROFIL.pferd, tag = ortsTag, abTagNr = null) {
+    const tw = tageswerte(m, P, tag), t0 = tag(heuteMs);
+    if (!P.einfrieren || !tw.length) return kern(tw, t0, t0, P);
+    // Höchstdauer (27.11.2026 A91, a91.js hinweise Z. 72–79): gefroren nur bei D − anker < H; danach Hinweis ohne neuen Anker bis ein Tag ohne „darunter“.
+    const H = P.einfrierenHoechstTage ?? Infinity;
+    let D = abTagNr ?? tw[0].tag, anker = null, sperre = false, erg = kern(tw, t0, t0, P);
+    for (; D <= t0; D++) {
+      let e = null;
+      if (anker !== null) {
+        if (D - anker < H) { const f = kern(tw, D, anker, P); if (f.lage === 'darunter') { f.gefroren = true; f.ankerTag = anker; e = f; } else anker = null; }
+        else { anker = null; sperre = true; }
+      }
+      if (e === null) { const n = kern(tw, D, D, P), an = n.lage === 'darunter'; if (!an) sperre = false;
+        if (an) { if (sperre) n.sperre = true; else { anker = D; n.gefroren = true; n.ankerTag = D; } } e = n; }
+      if (D === t0) erg = e;
+    }
+    return erg;
+  }
+  function kern(tw, t0, ankerTag, P) {
+    const vor = t => t0 - t, vorA = t => ankerTag - t;
     const akt = tw.filter(w => vor(w.tag) >= 0 && vor(w.tag) < P.tageAktuell);
-    const bas = tw.filter(w => vor(w.tag) >= P.tageAktuell && vor(w.tag) < P.tageAktuell + P.tageBasis);
+    const bas = tw.filter(w => vorA(w.tag) >= P.tageAktuell && vorA(w.tag) < P.tageAktuell + P.tageBasis && w.tag <= t0);
     const leer = { aenderungPct: null, grenzeUntenPct: null, grenzeObenPct: null };
     if (bas.length < P.mindestBasis) return { lage: 'basisImAufbau', tageswerte: tw, nAktuell: akt.length, nBasis: bas.length, rho: 0, ...leer, sEff: null };
     const yb = bas.map(w => w.lnRmssd), mb = mittel(yb);
@@ -45,13 +67,14 @@
     if (akt.length < P.mindestAktuell) return { lage: 'zuWenigAktuell', tageswerte: tw, nAktuell: akt.length, nBasis: bas.length, rho, ...leer, sEff };
     const ma = mittel(akt.map(w => w.lnRmssd)), f = (1 - rho) / (1 + rho), nB2 = Math.max(2, nB * f);
     const tage = akt.map(w => [vor(w.tag), 1 / akt.length]).concat(bas.map(w => [vor(w.tag), -1 / nB]));
-    let varD = 0; for (const [di, ci] of tage) for (const [dj, cj] of tage) varD += ci * cj * Math.pow(rho, Math.abs(di - dj));
+    const L = Math.max(...tage.map(t => t[0])) - Math.min(...tage.map(t => t[0])), pw = []; for (let j = 0; j <= L; j++) pw.push(Math.pow(rho, j));
+    let varD = 0; for (const [di, ci] of tage) for (const [dj, cj] of tage) varD += ci * cj * pw[Math.abs(di - dj)];
     const dMin = tQuantil975(Math.max(1, nB2 - 1)) * sEff * Math.sqrt(Math.max(0, varD));
     const grenze = Math.max(dMin, 0.5 * sEff), d = ma - mb;
     const schwelle = (P.hinweisFaktor ?? 1) * grenze;
     const lage = d > schwelle ? 'darueber' : (d < -schwelle ? 'darunter' : 'innerhalb');
     return { lage, tageswerte: tw, nAktuell: akt.length, nBasis: bas.length, rho, aenderungPct: (Math.exp(d) - 1) * 100,
-             grenzeUntenPct: (1 - Math.exp(-schwelle)) * 100, grenzeObenPct: (Math.exp(schwelle) - 1) * 100, sEff, dLn: d, grenzeLn: grenze };
+             grenzeUntenPct: (1 - Math.exp(-schwelle)) * 100, grenzeObenPct: (Math.exp(schwelle) - 1) * 100, sEff, dLn: d, grenzeLn: grenze, gefroren: false, ankerTag: null, sperre: false };
   }
   function hinweis(verlauf, k = 3) {
     const b = verlauf.filter(l => l === 'innerhalb' || l === 'darueber' || l === 'darunter').slice(-k);
@@ -59,7 +82,7 @@
   }
   /* Einzelaufnahme gegen eigene Basis (R&D-Rangtabelle EQ-EINZEL, Sieger: einseitiges t-Vorhersageintervall, α 3 %).
      Gleich EquineLangzeitV2.einzel (Swift). Basis = Tageswerte [heute − 60 d, heute), n ≥ 10. */
-  const EINZEL = { alpha: 0.03, basisTage: 60, mindestBasis: 10 };   // 27.11.2026 R&D EQ-EINZEL-N
+  const EINZEL = { alpha: 0.03, basisTage: 56, mindestBasis: 10 };   // 56 statt 60: A90 Teil 4   // 27.11.2026 R&D EQ-EINZEL-N
   function lgamma(x) { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
     let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) { y += 1; s += ci / y; } return -t + Math.log(2.5066282746310005 * s / x); }
   function betacf(a, b, x) { const qab = a + b, qap = a + 1, qam = a - 1; let c = 1, d = 1 - qab * x / qap; if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
