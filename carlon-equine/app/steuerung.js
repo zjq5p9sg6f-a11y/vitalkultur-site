@@ -132,7 +132,7 @@
     const gleich = (a, b) => Object.keys(FELDER).every(f => (a[f] == null && b[f] == null) || (a[f] != null && b[f] != null && Math.abs(a[f] - b[f]) < FELDER[f].schwelle));
     const erster = (s) => { let lo = 0, hi = innen.length; while (lo < hi) { const m = (lo + hi) >> 1; if (innen[m].sec > s) hi = m; else lo = m + 1; } return lo; };   /* erster Index mit sec > s (innen ist sortiert) */
     const flach = (bis) => { const fen = innen.slice(erster(bis - haltSec), erster(bis));   /* Fenster per Suche statt Filter über alles (Laufzeit A3) */   /* ab: nicht vor den Kandidaten zurückschauen (Fable-Paar A6) */
-      if (fen.length < 3) return true;
+      if (fen.length < 8) return true;   /* unter 8 Punkten ist die Steigung zu unsicher → Verhalten wie master (Rat Fable A1, grobe Abtastung) */
       return Object.keys(FELDER).every((f) => { const pk = fen.filter((y) => y.w[f] != null); if (pk.length < 3) return true;
         const mt = pk.reduce((q, y) => q + y.sec, 0) / pk.length, mv = pk.reduce((q, y) => q + y.w[f], 0) / pk.length;
         const sxx = pk.reduce((q, y) => q + (y.sec - mt) ** 2, 0); if (!sxx) return true;
@@ -143,7 +143,12 @@
     const steht = (k, x) => { const fen = innen.slice(erster(Math.max(k.sec, x.sec - haltSec) - 1e-9), erster(x.sec));
       if (fen.length < 4) return true; const h = fen.length >> 1;
       return Object.keys(FELDER).every((f) => { const a = fen.slice(0, h).map((y) => y.w[f]).filter((v) => v != null), b = fen.slice(h).map((y) => y.w[f]).filter((v) => v != null);
-        return !a.length || !b.length || Math.abs(median(b) - median(a)) < FELDER[f].schwelle / 2; }); };   /* ½ Schwelle: Messwerte sind auf 0,1 gerundet, ¼ Schwelle kippte bei Rauschen (A13 87/100) */
+        const abst = Math.max(1e-9, (fen[fen.length - 1].sec - fen[0].sec) / 2);   /* auf ein Haltefenster hochrechnen (Rat Fable A3): eine gleichmäßige Rampe fällt so auch in kurzen Fenstern auf */
+        if (!a.length || !b.length) return true; const dm = Math.abs(median(b) - median(a));
+        /* Rauschmaß: Median der Sprünge zwischen Nachbarpunkten. Ein Unterschied der Hälften im Rauschen gilt als Stand (A13), ein
+           stetiger Anstieg darüber nur, wenn er auf ein Haltefenster gerechnet unter ½ Schwelle bleibt (Rat Astra A1 / Fable A3). */
+        const v = fen.map((y) => y.w[f]).filter((q) => q != null), rausch = median(v.slice(1).map((q, i) => Math.abs(q - v[i])));
+        return dm <= 1.5 * rausch || dm * haltSec / abst < FELDER[f].schwelle / 2; }); };   /* ½ Schwelle: Messwerte sind auf 0,1 gerundet, ¼ Schwelle kippte bei Rauschen (A13 87/100) */
     const log = []; let akt = null, kand = null;
     for (const x of innen) {
       if (!akt) { akt = x; log.push(x); continue; }
@@ -155,9 +160,10 @@
       /* 06.12.2026 (Fable-Paar A4/A6): Wird es nie flach (stetige Drift), bestätigt spätestens das dritte Haltefenster – sonst
          gehörte der ganze Rest zu keiner Stufe. Endet die Aufzeichnung mitten in einer Rampe, zählt der letzte Punkt nur, wenn er steht. */
       const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec, letzter = x === innen[innen.length - 1];
-      if (letzter) { if (x.sec - kand.sec >= haltSec / 2 && (steht(kand, x) || lang)) { akt = kand; log.push(kand); kand = null; } continue; }   /* Ende: ½ Fenster alt und steht (A6, A6b, A13, Runde-4-A1) */
+      if (letzter) { if (x.sec - kand.sec >= haltSec / 2 && steht(kand, x)) {   /* ohne || lang: die Dauer des Übergangs ersetzt keinen Standtest (Rat Astra A1) */
+         akt = kand; log.push(kand); kand = null; } continue; }   /* Ende: ½ Fenster alt und steht (A6, A6b, A13, Runde-4-A1) */
       if (x.sec - kand.sec >= haltSec && !flach(x.sec) && !lang) continue;
-      if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }   /* A8 (lange flache Rampe → höchstens eine Zwischenstufe) bleibt benannte Grenze; ein Drift-Kennzeichen trennte nicht (38/120 echte Stufen) */
+      if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }   /* A8 bleibt benannte Grenze: lange flache Rampe ergibt etwa eine Zwischenstufe je drei bis vier Haltefenster Rampendauer (master deutlich mehr); ein Drift-Kennzeichen trennte nicht (38/120 echte Stufen) */
     }
     /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
        Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
