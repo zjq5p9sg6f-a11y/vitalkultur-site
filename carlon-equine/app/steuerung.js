@@ -130,17 +130,77 @@
     for (let k = 1; k < reihe.length; k++) for (const f of Object.keys(reihe[k - 1].w)) if (reihe[k].w[f] == null) reihe[k].w[f] = reihe[k - 1].w[f];
     const innen = reihe.filter(x => x.sec >= -5 && x.sec <= dauerSec + 5);
     const gleich = (a, b) => Object.keys(FELDER).every(f => (a[f] == null && b[f] == null) || (a[f] != null && b[f] != null && Math.abs(a[f] - b[f]) < FELDER[f].schwelle));
+    const erster = (s) => { let lo = 0, hi = innen.length; while (lo < hi) { const m = (lo + hi) >> 1; if (innen[m].sec > s) hi = m; else lo = m + 1; } return lo; };   /* erster Index mit sec > s (innen ist sortiert) */
+    const flach = (bis) => { const fen = innen.slice(erster(bis - haltSec), erster(bis));   /* Fenster per Suche statt Filter über alles (Laufzeit A3) */   /* ab: nicht vor den Kandidaten zurückschauen (Fable-Paar A6) */
+      if (fen.length < 8) return true;   /* unter 8 Punkten ist die Steigung zu unsicher → Verhalten wie master (Rat Fable A1, grobe Abtastung) */
+      return Object.keys(FELDER).every((f) => { const pk = fen.filter((y) => y.w[f] != null); if (pk.length < 3) return true;
+        const mt = pk.reduce((q, y) => q + y.sec, 0) / pk.length, mv = pk.reduce((q, y) => q + y.w[f], 0) / pk.length;
+        const sxx = pk.reduce((q, y) => q + (y.sec - mt) ** 2, 0); if (!sxx) return true;
+        const st = pk.reduce((q, y) => q + (y.sec - mt) * (y.w[f] - mv), 0) / sxx; return Math.abs(st) * haltSec < FELDER[f].schwelle / 4; }); };
+    const median = (a) => { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
+    /* Standtest nur am Aufzeichnungsende (Fable-Paar Runde 4, A1): Mediane der beiden Fensterhälften ab Kandidat vergleichen –
+       rauschfest, anders als die Steigung über ein verkürztes Fenster. */
+    const steht = (k, x) => { const fen = innen.slice(erster(Math.max(k.sec, x.sec - haltSec) - 1e-9), erster(x.sec));
+      if (fen.length < 4) return true; const h = fen.length >> 1;
+      return Object.keys(FELDER).every((f) => { const a = fen.slice(0, h).map((y) => y.w[f]).filter((v) => v != null), b = fen.slice(h).map((y) => y.w[f]).filter((v) => v != null);
+        const abst = Math.max(1e-9, (fen[fen.length - 1].sec - fen[0].sec) / 2);   /* auf ein Haltefenster hochrechnen (Rat Fable A3): eine gleichmäßige Rampe fällt so auch in kurzen Fenstern auf */
+        if (!a.length || !b.length) return true; const dm = Math.abs(median(b) - median(a));
+        /* Rauschmaß: Median der Sprünge zwischen Nachbarpunkten. Ein Unterschied der Hälften im Rauschen gilt als Stand (A13), ein
+           stetiger Anstieg darüber nur, wenn er auf ein Haltefenster gerechnet unter ½ Schwelle bleibt (Rat Astra A1 / Fable A3). */
+        const v = fen.map((y) => y.w[f]).filter((q) => q != null), rausch = median(v.slice(1).map((q, i) => Math.abs(q - v[i])));
+        return dm <= 1.5 * rausch || dm * haltSec / abst < FELDER[f].schwelle / 2; }); };   /* ½ Schwelle: Messwerte sind auf 0,1 gerundet, ¼ Schwelle kippte bei Rauschen (A13 87/100) */
     const log = []; let akt = null, kand = null;
     for (const x of innen) {
       if (!akt) { akt = x; log.push(x); continue; }
       if (gleich(x.w, akt.w)) { kand = null; delete akt.ende; continue; }   /* kurzer Ausreißer: Stufe läuft weiter */
       if (akt.ende == null) akt.ende = x.sec;   /* erste Abweichung = Ende der Stufe (23.11.2026), Übergang zählt nicht mit */
       if (!kand || !gleich(x.w, kand.w)) kand = x;
-      if (x.sec - kand.sec >= haltSec || x === innen[innen.length - 1]) { akt = kand; log.push(kand); kand = null; }
+      /* Bestätigt wird ein Kandidat erst, wenn er STEHT (05.12.2026, Matrix-Probe: 120/180-s-Füllrampe ergab bis 11 statt 6
+         Stufen): Steigung über das Haltefenster × haltSec < ¼ Schwelle je Feld. Eine langsame Rampe bleibt so Übergang. */
+      /* 06.12.2026 (Fable-Paar A4/A6): Wird es nie flach (stetige Drift), bestätigt spätestens das dritte Haltefenster – sonst
+         gehörte der ganze Rest zu keiner Stufe. Endet die Aufzeichnung mitten in einer Rampe, zählt der letzte Punkt nur, wenn er steht. */
+      const lang = akt.ende != null && x.sec - akt.ende >= 3 * haltSec, letzter = x === innen[innen.length - 1];
+      if (letzter) { if (x.sec - kand.sec >= haltSec / 2 && steht(kand, x)) {   /* ohne || lang: die Dauer des Übergangs ersetzt keinen Standtest (Rat Astra A1) */
+         akt = kand; log.push(kand); kand = null; } continue; }   /* Ende: ½ Fenster alt und steht (A6, A6b, A13, Runde-4-A1) */
+      if (x.sec - kand.sec >= haltSec && !flach(x.sec) && !lang) continue;
+      if (x.sec - kand.sec >= haltSec || letzter) { akt = kand; log.push(kand); kand = null; }   /* A8 bleibt benannte Grenze: lange flache Rampe ergibt etwa eine Zwischenstufe je drei bis vier Haltefenster Rampendauer (master deutlich mehr); ein Drift-Kennzeichen trennte nicht (38/120 echte Stufen) */
     }
-    while (log.length && log[0].w.speedKmh != null && log[0].w.speedKmh < 0.3 && geraet !== 'vibration') log.shift();   // Stillstand vor der ersten Stufe = Ruhe-Referenz, keine Stufe
+    /* Wert und Wechselbeginn verfeinern (05.12.2026, Probe Sascotec T7 steuerung-log-probe.mjs): Der Stufenwert war der ERSTE
+       Messpunkt nach dem Wechsel – bei einer Füllrampe also ein Zwischenwert (8,6 statt 10 cm). Jetzt: Median aller Punkte der
+       Stufe. Der Wechselbeginn war die erste Abweichung über der Schwelle – bei langsamer Rampe bis 15 s zu spät. Jetzt: der
+       letzte Punkt, der noch eng (¼ Schwelle) am Median der alten Stufe lag. */
+    for (let i = 0; i < log.length; i++) {
+      const bis = log[i].ende != null ? log[i].ende : (i + 1 < log.length ? log[i + 1].sec : Infinity);
+      const pkt = innen.slice(erster(log[i].sec - 1e-9), erster(bis - 1e-9));   /* Intervall per Suche statt Filter über alles (Rat Astra, Laufzeit) */
+      if (!pkt.length) continue;
+      const w = Object.assign({}, log[i].w); for (const f of Object.keys(log[i].w).filter((k) => FELDER[k])) { const m = median(pkt.map((x) => x.w[f]).filter((v) => v != null)); if (m != null) { w[f] = Math.round(m * 100) / 100; if (f === 'speedKmh') log[i]._vRoh = m; } }   /* Ruhe am ungerundeten Median (B1) */   /* 2 Stellen (Fable-Paar A1): 0,25 km/h darf nicht zu 0,3 kippen und die Ruhe-Grenze < 0,3 verfehlen */
+      log[i] = Object.assign({}, log[i], { w });
+      if (log[i].ende != null) {
+        const eng = (x) => Object.keys(w).every((f) => !FELDER[f] || x.w[f] == null || Math.abs(x.w[f] - w[f]) <= FELDER[f].schwelle / 4);
+        const vor = innen.slice(erster(log[i].sec - 1e-9), erster(log[i].ende - 1e-9));
+        let k = vor.length - 1; while (k >= 0 && !eng(vor[k])) k--;
+        if (k >= 0 && k + 1 < vor.length && log[i].ende - vor[k + 1].sec <= 2 * haltSec) log[i].ende = vor[k + 1].sec;   /* höchstens 2 Haltefenster zurück (Fable-Paar A12: langsame Drift in der Stufe) */
+      }
+    }
+    /* Rampe (Wasser füllt/läuft ab): Beginn = Schnitt der Anstiegsgeraden (Punkte zwischen 20 und 80 % des Wechsels) mit dem
+       alten Niveau. Nur, wenn die Gerade zum Wechsel passt und der Schnitt höchstens 30 s vor dem bisherigen Beginn liegt. */
+    for (let i = 0; i + 1 < log.length; i++) {
+      if (log[i].ende == null) continue;
+      const a = log[i].w, b = log[i + 1].w;
+      const f = Object.keys(FELDER).filter((k) => a[k] != null && b[k] != null).sort((x, y) => Math.abs(b[y] - a[y]) / FELDER[y].schwelle - Math.abs(b[x] - a[x]) / FELDER[x].schwelle)[0];
+      if (!f) continue; const d = b[f] - a[f]; if (Math.abs(d) < 2 * FELDER[f].schwelle) continue;
+      const tr = innen.slice(erster(Math.max(log[i].sec, log[i].ende - 30) - 1e-9), erster(log[i + 1].sec)).filter((x) => x.w[f] != null)
+        .filter((x) => { const q = (x.w[f] - a[f]) / d; return q >= 0.2 && q <= 0.8; });
+      if (tr.length < 4) continue;
+      const n = tr.length, mt = tr.reduce((s, x) => s + x.sec, 0) / n, mv = tr.reduce((s, x) => s + x.w[f], 0) / n;
+      const sxx = tr.reduce((s, x) => s + (x.sec - mt) ** 2, 0), sxy = tr.reduce((s, x) => s + (x.sec - mt) * (x.w[f] - mv), 0);
+      if (!sxx) continue; const st = sxy / sxx; if (!(st * d > 0)) continue;
+      const t0 = mt + (a[f] - mv) / st;
+      if (t0 >= log[i].ende - 30 && t0 <= log[i].ende + 1 && t0 > log[i].sec) log[i].ende = Math.round(t0);
+    }
+    while (log.length && (log[0]._vRoh ?? log[0].w.speedKmh) != null && (log[0]._vRoh ?? log[0].w.speedKmh) < 0.3 && geraet !== 'vibration') log.shift();   // Stillstand vor der ersten Stufe = Ruhe-Referenz, keine Stufe
     return { reihe: innen.length, ausserhalb: reihe.length - innen.length,
-      log: log.map(x => { const ruht = x.w.speedKmh != null && x.w.speedKmh < 0.3 && geraet !== 'vibration';
+      log: log.map(x => { const v = x._vRoh ?? x.w.speedKmh, ruht = v != null && v < 0.3 && geraet !== 'vibration';
         return ruht ? { startSec: Math.max(0, Math.round(x.sec)), device: 'keines', quelle: 'steuerung' }
           : Object.assign({}, basis(x.sec), x.w, { startSec: Math.max(0, Math.round(x.sec)), device: geraet, quelle: 'steuerung' }, x.ende != null && x.ende > x.sec ? { endSec: Math.round(x.ende) } : {}); }) };
   }
