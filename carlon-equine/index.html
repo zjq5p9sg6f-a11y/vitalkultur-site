@@ -740,12 +740,44 @@ document.head.appendChild(s);})();</script>
       .geraet .at-device.iphone { width: min(300px, 60vw); }
     }
     @media (max-width: 760px) {
-      .wahl-knoepfe { flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start !important; padding: 2px 20px 8px; margin: 0 -20px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-      .wahl-knoepfe::-webkit-scrollbar { display: none; }
-      .wahl-knoepfe .wahl-k { flex: 0 0 auto !important; white-space: nowrap; }
       #daten .momente, .momente.extra { display: flex; overflow-x: auto; gap: 12px; padding: 0 20px 8px; margin-left: -20px; margin-right: -20px; scrollbar-width: none; }
       #daten .momente::-webkit-scrollbar, .momente.extra::-webkit-scrollbar { display: none; }
       #daten .moment, .momente.extra .moment { flex: 0 0 80%; }
+    }
+    /* Herzlabor: echte Ruheaufnahme, spulbar */
+    .hl-titel { font-size: clamp(34px, 4.4vw, 62px); line-height: 1.12; font-weight: 300; letter-spacing: -.02em; max-width: 20ch; }
+    .herzlabor-ch .sub { margin-top: var(--s21); }
+    .herzlabor { margin: var(--s34) 0 0; border: 1px solid rgba(235,230,220,.1); border-radius: 28px; padding: clamp(14px, 2.4vw, 32px); background: radial-gradient(120% 80% at 15% 0%, rgba(62,207,178,.09), transparent 60%), rgba(255,255,255,.015); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    .hl-werte { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+    .hl-wert { padding: 14px 16px 12px; border-radius: 18px; background: rgba(255,255,255,.03); border: 1px solid rgba(235,230,220,.06); }
+    .hl-wert span { display: block; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--t3); }
+    .hl-wert b { display: block; margin-top: 6px; font-weight: 300; font-size: clamp(28px, 3.2vw, 46px); line-height: 1.05; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .hl-wert small { font-size: 13px; color: var(--t3); }
+    .hl-haupt b { color: rgb(62,207,178); }
+    .hl-paar b { font-size: clamp(22px, 2.3vw, 34px); white-space: nowrap; padding-top: .15em; }
+    .hl-bild { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; margin-top: 20px; }
+    .hl-feld { position: relative; }
+    .hl-kopf { font-size: 13px; color: var(--t2); margin: 0 0 8px 46px; }
+    canvas.hl-tacho { display: block; width: 100%; height: clamp(240px, 27vw, 370px); touch-action: pan-y; cursor: crosshair; }
+    canvas.hl-poin { display: block; width: 100%; aspect-ratio: 1 / 1.07; }
+    .hl-tipp { position: absolute; top: 0; left: 0; transform: translate(-50%, calc(-100% - 14px)); margin-top: 26px; padding: 7px 11px; border-radius: 12px; white-space: nowrap; font-size: 12.5px; line-height: 1.35; color: #fff; background: linear-gradient(rgba(58,62,62,.95), rgba(34,37,37,.95)); border: .5px solid rgba(255,255,255,.26); box-shadow: 0 10px 28px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .15s; }
+    .hl-tipp.an { opacity: 1; }
+    .hl-steuer { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+    .hl-knopf { flex: 0 0 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(62,207,178,.55); background: rgba(62,207,178,.12); position: relative; cursor: pointer; }
+    .hl-knopf::before { content: ""; position: absolute; left: 17px; top: 14px; border-left: 12px solid rgb(62,207,178); border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+    .hl-knopf.spielt::before { left: 15px; top: 14px; width: 4px; height: 16px; border: 0; background: rgb(62,207,178); box-shadow: 9px 0 0 rgb(62,207,178); }
+    .hl-regler { flex: 1; min-width: 0; height: 44px; accent-color: rgb(62,207,178); cursor: pointer; }
+    .hl-zeit { font-variant-numeric: tabular-nums; color: var(--t3); font-size: 14px; min-width: 88px; text-align: right; }
+    .hl-herkunft { margin-top: 14px; font-size: 13px; line-height: 1.5; color: var(--t3); }
+    .herzlabor-ch details.mehr { margin-top: var(--s21); }
+    .herzlabor-ch details.mehr p { font-size: 16px; color: var(--t2); padding: 0 var(--s21) var(--s21); }
+    .hl-fehlt .hl-bild, .hl-fehlt .hl-steuer { display: none; }
+    @media (max-width: 760px) {
+      .hl-werte { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .hl-wert.hl-haupt { grid-column: span 2; }
+      .hl-bild { grid-template-columns: 1fr; }
+      canvas.hl-tacho { height: 230px; }
+      .hl-kopf { margin-left: 0; }
     }
     /* Ende Umbau 07.12. */
     @keyframes signetAtem { 0%,100% { filter: drop-shadow(0 0 22px rgba(62,207,178,.28)); } 50% { filter: drop-shadow(0 0 38px rgba(62,207,178,.5)); } }
@@ -851,15 +883,31 @@ document.head.appendChild(s);})();</script>
   </div>
 </section>
 
-  <section class="ch kapitel-rechts" id="ruhe">
-    <div class="wrap split messen-split">
-      <div class="kap-text rv">
-        <div data-en="Rest" data-de="Ruhe" class="label">Rest</div>
-        <h2 data-en="Rest in the stable. <em>Beat by beat.</em>" data-de="Ruhe im Stall. <em>Schlag für Schlag.</em>">Rest in the stable. <em>Beat by beat.</em></h2>
-        <p data-en="Record your horse in the stable for at least 5, better 10 minutes. The app shows heart rate and heart rate variability and marks on a timeline which minutes were quiet enough to count." data-de="Zeichnen Sie Ihr Pferd im Stall auf, mindestens 5, besser 10 Minuten. Die App zeigt Herzfrequenz und Herzfrequenzvariabilität und markiert auf einer Zeitleiste, welche Minuten ruhig genug zum Zählen waren." class="sub">Record your horse in the stable for at least 5, better 10 minutes. The app shows heart rate and heart rate variability and marks on a timeline which minutes were quiet enough to count.</p>
-        <details class="mehr glas"><summary data-en="What the app calculates" data-de="Was die App berechnet">What the app calculates</summary><p data-en="RR intervals at about 1 ms resolution, RMSSD and SDNN from the cleaned series, and a breathing rate estimated from the heart rhythm. The breathing rate is an estimate, not a measurement." data-de="RR-Intervalle mit etwa 1 ms Auflösung, RMSSD und SDNN aus der bereinigten Reihe und eine aus dem Herzrhythmus geschätzte Atemfrequenz. Die Atemfrequenz ist eine Schätzung, keine Messung.">RR intervals at about 1 ms resolution, RMSSD and SDNN from the cleaned series, and a breathing rate estimated from the heart rhythm. The breathing rate is an estimate, not a measurement.</p></details>
-      </div>
-      <figure class="iphone-film geraet "><div class="at-device iphone"><div class="at-screen"><div class="at-scr on"><img src="assets/ios/nacht.en.webp" width="660" height="1434" alt="Night recording of the example horse: calm phases and the quiet time on a timeline" data-alt-de="Nachtaufnahme des Beispielpferds: ruhige Phasen und die ruhige Zeit auf einer Zeitleiste" decoding="async" loading="lazy"></div></div><img class="at-bezel" src="/assets/app-tour/iphone-18-pro-max-black.webp" width="735" height="1500" alt="" decoding="async" loading="lazy"></div><figcaption data-en="Sample data: the app’s example horse" data-de="Beispieldaten: Beispielpferd der App" class="herkunft">Sample data: the app’s example horse</figcaption></figure>
+  <section class="ch herzlabor-ch" id="ruhe">
+    <div class="wrap">
+      <div data-en="Rest · real recording" data-de="Ruhe · echte Aufnahme" class="label">Rest · real recording</div>
+      <h2 data-en="Every beat of a resting horse. <em>Play it, scrub it, read it.</em>" data-de="Jeder Schlag eines ruhenden Pferdes. <em>Abspielen, spulen, ablesen.</em>" class="hl-titel">Every beat of a resting horse. <em>Play it, scrub it, read it.</em></h2>
+      <p data-en="Ten quiet minutes in the stable, recorded with a Polar H10. As the recording plays, the heart rate, heart rate variability and the Poincaré cloud build up beat by beat, the way the app evaluates a resting recording." data-de="Zehn ruhige Minuten im Stall, aufgezeichnet mit einem Polar H10. Während die Aufnahme läuft, bauen sich Herzfrequenz, Herzfrequenzvariabilität und Poincaré-Wolke Schlag für Schlag auf, so wie die App eine Ruheaufnahme auswertet." class="sub">Ten quiet minutes in the stable, recorded with a Polar H10. As the recording plays, the heart rate, heart rate variability and the Poincaré cloud build up beat by beat, the way the app evaluates a resting recording.</p>
+      <figure class="herzlabor" data-herzlabor="/carlon-equine/app/belege/poincare-ruhe.json">
+        <div class="hl-werte">
+          <div class="hl-wert hl-haupt"><span data-en="Heart rate" data-de="Herzfrequenz">Heart rate</span><b data-wert="hf">–</b><small data-en="bpm" data-de="bpm">bpm</small></div>
+          <div class="hl-wert "><span data-en="RMSSD" data-de="RMSSD">RMSSD</span><b data-wert="rmssd">–</b><small data-en="ms" data-de="ms">ms</small></div>
+          <div class="hl-wert "><span data-en="SDNN" data-de="SDNN">SDNN</span><b data-wert="sdnn">–</b><small data-en="ms" data-de="ms">ms</small></div>
+          <div class="hl-wert hl-paar"><span data-en="SD1 / SD2" data-de="SD1 / SD2">SD1 / SD2</span><b data-wert="sd">–</b><small data-en="ms" data-de="ms">ms</small></div>
+          <div class="hl-wert "><span data-en="Beats" data-de="Schläge">Beats</span><b data-wert="n">–</b><small data-en="of 325" data-de="von 325">of 325</small></div>
+        </div>
+        <div class="hl-bild">
+          <div class="hl-feld"><div data-en="Tachogram: time between beats in ms" data-de="Tachogramm: Abstand der Schläge in ms" class="hl-kopf">Tachogram: time between beats in ms</div><canvas class="hl-tacho" role="img" aria-label="Tachogram of a real resting recording: RR intervals in milliseconds over 9.5 minutes" data-aria-de="Tachogramm einer echten Ruheaufnahme: RR-Intervalle in Millisekunden über 9,5 Minuten"></canvas><div class="hl-tipp" aria-hidden="true"></div></div>
+          <div class="hl-feld"><div data-en="Poincaré: each beat against the next" data-de="Poincaré: jeder Schlag gegen den nächsten" class="hl-kopf">Poincaré: each beat against the next</div><canvas class="hl-poin" role="img" aria-label="Poincaré plot of the same recording with the SD1/SD2 ellipse" data-aria-de="Poincaré-Diagramm derselben Aufnahme mit SD1/SD2-Ellipse"></canvas></div>
+        </div>
+        <div class="hl-steuer">
+          <button class="hl-knopf" type="button" aria-label="Play"></button>
+          <input class="hl-regler" type="range" min="1" max="325" value="1" aria-label="Position in the recording" data-aria-de="Stelle in der Aufnahme">
+          <span class="hl-zeit">0:00 / 9:27</span>
+        </div>
+        <figcaption data-en="Real recording · 24.06.2026 · Polar H10, read from the strap memory · 325 beats. Values computed here in the browser from normal beats (N). Amber rings: labelled beats (S, LS, X), not included." data-de="Echte Aufnahme · 24.06.2026 · Polar H10, aus dem Gurtspeicher gelesen · 325 Schläge. Werte hier im Browser aus den normalen Schlägen (N) berechnet. Gelbe Ringe: etikettierte Schläge (S, LS, X), nicht eingerechnet." class="hl-herkunft">Real recording · 24.06.2026 · Polar H10, read from the strap memory · 325 beats. Values computed here in the browser from normal beats (N). Amber rings: labelled beats (S, LS, X), not included.</figcaption>
+      </figure>
+      <details class="mehr glas"><summary data-en="What the app calculates" data-de="Was die App berechnet">What the app calculates</summary><p data-en="RR intervals at about 1 ms resolution, RMSSD and SDNN from the cleaned series, SD1 and SD2 from the Poincaré cloud, and a breathing rate estimated from the heart rhythm. The breathing rate is an estimate, not a measurement. The app compares every resting recording with the same horse’s earlier ones; there is no recognised normal range for horses." data-de="RR-Intervalle mit etwa 1 ms Auflösung, RMSSD und SDNN aus der bereinigten Reihe, SD1 und SD2 aus der Poincaré-Wolke und eine aus dem Herzrhythmus geschätzte Atemfrequenz. Die Atemfrequenz ist eine Schätzung, keine Messung. Die App vergleicht jede Ruheaufnahme mit den früheren desselben Pferdes; einen anerkannten Normbereich für Pferde gibt es nicht.">RR intervals at about 1 ms resolution, RMSSD and SDNN from the cleaned series, SD1 and SD2 from the Poincaré cloud, and a breathing rate estimated from the heart rhythm. The breathing rate is an estimate, not a measurement. The app compares every resting recording with the same horse’s earlier ones; there is no recognised normal range for horses.</p></details>
     </div>
   </section>
   <section class="ch kapitel-links" id="basis">
@@ -1486,5 +1534,6 @@ document.querySelectorAll('[data-karussell]').forEach(function (k) {
   var m=String(location.hash).match(/fuer=([a-z]+)/); zeige(m?m[1]:'halter', false);
 })();
 </script>
+<script src="/carlon-equine/assets/herzlabor/herzlabor.js?v=3" defer></script>
 </body>
 </html>
