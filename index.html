@@ -59,8 +59,9 @@ a{color:inherit}
 /* Einstieg */
 .einstieg{padding-block:clamp(40px,8vw,96px) clamp(28px,5vw,56px);text-align:center}
 .oberzeile{font-size:var(--t-klein);letter-spacing:.16em;text-transform:uppercase;color:var(--tuerkis);font-weight:500}
-h1{font-weight:250;font-size:clamp(38px,6.4vw,76px);line-height:1.06;letter-spacing:-.015em;margin:18px auto 0;max-width:14ch}
+h1{font-weight:250;font-size:clamp(38px,6.4vw,76px);line-height:1.14;letter-spacing:-.015em;margin:18px auto 0;max-width:14ch}
 @media (min-width:700px){h1{max-width:19ch}}
+h1 .z{display:block}
 h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 10%,var(--tuerkis) 80%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .einstieg p{max-width:38em;margin:22px auto 0;color:var(--text-2)}
 .schlaege{width:min(640px,100%);margin:clamp(28px,4vw,44px) auto 0}
@@ -75,11 +76,11 @@ h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 10%,var(--
 .verlauf{display:block;width:100%;height:44px;margin-top:14px}
 .verlauf polyline{fill:none;stroke:url(#verlaufsfarbe);stroke-width:1.4;vector-effect:non-scaling-stroke}
 .schlaege figcaption{margin-top:12px;font-size:var(--t-klein);color:var(--text-3);line-height:1.5;max-width:44em;margin-inline:auto}
-/* Breite Schirme: Text links, Herzschläge rechts, damit die erste Kartenreihe ohne Scrollen sichtbar ist (Rat R2, Fable+Opus 02.12.) */
+/* Breite Schirme: Text links, Herzschläge rechts */
 @media (min-width:1000px){
-  .einstieg{display:grid;grid-template-columns:1.05fr 1fr;column-gap:clamp(40px,5vw,72px);align-items:center;text-align:left;padding-block:clamp(36px,4vw,64px) clamp(8px,1.5vw,20px)}
+  .einstieg{display:grid;grid-template-columns:1.2fr 1fr;column-gap:clamp(40px,5vw,72px);align-items:center;text-align:left;padding-block:clamp(36px,4vw,64px) clamp(8px,1.5vw,20px)}
   .einstieg>*{grid-column:1}
-  .einstieg h1{margin-left:0;font-size:clamp(42px,4.3vw,64px);max-width:none}
+  .einstieg h1{margin-left:0;font-size:clamp(38px,3.3vw,54px);max-width:none}
   .einstieg p{margin-left:0}
   .einstieg .schlaege{grid-column:2;grid-row:1 / span 3;width:100%;margin:0}
   .einstieg .schlaege figcaption{margin-inline:0}
@@ -109,11 +110,12 @@ h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 10%,var(--
 .karte:hover .bild.telefon img{transform:translateX(-50%) scale(1.025)}
 .karte .bild.uhr img{top:auto;bottom:0;width:auto;height:calc(100% - 18px);mix-blend-mode:lighten}
 .karte .text{display:flex;flex-direction:column;gap:6px;padding:22px 24px 24px;flex:1}
-.karte .fuer{font-size:var(--t-klein);color:var(--tuerkis);font-weight:500;letter-spacing:.02em}
+.karte .fuer{font-size:var(--t-klein);color:var(--gold);font-weight:500;letter-spacing:.02em}
 .karte .name{font-size:clamp(21px,1.4vw + 12px,26px);font-weight:420;line-height:1.2;color:var(--text)}
 .karte .satz{color:var(--text-2);font-size:16.5px;line-height:1.5}
 .karte .meta{font-size:14.5px;color:var(--text-3);line-height:1.5;margin-top:4px}
-.karte .meta b{font-weight:500;color:var(--text-2)}
+.karte .preis{display:block;font-size:15.5px;color:var(--text-2);margin-top:2px}
+.karte .preis b{font-weight:500;color:var(--text)}
 .karte .los{margin-top:auto;padding-top:14px;color:var(--tuerkis);font-weight:450;font-size:16px}
 .karte .los span{display:inline-block;transition:transform .2s}
 .karte:hover .los span{transform:translateX(4px)}
@@ -124,14 +126,13 @@ h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 10%,var(--
   .karte.breit .text{flex:1;padding:32px 32px 30px;justify-content:center}
 }
 /* iOS-App in Vorbereitung: schmale Zeile statt Karte */
-.zeile{display:grid;grid-template-columns:44px 1fr auto 20px;align-items:center;gap:14px;margin-top:clamp(14px,1.6vw,20px);padding:14px 18px;border:1px solid var(--linie);border-radius:18px;text-decoration:none;color:var(--text-2);font-size:15.5px;line-height:1.45;background:var(--karte);transition:border-color .2s}
-.zeile:hover{border-color:var(--tuerkis-weich)}
+.zeile{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:14px;margin-top:clamp(14px,1.6vw,20px);padding:14px 18px;border:1px solid var(--linie);border-radius:18px;text-decoration:none;color:var(--text-2);font-size:15.5px;line-height:1.45;background:var(--karte);transition:border-color .2s}
 .zeile img{width:44px;height:44px;border-radius:11px}
 .zeile b{font-weight:450;color:var(--text)}
 .zeile .pfeil{color:var(--text-3)}
-@media (max-width:699px){.zeile{grid-template-columns:40px 1fr 18px;row-gap:8px;align-items:start}.zeile img{grid-column:1;grid-row:1 / span 2;width:40px;height:40px}.zeile > span:not(.status):not(.pfeil){grid-column:2;grid-row:1}.zeile .status{grid-column:2;grid-row:2;justify-self:start}.zeile .pfeil{grid-column:3;grid-row:1;align-self:center}}
+@media (max-width:699px){.zeile{grid-template-columns:40px 1fr;row-gap:8px;align-items:start}.zeile img{grid-column:1;grid-row:1 / span 2;width:40px;height:40px}.zeile > span:not(.status){grid-column:2;grid-row:1}.zeile .status{grid-column:2;grid-row:2;justify-self:start}}
 .querweise{display:flex;flex-wrap:wrap;column-gap:28px;margin-top:18px}
-.querweise a{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--tuerkis);text-decoration:none;font-weight:450}
+.querweise a{display:inline-block;padding-block:11px;line-height:22px;color:var(--tuerkis);text-decoration:none;font-weight:450}
 .querweise a:hover{text-decoration:underline;text-underline-offset:4px}
 .herkunft{max-width:34em;color:var(--text-3);margin-bottom:4px}
 /* Abschnitte */
@@ -228,12 +229,12 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
 <main id="inhalt">
   <div class="wrap einstieg">
     <div class="oberzeile">Polar H10 · Movesense · Apple Watch</div>
-    <h1>Heart rate and HRV. <em>For horses and people.</em></h1>
+    <h1><span class="z">Heart rate and HRV.</span> <em class="z">For horses and people.</em></h1>
     <p>Software for equine practices, rehab centres, horse owners and research, plus breathing training on the Apple Watch. For observation, not for diagnosis.</p>
     <figure class="schlaege" aria-label="Consecutive heartbeats of a horse at rest; the intervals between them differ">
       <div class="reihe"><div class="rr" style="flex:1408"><span>1,408<small>ms</small></span></div><div class="rr" style="flex:1357"><span>1,357<small>ms</small></span></div><div class="rr" style="flex:1396"><span>1,396<small>ms</small></span></div><div class="rr" style="flex:1690"><span>1,690<small>ms</small></span></div><div class="rr" style="flex:1562"><span>1,562<small>ms</small></span></div><div class="rr" style="flex:1660"><span>1,660<small>ms</small></span></div><div class="rr" style="flex:1831"><span>1,831<small>ms</small></span></div><div class="rr" style="flex:1534"><span>1,534<small>ms</small></span></div></div>
       <svg class="verlauf" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="verlaufsfarbe" x1="0" x2="1"><stop offset="0" stop-color="#d4a574"/><stop offset="1" stop-color="#3ECFB2"/></linearGradient></defs><polyline points="0.0,23.9 3.1,22.0 6.2,20.6 9.3,18.5 12.4,18.8 15.5,19.1 18.6,19.2 21.7,22.0 24.8,22.7 27.9,21.3 31.0,23.6 34.1,23.0 37.2,25.3 40.2,24.7 43.3,23.7 46.4,26.3 49.5,26.2 52.6,26.4 55.7,28.0 58.8,29.2 61.9,29.9 65.0,32.4 68.1,30.8 71.2,29.0 74.3,28.8 77.4,30.0 80.5,28.6 83.6,29.7 86.7,26.0 89.8,26.8 92.9,19.7 96.0,17.4 99.1,17.9 102.2,16.3 105.3,14.8 108.4,17.2 111.5,13.8 114.6,14.5 117.6,15.5 120.7,16.5 123.8,16.4 126.9,16.2 130.0,18.8 133.1,17.6 136.2,20.8 139.3,21.5 142.4,20.0 145.5,21.6 148.6,26.1 151.7,26.3 154.8,22.0 157.9,25.2 161.0,24.1 164.1,26.4 167.2,26.6 170.3,26.2 173.4,26.2 176.5,26.7 179.6,25.9 182.7,27.3 185.8,27.5 188.9,27.1 192.0,27.9 195.0,23.7 198.1,25.9 201.2,20.7 204.3,26.4 207.4,22.9 210.5,22.0 213.6,22.9 216.7,21.3 219.8,23.3 222.9,22.1 226.0,18.5 229.1,21.7 232.2,15.6 235.3,24.9 238.4,20.7 241.5,24.9 244.6,27.5 247.7,24.7 250.8,22.8 253.9,26.2 257.0,20.5 260.1,22.0 263.2,20.0 266.3,20.8 269.3,19.5 272.4,20.5 275.5,19.2 278.6,18.7 281.7,19.4 284.8,16.9 287.9,20.0 291.0,18.7 294.1,17.8 297.2,16.6 300.3,17.9 303.4,17.3 306.5,15.7 309.6,17.5 312.7,10.9 315.8,15.5 318.9,13.9 322.0,9.3 325.1,15.5 328.2,4.9 331.3,28.2 334.4,14.7 337.5,15.5 340.6,15.2 343.7,15.0 346.7,14.6 349.8,15.2 352.9,13.7 356.0,14.0 359.1,16.6 362.2,14.0 365.3,17.0 368.4,16.0 371.5,15.2 374.6,16.0 377.7,13.4 380.8,16.2 383.9,16.5 387.0,18.6 390.1,17.1 393.2,16.3 396.3,16.8 399.4,16.7 402.5,22.0 405.6,21.9 408.7,20.0 411.8,15.6 414.9,19.3 418.0,17.4 421.1,15.5 424.1,16.6 427.2,18.1 430.3,17.5 433.4,11.9 436.5,19.3 439.6,15.8 442.7,15.9 445.8,14.4 448.9,17.8 452.0,13.4 455.1,14.6 458.2,18.1 461.3,15.6 464.4,17.3 467.5,16.6 470.6,17.6 473.7,15.6 476.8,15.1 479.9,14.8 483.0,18.4 486.1,15.7 489.2,17.6 492.3,17.3 495.4,18.4 498.5,20.5 501.5,26.7 504.6,22.1 507.7,20.6 510.8,23.6 513.9,21.4 517.0,17.7 520.1,23.5 523.2,22.7 526.3,21.5 529.4,21.0 532.5,23.7 535.6,24.1 538.7,25.0 541.8,26.6 544.9,23.0 548.0,22.8 551.1,25.1 554.2,26.2 557.3,23.2 560.4,27.6 563.5,30.0 566.6,32.5 569.7,32.8 572.8,29.3 575.9,27.0 578.9,25.7 582.0,25.8 585.1,22.9 588.2,24.9 591.3,26.3 594.4,23.5 597.5,20.8 600.6,21.4 603.7,22.1 606.8,20.0 609.9,19.7 613.0,19.6 616.1,14.8 619.2,20.6 622.3,17.3 625.4,18.9 628.5,19.0 631.6,20.3 634.7,17.6 637.8,19.2 640.9,17.1 644.0,19.9 647.1,16.0 650.2,15.8 653.3,16.2 656.3,14.0 659.4,14.8 662.5,13.9 665.6,13.8 668.7,15.3 671.8,15.4 674.9,15.6 678.0,14.3 681.1,16.3 684.2,11.0 687.3,15.7 690.4,14.0 693.5,16.0 696.6,12.6 699.7,16.6 702.8,15.0 705.9,15.4 709.0,15.1 712.1,14.8 715.2,15.8 718.3,15.1 721.4,14.0 724.5,16.3 727.6,15.0 730.7,14.8 733.7,16.4 736.8,14.3 739.9,15.8 743.0,17.5 746.1,14.6 749.2,21.8 752.3,26.4 755.4,26.3 758.5,26.4 761.6,31.9 764.7,37.5 767.8,40.0 770.9,38.1 774.0,23.4 777.1,29.8 780.2,24.9 783.3,16.4 786.4,31.2 789.5,32.6 792.6,24.7 795.7,24.7 798.8,19.5 801.9,23.7 805.0,18.2 808.0,17.8 811.1,18.5 814.2,19.4 817.3,11.5 820.4,17.0 823.5,17.2 826.6,14.8 829.7,15.4 832.8,15.4 835.9,14.9 839.0,23.0 842.1,12.6 845.2,21.8 848.3,14.9 851.4,19.7 854.5,10.3 857.6,17.5 860.7,9.7 863.8,13.7 866.9,11.1 870.0,14.5 873.1,4.0 876.2,20.3 879.3,15.5 882.4,16.7 885.4,17.2 888.5,20.7 891.6,24.7 894.7,24.6 897.8,20.9 900.9,20.8 904.0,21.4 907.1,29.9 910.2,29.0 913.3,22.8 916.4,19.8 919.5,21.0 922.6,12.5 925.7,22.4 928.8,18.9 931.9,20.0 935.0,16.7 938.1,24.6 941.2,16.8 944.3,18.7 947.4,21.7 950.5,15.9 953.6,20.4 956.7,18.2 959.8,21.6 962.8,21.1 965.9,20.9 969.0,26.8 972.1,19.3 975.2,27.1 978.3,33.4 981.4,32.1 984.5,29.3 987.6,33.0 990.7,24.2 993.8,26.3 996.9,24.3 1000.0,23.0"/></svg>
-      <figcaption>Top: intervals between heartbeats in a real resting recording of a horse. Below: all 324 intervals of the 9.5-minute recording, 34 beats per minute on average, one double-detected beat merged. How much the intervals vary is described by heart rate variability (HRV).</figcaption>
+      <figcaption>A real resting recording of a horse: the intervals between heartbeats, below all 324 of 9.5 minutes, one double-detected beat merged.</figcaption>
     </figure>
   </div>
 
@@ -243,22 +244,22 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
       <h2 id="h-pferd">From the stable <em>to the clinic.</em></h2>
       <div class="karten">
         <a class="karte breit" href="/carlon-equine-visite/en/">
-          <span class="bild diagramm"><img src="/assets/start/karte-visite-en.webp" width="1600" height="370" alt="CARLON Equine Visite: resting RMSSD of one horse over three months against its own baseline, example data"></span>
+          <span class="bild diagramm"><picture><source media="(max-width:759px)" srcset="/assets/start/karte-visite-m-en.webp" width="1299" height="542"><img src="/assets/start/karte-visite-en.webp" width="1600" height="370" alt="CARLON Equine Visite: resting RMSSD of one horse over three months against its own baseline, example data"></picture></span>
           <span class="text">
             <span class="fuer">Equine practices and clinics</span>
             <span class="name">CARLON Equine Visite</span>
             <span class="satz">Plan your rounds and compare each horse's resting HRV with its own earlier recordings.</span>
-            <span class="meta"><span class="status live">Available</span>Browser · 14-day trial · from <b>€149</b> a month excl. VAT</span>
+            <span class="meta"><span class="status live">Available</span>Browser · 14-day trial</span><span class="preis">from&nbsp;<b>€149</b> a&nbsp;month excl.&nbsp;VAT</span>
             <span class="los">View Visite <span aria-hidden="true">→</span></span>
           </span></a>
         <a class="karte" href="/carlon-equine-visite/reha/en/">
-          <span class="bild diagramm"><img src="/assets/start/karte-reha-en.webp" width="1600" height="397" loading="lazy" alt="CARLON Equine Visite Reha: heart rate beat by beat with the equipment stages of one session"></span>
+          <span class="bild diagramm"><picture><source media="(max-width:759px)" srcset="/assets/start/karte-reha-m-en.webp" width="1487" height="585"><img src="/assets/start/karte-reha-en.webp" width="1600" height="397" loading="lazy" alt="CARLON Equine Visite Reha: heart rate beat by beat with the equipment stages of one session, example data"></picture></span>
           <span class="text">
             <span class="fuer">Rehab centres</span>
             <span class="name">CARLON Equine Visite Reha</span>
             <span class="satz">Compare heart rate at each stage on the rehab equipment at the same setting, week by week, with a report for the owner.</span>
-            <span class="meta"><span class="status live">Available</span>Browser · 14-day trial · from <b>€349</b> a month excl. VAT</span>
-            <span class="los">View Rehab <span aria-hidden="true">→</span></span>
+            <span class="meta"><span class="status live">Available</span>Browser · 14-day trial</span><span class="preis">from&nbsp;<b>€349</b> a&nbsp;month excl.&nbsp;VAT</span>
+            <span class="los">View Visite Reha <span aria-hidden="true">→</span></span>
           </span></a>
         <a class="karte" href="/messen/">
           <span class="bild telefon"><img src="/assets/start/karte-messstation-en.webp" width="1000" height="1086" loading="lazy" alt="CARLON Equine Recording Station in the browser: heart rate, HRV and Poincaré plot of a horse during a recording"></span>
@@ -266,16 +267,15 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
             <span class="fuer">Horse owners: a recording for the practice</span>
             <span class="name">CARLON Equine Recording Station</span>
             <span class="satz">Record your horse's heartbeats in the stable with a Polar H10 on a horse girth strap. The practice opens the file in CARLON Equine Visite.</span>
-            <span class="meta"><span class="status live">Available</span>Android or computer · Chrome or Edge · free</span>
+            <span class="meta"><span class="status live">Available</span>Android or computer · Chrome or Edge · free · not on iPhone or iPad</span>
             <span class="los">Open the Recording Station <span aria-hidden="true">→</span></span>
           </span></a>
       </div>
-      <a class="zeile" href="/carlon-equine/">
+      <div class="zeile">
         <img src="/assets/equine-mark-112.png" width="44" height="44" alt="">
         <span><b>CARLON Equine</b> · iOS app for horse owners and trainers: resting HRV in the stable, heart rate and speed when riding.</span>
-        <span class="status">In preparation</span>
-        <span class="pfeil" aria-hidden="true">→</span></a>
-      <p class="querweise"><a href="/carlon-equine/methodology.html">How we measure in horses and where the limits are <span aria-hidden="true">→</span></a><a href="/hrv-research/">Raw RR data for an equine study: CARLON HRV Research <span aria-hidden="true">→</span></a></p>
+        <span class="status">In preparation</span></div>
+      <p class="querweise"><a href="/carlon-equine/methodology.html">Measuring method and limits&nbsp;<span aria-hidden="true">→</span></a><a href="/hrv-research/">Raw RR data for equine studies&nbsp;<span aria-hidden="true">→</span></a></p>
     </div>
   </section>
 
@@ -285,7 +285,7 @@ footer{border-top:1px solid var(--linie);margin-top:clamp(28px,5vw,56px);padding
       <h2 id="h-mensch">Research <em>and breathing training.</em></h2>
       <div class="karten">
         <a class="karte" href="/hrv-research/">
-          <span class="bild telefon"><img src="/hrv-research/assets/v14/phone-dual.webp" width="735" height="1500" loading="lazy" alt="CARLON HRV Research on the iPhone: HRV metrics and heart rate curve of a recording"></span>
+          <span class="bild telefon"><img src="/hrv-research/assets/v14/phone-geraete.webp" width="735" height="1500" loading="lazy" alt="CARLON HRV Research on the iPhone: three recordings with Polar H10 running at once, with event markers"></span>
           <span class="text">
             <span class="fuer">Researchers and students, horses and people</span>
             <span class="name">CARLON HRV Research</span>
