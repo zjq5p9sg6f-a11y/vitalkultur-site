@@ -81,7 +81,7 @@ function zeichne(sprache){
     pts.forEach(([px,py])=>{ x.beginPath(); x.arc(px,py,r,0,Math.PI*2); x.stroke(); });
   })(); x.restore();
 
-  /* Die Wolke (echte Aufnahme), Ausschnitt 1. bis 99. Perzentil wie Fassung 1 */
+  /* Die Wolke (synthetische Beispielreihe), Ausschnitt 1. bis 99. Perzentil wie Fassung 1 */
   const paare=[]; for(let i=1;i<RR.length;i++) paare.push([RR[i-1],RR[i]]);
   const alle=paare.flat().slice().sort((a,b)=>a-b);
   const lo=alle[Math.floor(alle.length*0.01)], hi=alle[Math.floor(alle.length*0.99)];
@@ -99,12 +99,12 @@ function zeichne(sprache){
   const T = sprache==='en' ? {
     kopf1:"Your horse's heart,", kopf2:'measured in your own stable.',
     unter:'Polar H10 and a browser. No app, no account, free.',
-    links:['Every dot is one heartbeat,','plotted against the one before.','Real recording · Polar H10'],
+    links:['Every dot is one heartbeat,','plotted against the one before.','Synthetic example series · not a horse'],
     rechts:['You send the recording','to your veterinary practice.','Android, or Chrome on a computer'],
   } : {
     kopf1:'Das Herz deines Pferdes,', kopf2:'im eigenen Stall gemessen.',
     unter:'Polar H10 und Browser. Ohne App, ohne Konto, kostenlos.',
-    links:['Jeder Punkt ist ein Herzschlag,','gegen den Schlag davor.','Echte Aufnahme · Polar H10'],
+    links:['Jeder Punkt ist ein Herzschlag,','gegen den Schlag davor.','Synthetische Beispielreihe · kein Pferd'],
     rechts:['Die Aufnahme schickst du','deiner Tierarztpraxis.','Android oder Chrome am Rechner'],
   };
 
