@@ -3047,8 +3047,8 @@ const Reha={
       befundBeginn:'Ultrasound: lesion 12 % of cross-sectional area, fibre pattern partly parallel',befundBeginnDatum:new Date(jetzt-52*864e5).toISOString().slice(0,10),befundEnde:'Ultrasound: lesion 10 % of cross-sectional area, fibre pattern mostly parallel',befundEndeDatum:new Date(jetzt-1*864e5).toISOString().slice(0,10),lahmBeginn:'1',lahmEnde:'0',verantwortlich:'Dr Demo MRCVS'}; h.ueln=h.ueln||'276098100012345'; try{ await DB.put('horses',h); }catch(_){ } }
     if(!h.reha){ h.reha={indikation:'Tendinitis oberflächliche Beugesehne vorne links (Reha ab Monat 4)',indikationDatum:new Date(jetzt-160*864e5).toISOString().slice(0,10),ziel:'25 min Aquatrainer im Schritt (Karpushöhe) ohne Lahmheit, danach Trabaufbau an der Hand',erreicht:'teilweise',grund:'Schritt-Ziel erreicht, Trabaufbau an der Hand steht noch aus',naechster:'Trabaufbau an der Hand, 3 × 5 min, Kontrolle Ultraschall in 6 Wochen',eingewoehnung:'2',
       befundBeginn:'Ultraschall: Läsion 12 % der Querschnittsfläche, Faserbild teilweise parallel',befundBeginnDatum:new Date(jetzt-52*864e5).toISOString().slice(0,10),befundEnde:'Ultraschall: Läsion 10 % der Querschnittsfläche, Faserbild überwiegend parallel',befundEndeDatum:new Date(jetzt-1*864e5).toISOString().slice(0,10),lahmBeginn:'1',lahmEnde:'0',verantwortlich:'Dr. med. vet. Demo'}; h.ueln=h.ueln||'276098100012345'; try{ await DB.put('horses',h); }catch(_){ } }
-    /* ECHTE TEXTUR (20.11.2026, Jan: „muss für einen Profi wie echte Pferdedaten aussehen“): Ruhe-Referenz = synthetische Beispielreihe
-       (belege/poincare-ruhe.json, seit 07.12.2026, 325 Schläge, 34/min, keine Aufnahme eines Pferds),
+    /* ECHTE TEXTUR (20.11.2026, Jan: „muss für einen Profi wie echte Pferdedaten aussehen“): Ruhe-Referenz = echte Ruheaufnahme
+       eines Pferdes (belege/poincare-ruhe.json, 24.06.2026, 325 Schläge, 34/min, Gurtspeicher, anonymisiert, auf der Visite-Seite veröffentlicht),
        je Woche ein anderer Abschnitt. Unter Last das echte Schlag-zu-Schlag-Muster derselben Reihe (ohne die markierten langen Pausen),
        auf das Belastungsniveau verschoben und mit der Herzfrequenz gestaucht. Fällt die Datei aus: rein synthetisch wie bisher. */
     let ECHT=null; try{ const j=await (await fetch('belege/poincare-ruhe.json')).json(); if(Array.isArray(j.rrMs)&&j.rrMs.length>300){ const R=j.rrMs, lab=j.etiketten||{}, m=R.reduce((a,b)=>a+b,0)/R.length;
@@ -5948,7 +5948,7 @@ const Chart={
      über die volle Fensterlänge an. Im Bild sieht das aus wie ein
      anhaltender Zustand des Tieres; tatsächlich ist es ein Schlag.
 
-     AN EINER AUFNAHME GEMESSEN (325 Schläge):
+     AN EINER ECHTEN AUFNAHME GEMESSEN (Testpferd 2, 325 Schläge):
      98,8 % der Schlagpaare sind unauffällig — aber 25,4 % der Kurve werden
      von VIER Artefakten getragen. Die Signalgüte-Zahl klingt makellos und
      verschweigt genau das, weil sie PAARE zählt und nicht FENSTER.

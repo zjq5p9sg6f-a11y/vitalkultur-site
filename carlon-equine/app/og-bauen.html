@@ -12,8 +12,8 @@
      Messstation erscheint (WhatsApp, Instagram, LinkedIn, Signal).
 
      Warum als Seite und nicht von Hand in einem Grafikprogramm:
-     die Wolke stammt aus einer synthetischen Beispielreihe (keine Aufnahme
-     eines Pferds, 325 Schläge, Ø 34 bpm) und wird mit derselben
+     die Wolke ist ECHT. Sie stammt aus einer realen Aufnahme (Testpferd 2,
+     Polar H10, 24.06.2026, 325 Schläge, Ø 34 bpm) und wird mit derselben
      Konstruktion gezeichnet wie die Teilkarte in der Messstation. Ein
      nachgemalter Punktehaufen wäre eine Behauptung; das hier ist ein Bild
      von einem Herzen.
@@ -35,9 +35,9 @@ p{text-align:center;font-size:13px;color:#888}
 <script>
 /* Die Aufnahme. Bewusst eingebettet und nicht nachgeladen: dieses Werkzeug
    soll in fünf Jahren noch dasselbe Bild erzeugen, auch wenn die
-   Labordateien längst woanders liegen. Quelle: og-rr.json,
-   synthetische Beispielreihe (07.12.2026). */
-const RR_QUELLE = 'Synthetische Beispielreihe · 325 Schläge · Ø 34 bpm';
+   Labordateien längst woanders liegen. Quelle:
+   carlon-h10-lab/sessions/CARLON_Testpferd2_HRV-Session_2026-06-24T18-46-12Z_9m_n325 */
+const RR_QUELLE = 'Testpferd 2 · Polar H10 · 24.06.2026 · 325 Schläge · Ø 34 bpm';
 let RR = [];
 
 async function laden(){
@@ -81,7 +81,7 @@ function zeichne(sprache){
     pts.forEach(([px,py])=>{ x.beginPath(); x.arc(px,py,r,0,Math.PI*2); x.stroke(); });
   })(); x.restore();
 
-  /* Die Wolke (synthetische Beispielreihe), Ausschnitt 1. bis 99. Perzentil wie Fassung 1 */
+  /* Die Wolke (echte Aufnahme), Ausschnitt 1. bis 99. Perzentil wie Fassung 1 */
   const paare=[]; for(let i=1;i<RR.length;i++) paare.push([RR[i-1],RR[i]]);
   const alle=paare.flat().slice().sort((a,b)=>a-b);
   const lo=alle[Math.floor(alle.length*0.01)], hi=alle[Math.floor(alle.length*0.99)];
@@ -99,12 +99,12 @@ function zeichne(sprache){
   const T = sprache==='en' ? {
     kopf1:"Your horse's heart,", kopf2:'measured in your own stable.',
     unter:'Polar H10 and a browser. No app, no account, free.',
-    links:['Every dot is one heartbeat,','plotted against the one before.','Synthetic example series · not a horse'],
+    links:['Every dot is one heartbeat,','plotted against the one before.','Real recording · Polar H10'],
     rechts:['You send the recording','to your veterinary practice.','Android, or Chrome on a computer'],
   } : {
     kopf1:'Das Herz deines Pferdes,', kopf2:'im eigenen Stall gemessen.',
     unter:'Polar H10 und Browser. Ohne App, ohne Konto, kostenlos.',
-    links:['Jeder Punkt ist ein Herzschlag,','gegen den Schlag davor.','Synthetische Beispielreihe · kein Pferd'],
+    links:['Jeder Punkt ist ein Herzschlag,','gegen den Schlag davor.','Echte Aufnahme · Polar H10'],
     rechts:['Die Aufnahme schickst du','deiner Tierarztpraxis.','Android oder Chrome am Rechner'],
   };
 
