@@ -2034,7 +2034,7 @@ if(_lb) _lb.addEventListener('click', function(){
   
   tel&&(function(){ var t=document.querySelector('.pz-echt-block .pz-tablet'); if(!t) return; var EN=(document.documentElement.lang||'de').indexOf('en')===0;
     var w=document.createElement('div'); w.className='pz-telefon';
-    w.innerHTML='<figure class="pz" data-quelle="/carlon-equine/app/belege/poincare-ruhe.json" data-lang="'+(EN?'en':'de')+'"></figure><p class="pz-telefon-q">'+(EN?'Real resting recording of a horse · Polar H10 strap memory · 325 beats · 34/min · <a href="/carlon-equine/app/belege/ruheaufnahme-2026-06-24.csv">raw data (CSV)</a>':'Real resting recording of a horse · Polar H10 from the strap memory · 325 beats · 34 bpm · <a href="/carlon-equine/app/belege/ruheaufnahme-2026-06-24.csv">Raw data (CSV)</a>')+'</p>';
+    w.innerHTML='<figure class="pz" data-quelle="/carlon-equine/app/belege/poincare-ruhe.json" data-lang="'+(EN?'en':'de')+'"></figure><p class="pz-telefon-q">'+(EN?'Synthetic example series, not a recording of a horse · 325 beats · 34/min · <a href="/carlon-equine/app/belege/ruhe-beispiel-synthetisch.csv">raw data (CSV)</a>':'Synthetic example series, not a recording of a horse · 325 beats · 34 bpm · <a href="/carlon-equine/app/belege/ruhe-beispiel-synthetisch.csv">Raw data (CSV)</a>')+'</p>';
     t.parentNode.insertBefore(w,t); t.classList.add('nur-gross');
     var s=document.createElement('script'); s.src='/carlon-equine-visite/assets/poincare-zeit.js?v=20261122a'; s.defer=true; document.body.appendChild(s); })();
   
@@ -2136,7 +2136,7 @@ if(_lb) _lb.addEventListener('click', function(){
       ff.querySelector('iframe').addEventListener('load',function(){ setTimeout(function(){ ff.classList.add('da'); },700); }); }
     var st=/messen\.html/.test(src);
     ff.querySelector('.ff-lade').textContent=st?(EN?'Loading the real measuring station …':'Loading the real measuring station …'):(EN?'Loading the real cockpit …':'Loading the real cockpit …');
-    ff.querySelector('.ff-fuss').textContent=st?(EN?'Real measuring station · real stable recording · nothing is sent':'Real measuring station · real stable recording · nothing is sent'):(EN?'Real cockpit · demo horse · stays on this device':'Real cockpit · demo horse · stays on this device');
+    ff.querySelector('.ff-fuss').textContent=st?(EN?'Real measuring station · synthetic example series · nothing is sent':'Real measuring station · synthetic example series · nothing is sent'):(EN?'Real cockpit · demo horse · stays on this device':'Real cockpit · demo horse · stays on this device');
     ff.querySelector('iframe').setAttribute('title',st?'CARLON Messstation':'CARLON Cockpit');
     ff.querySelector('.ff-titel').textContent=titel; ff.classList.remove('da'); var f=ff.querySelector('iframe'); if(f.getAttribute('src')!==src) f.setAttribute('src',src); else ff.classList.add('da');
     ff.hidden=false; document.documentElement.classList.add('ff-offen'); requestAnimationFrame(function(){ ff.classList.add('auf'); });
