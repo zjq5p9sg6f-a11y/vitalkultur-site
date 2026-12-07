@@ -1261,7 +1261,8 @@
     const sdsd = sdsdOhne(corrected, ausgelassen);
     const sd1 = Math.sqrt(0.5) * sdsd;
     const sd2Squared = 2 * sdnn * sdnn - 0.5 * sdsd * sdsd;
-    const sd2 = sd2Squared > 0 ? Math.sqrt(sd2Squared) : 0;
+    // Gleitkomma-Ausloeschung (RnD B-EQ-63, Fall 800,5/801,5 ms): SD2² unter 1e-9 ms² gilt als 0
+    const sd2 = sd2Squared > 1e-9 ? Math.sqrt(sd2Squared) : 0;
     const sd2sd1Ratio = sd2 > 0 ? sd2 / sd1 : 0;   // SD2/SD1, nicht umgekehrt (Wonghanchao)
 
     // Stage 5: Herzfrequenz
