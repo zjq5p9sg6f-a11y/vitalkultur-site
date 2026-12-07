@@ -694,6 +694,22 @@ document.head.appendChild(s);})();</script>
     .at-device.iphone .at-scr > img, .at-device.iphone .at-scr > video { width: 100%; height: 100%; object-fit: cover; object-position: top; }
     .hero2-kopf .signet { display:block; width: clamp(110px, 10vw, 150px); height:auto; margin: 0 auto var(--s13); filter: drop-shadow(0 0 30px rgba(62,207,178,.38)); animation: signetAtem 8.684s ease-in-out infinite; }
     @media (min-width: 961px) { .hero2 { padding-top: var(--s55) !important; } #erleben.story { padding-top: var(--s34) !important; } }
+    /* Zielgruppenwahl (Konzept Rat A1207-101552-e3ee, 07.12.) */
+    .wahl { padding: var(--s34) 0 var(--s21); }
+    .wahl-frage { text-align: center; font-size: clamp(26px, 3vw, 38px); font-weight: 300; line-height: 1.2; margin: 0 0 var(--s21); }
+    .wahl-knoepfe { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+    .wahl-k { font: inherit; font-size: 16px; color: var(--t1, #ebe6dc); background: rgba(255,255,255,.03); border: 1px solid rgba(235,230,220,.18); border-radius: 999px; padding: 11px 20px; cursor: pointer; min-height: 44px; transition: border-color .25s, background .25s; }
+    .wahl-k:hover { border-color: rgba(62,207,178,.6); }
+    .wahl-k[aria-selected="true"] { background: rgba(62,207,178,.14); border-color: #3ECFB2; color: #fff; }
+    .wahl-wege { list-style: none; padding: 0; margin: var(--s21) auto 0; max-width: 1040px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+    .wahl-wege[hidden] { display: none !important; }
+    .wahl-wege a { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; text-decoration: none; height: 100%; border: 1px solid rgba(235,230,220,.12); border-radius: 18px; padding: 16px 18px; background: rgba(255,255,255,.02); transition: border-color .25s, transform .25s; }
+    .wahl-wege a:hover { border-color: rgba(62,207,178,.55); transform: translateY(-2px); }
+    .wahl-nr { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; color: #3ECFB2; border: 1px solid rgba(62,207,178,.5); }
+    .wahl-wege b { color: var(--t1, #ebe6dc); font-weight: 500; font-size: 16px; }
+    .wahl-wege span:not(.wahl-nr) { color: var(--t3, #a09a90); font-size: 14.5px; line-height: 1.5; }
+    .wahl-zeile { text-align: center; color: var(--t3, #a09a90); font-size: 14px; margin: var(--s21) auto 0; max-width: 60ch; }
+    @media (max-width: 760px) { .wahl-wege { grid-template-columns: 1fr; } .wahl-k { flex: 1 1 calc(50% - 10px); } }
     @keyframes signetAtem { 0%,100% { filter: drop-shadow(0 0 22px rgba(62,207,178,.28)); } 50% { filter: drop-shadow(0 0 38px rgba(62,207,178,.5)); } }
     @media (prefers-reduced-motion: reduce) { .hero2-kopf .signet { animation: none; } }
   </style>
@@ -754,6 +770,45 @@ document.head.appendChild(s);})();</script>
         <p class="cta-hinweis" data-en="Not yet available. The button opens an email to Jan; we will let you know when it is in the App Store." data-de="Noch nicht erhältlich. Der Knopf öffnet eine E-Mail an Jan; wir melden uns zum Start im App Store.">Not yet available. The button opens an email to Jan; we will let you know when it is in the App Store.</p>
     </div>
   </section>
+
+<section class="wahl" id="fuer" aria-label="Who it is for">
+  <div class="wrap">
+    <h2 class="wahl-frage" data-en="How do you work with horses?" data-de="Wie arbeiten Sie mit Pferden?">How do you work with horses?</h2>
+    <div class="wahl-knoepfe" role="tablist">
+      <button class="wahl-k" role="tab" aria-selected="false" data-rolle="halter" data-en="Horse owners and riders" data-de="Halter und Reiter">Horse owners and riders</button>
+      <button class="wahl-k" role="tab" aria-selected="false" data-rolle="trainer" data-en="Trainers" data-de="Trainer">Trainers</button>
+      <button class="wahl-k" role="tab" aria-selected="false" data-rolle="renn" data-en="Racing stables" data-de="Rennställe">Racing stables</button>
+      <button class="wahl-k" role="tab" aria-selected="false" data-rolle="reha" data-en="Practices and rehab" data-de="Praxis und Reha">Practices and rehab</button>
+      <button class="wahl-k" role="tab" aria-selected="false" data-rolle="forschung" data-en="Research" data-de="Forschung">Research</button>
+    </div>
+    <ol class="wahl-wege" data-fuer="halter" hidden>
+      <li><a href="#erleben"><span class="wahl-nr">1</span><b data-en="Rest, beat by beat" data-de="Ruhe, Schlag für Schlag">Rest, beat by beat</b><span data-en="Record a resting session in the stable and see heart rate and HRV." data-de="Ruheaufnahme im Stall, mit Herzfrequenz und HRV.">Record a resting session in the stable and see heart rate and HRV.</span></a></li>
+      <li><a href="#erleben"><span class="wahl-nr">2</span><b data-en="Against its own baseline" data-de="Gegen die eigene Basis">Against its own baseline</b><span data-en="Each new session compared with your horse’s earlier ones, not a general norm." data-de="Jede Aufnahme im Vergleich zu den früheren Ihres Pferdes, keine allgemeine Norm.">Each new session compared with your horse’s earlier ones, not a general norm.</span></a></li>
+      <li><a href="#erleben"><span class="wahl-nr">3</span><b data-en="A report for your vet" data-de="Ein Bericht für die Tierärztin">A report for your vet</b><span data-en="PDF with raw data, to open at the next appointment." data-de="PDF mit Rohdaten, zum Öffnen beim nächsten Termin.">PDF with raw data, to open at the next appointment.</span></a></li>
+    </ol>
+    <ol class="wahl-wege" data-fuer="trainer" hidden>
+      <li><a href="#stall"><span class="wahl-nr">1</span><b data-en="Video in sync" data-de="Video synchron">Video in sync</b><span data-en="Scrub the training video; heart rate and speed follow the frame." data-de="Im Trainingsvideo spulen, Herzfrequenz und Tempo folgen dem Bild.">Scrub the training video; heart rate and speed follow the frame.</span></a></li>
+      <li><a href="#stall"><span class="wahl-nr">2</span><b data-en="Rides with GPS" data-de="Ritte mit GPS">Rides with GPS</b><span data-en="Speed, distance and heart rate on one timeline." data-de="Tempo, Strecke und Herzfrequenz auf einer Zeitachse.">Speed, distance and heart rate on one timeline.</span></a></li>
+      <li><a href="#stall"><span class="wahl-nr">3</span><b data-en="The whole lot, one tap" data-de="Das ganze Lot, ein Tipp">The whole lot, one tap</b><span data-en="Start the group together; every recording lands with the right horse." data-de="Gruppe gemeinsam starten, jede Aufnahme landet beim richtigen Pferd.">Start the group together; every recording lands with the right horse.</span></a></li>
+    </ol>
+    <ol class="wahl-wege" data-fuer="renn" hidden>
+      <li><a href="#stall"><span class="wahl-nr">1</span><b data-en="Race training in 200 m splits" data-de="Renntraining in 200-m-Abschnitten">Race training in 200 m splits</b><span data-en="With RaceBox Mini S: time per 200 m, acceleration and finishing speed." data-de="Mit RaceBox Mini S: Zeit je 200 m, Beschleunigung und Endtempo.">With RaceBox Mini S: time per 200 m, acceleration and finishing speed.</span></a></li>
+      <li><a href="#stall"><span class="wahl-nr">2</span><b data-en="Stable monitor" data-de="Stallmonitor">Stable monitor</b><span data-en="Heart rate of every horse with a strap on one screen." data-de="Herzfrequenz jedes Pferdes mit Gurt auf einem Bildschirm.">Heart rate of every horse with a strap on one screen.</span></a></li>
+      <li><a href="#erleben"><span class="wahl-nr">3</span><b data-en="No data lost in a dead spot" data-de="Kein Datenverlust im Funkloch">No data lost in a dead spot</b><span data-en="The Polar H10 stores the session; the app reads it out later." data-de="Der Polar H10 speichert die Aufnahme, die App liest sie später aus.">The Polar H10 stores the session; the app reads it out later.</span></a></li>
+    </ol>
+    <ol class="wahl-wege" data-fuer="reha" hidden>
+      <li><a href="#reha"><span class="wahl-nr">1</span><b data-en="Every stage at the machine" data-de="Jede Stufe am Gerät">Every stage at the machine</b><span data-en="Water treadmill, treadmill or horse walker: heart rate per stage." data-de="Aquatrainer, Laufband oder Führanlage: Herzfrequenz je Stufe.">Water treadmill, treadmill or horse walker: heart rate per stage.</span></a></li>
+      <li><a href="#erleben"><span class="wahl-nr">2</span><b data-en="Session report" data-de="Sitzungsbericht">Session report</b><span data-en="PDF and raw data per session." data-de="PDF und Rohdaten je Einheit.">PDF and raw data per session.</span></a></li>
+      <li><a href="/carlon-equine-visite/reha/"><span class="wahl-nr">3</span><b data-en="In the browser for teams" data-de="Im Browser für Teams">In the browser for teams</b><span data-en="CARLON Equine Visite Reha: the same stages for several devices and staff." data-de="CARLON Equine Visite Reha: dieselben Stufen für mehrere Geräte und Mitarbeitende.">CARLON Equine Visite Reha: the same stages for several devices and staff.</span></a></li>
+    </ol>
+    <ol class="wahl-wege" data-fuer="forschung" hidden>
+      <li><a href="#daten"><span class="wahl-nr">1</span><b data-en="Raw data out" data-de="Rohdaten heraus">Raw data out</b><span data-en="Export as JSON and CSV for your own analysis." data-de="Export als JSON und CSV für die eigene Auswertung.">Export as JSON and CSV for your own analysis.</span></a></li>
+      <li><a href="/carlon-equine/coherence.html"><span class="wahl-nr">2</span><b data-en="Horse and human together" data-de="Pferd und Mensch zusammen">Horse and human together</b><span data-en="Two straps, both heart rhythms on one timeline; with explicit consent of the person." data-de="Zwei Gurte, beide Herzrhythmen auf einer Zeitachse; mit Einwilligung der Person.">Two straps, both heart rhythms on one timeline; with explicit consent of the person.</span></a></li>
+      <li><a href="/carlon-equine/methodik.html"><span class="wahl-nr">3</span><b data-en="Methods, open" data-de="Methode, offen">Methods, open</b><span data-en="How CARLON Equine computes every figure." data-de="Wie CARLON Equine jede Zahl rechnet.">How CARLON Equine computes every figure.</span></a></li>
+    </ol>
+    <p class="wahl-zeile" data-en="Choose your work: three entry points to the parts of the app you need first. Nothing is hidden; the whole page stays below." data-de="Wählen Sie Ihre Arbeit: drei Einstiege in die Teile der App, die Sie zuerst brauchen. Ausgeblendet wird nichts, die ganze Seite bleibt darunter.">Choose your work: three entry points to the parts of the app you need first. Nothing is hidden; the whole page stays below.</p>
+  </div>
+</section>
 
     <section class="story" id="erleben" data-teil="praxis">
     <div class="wrap story-raster">
@@ -1398,6 +1453,17 @@ document.querySelectorAll('[data-karussell]').forEach(function (k) {
       [].forEach.call(document.querySelectorAll('.k-dia'), function (d, i) { var v = d.querySelector('video'); if (!v) return;
         z.push('K' + (i + 1) + (d.classList.contains('an') ? '*' : ' ') + ' t=' + v.currentTime.toFixed(1) + (v.paused ? ' ⏸' : ' ▶') + ' rs=' + v.readyState + ' ns=' + v.networkState + (v.error ? ' err=' + v.error.code : '') + (v.classList.contains('wartet') ? ' wartet' : '') + (v.__frei ? ' frei' : '')); });
       var g = document.querySelector('[data-karussell]'); l.textContent = z.join('\n') + (g && g.classList.contains('gesperrt') ? '\nGESPERRT (iOS verweigert Abspielen)' : ''); }, 500); }
+})();
+</script>
+<script>
+/* Zielgruppenwahl: zeigt drei Einstiege je Rolle, merkt die Wahl nur in der Adresse (#fuer=…), speichert nichts im Browser. */
+(function(){ var w=document.getElementById('fuer'); if(!w) return;
+  var kn=[].slice.call(w.querySelectorAll('.wahl-k')), li=[].slice.call(w.querySelectorAll('.wahl-wege'));
+  function zeige(r, adresse){ kn.forEach(function(k){ k.setAttribute('aria-selected', k.dataset.rolle===r?'true':'false'); });
+    li.forEach(function(l){ l.hidden = l.dataset.fuer!==r; });
+    if(adresse && history.replaceState) history.replaceState(null,'','#fuer='+r); }
+  kn.forEach(function(k){ k.addEventListener('click', function(){ zeige(k.dataset.rolle, true); if(window.goatcounter&&goatcounter.count) goatcounter.count({path:'equine-wahl-'+k.dataset.rolle, event:true}); }); });
+  var m=String(location.hash).match(/fuer=([a-z]+)/); zeige(m?m[1]:'halter', false);
 })();
 </script>
 </body>
