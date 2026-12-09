@@ -56,13 +56,35 @@
       fuss: 'Prices excl. VAT. Limits per tier as in the table; above a limit you switch to the next tier yourself under “Manage subscription”.',
       fussReha: 'Example calculation without sensors (one-off purchase from specialist retailers). Inpatient rehab packages are often above €1,300 per horse per month; the starting value is an example. Whether and how you charge for documentation is your decision; veterinary fees follow the rules of your country.',
       eu: v => '€' + v.toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }), zahl: v => v.toLocaleString('en-GB')
+    },
+    fr: {   /* 09.12.2026 (Jan): Frankreich bekommt nur das Reha-Angebot – Tabelle und Rechner zeigen dort nur Reha-Stufen, keine Tourenplanung */
+      name: { fahrpraxis: 'Cabinet itinérant', praxis: 'Cabinet & Clinique', reha: 'Rééducation', kombi: 'Clinique + Rééducation', center: 'Equine Center' },
+      fuer: { fahrpraxis: '', praxis: '', reha: 'Centre de rééducation sans hospitalisation', kombi: 'Clinique avec hospitalisation et pôle de rééducation', center: 'Grand centre, plusieurs services' },
+      wwT: 'Trois formules. Laquelle vous convient ?', wwRehaSeite: 'Page Rééducation', ab: 'à partir de ',
+      stufe: 'Formule', fuerWen: 'Pour qui', preis: 'Prix HT par mois', proStandort: ' par site', geraete: 'Postes (ordinateurs, tablettes, téléphones)', rehaPf: 'Chevaux en rééducation sur 30 jours',
+      ohne: 'sans plafond', zum: 'Détails', zumKurz: 'Voir la formule →', tabAria: 'Les trois formules comparées',
+      zeilen: [['Dossier, lien de mesure, rapport de mesures avec votre en-tête', [1, 1, 1, 1, 1]], ['Enregistrement de longue durée dans la mémoire du capteur', [1, 1, 1, 1, 1]], ['Dossier d’équipe avec sauvegarde quotidienne', [1, 1, 1, 1, 1]], ['Export JSON, CSV, Kubios, FHIR R5', [1, 1, 1, 1, 1]], ['Écran de suivi d’hospitalisation', [0, 1, 0, 1, 1]], ['Admission en rééducation, compte rendu de séance, suivi', [0, 0, 1, 1, 1]], ['Dossier d’audit et registre des équipements', [0, 0, 0, 0, 1]], ['Compte rendu au vétérinaire traitant', [0, 0, 1, 1, 1]], ['Export pour la recherche, pseudonymisé', [0, 0, 0, 0, 1]]],
+      rTitel: 'Quelle formule convient à votre établissement ?', rLead: 'Indiquez ce que vous utilisez. Le calculateur choisit la formule la moins chère qui couvre votre sélection et indique où commence la suivante.',
+      nutzen: 'Ce que vous utilisez', tour: '', station: 'Écran d’hospitalisation la nuit', rehaE: 'Séances de rééducation sur l’équipement',
+      gerL: 'Postes avec tableau de bord', gerMehr: '12 ou plus', pfL: 'Chevaux en rééducation sur 30 jours', artL: 'Votre mode de facturation', artMon: 'Supplément par cheval et par mois', artAbs: 'Par compte rendu final', dL: 'Durée de rééducation par cheval, en semaines', bL: 'Votre supplément pour la documentation, par cheval et par mois', bLA: 'Votre montant par compte rendu final', pmL: 'Chevaux avec rapport de mesures par mois', bLM: 'Votre montant par analyse',
+      passt: 'Formule adaptée', imMonat: 'HT par mois', weil: 'Pourquoi cette formule', test: 'Essayer 14 jours', zumAng: 'Voir la formule',
+      grundBasis: 'Plus petite formule pour votre sélection', grundGer: n => `${n} postes`, grundPf: n => `${n} chevaux en rééducation sur 30 jours`, grundTour: '', grundStation: 'écran d’hospitalisation',
+      naechste: (was, s, p) => `Palier suivant : ${was} → ${s} à ${p} par mois.`, abPf: n => `à partir de ${n} chevaux en rééducation`, abGer: n => `à partir de ${n} postes`, keinSprung: 'Au-delà, plus aucun plafond.',
+      gwK: 'Votre résultat après licence', einnJ: 'Recettes par an', gwM: 'par mois', gwJ: 'par an', einh: 'Chevaux en rééducation par mois', einhA: 'Comptes rendus finaux par mois', jeEinh: 'Licence par unité', einn: 'Recettes de la documentation', erg: 'Résultat mensuel', einhM: 'Rapports par mois', jeEinhM: 'Licence par rapport',
+      traegtM: n => `À partir de ${n} rapport${n === 1 ? '' : 's'} de mesures par mois, les recettes couvrent le prix mensuel.`, traegtNieM: 'Sans montant facturé, le rapport de mesures fait partie de votre examen ; le calculateur affiche alors seulement la licence.',
+      traegt: (np, A) => `À partir de ${np} cheva${np === 1 ? 'l' : 'ux'} en rééducation par mois, les recettes de la documentation couvrent le prix mensuel${A ? ' (un compte rendu final par séjour)' : ''}.`, traegtNie: 'Avec ce montant, la documentation ne couvre la licence dans aucune formule ; sans montant facturé, elle fait partie de votre forfait de rééducation.',
+      grafikT: 'Licence et recettes selon le nombre de chevaux en rééducation', grafikTG: 'Licence selon le nombre de postes', lizenz: 'Licence (formules)', einnahmen: 'Recettes de la documentation', pferde: 'Chevaux en rééducation sur 30 jours', geraeteAchse: 'Postes',
+      fuss: 'Prix HT, TVA éventuelle calculée au paiement. Plafonds par formule selon le tableau ; au-delà d’un plafond, vous passez vous-même à la formule supérieure dans « Gérer l’abonnement ».',
+      fussReha: 'Exemple de calcul hors capteurs (achat unique, revendeurs spécialisés). La valeur de départ n’est qu’un exemple. C’est vous qui décidez si et comment vous facturez la documentation ; les actes vétérinaires restent soumis aux règles applicables dans votre pays.',
+      eu: v => v.toLocaleString('fr-FR', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €', zahl: v => v.toLocaleString('fr-FR')
     }
   };
-  const L = (document.documentElement.lang || 'de').slice(0, 2), t = T[L] || T.de, EN = L === 'en';
-  const basis = { visite: EN ? '/carlon-equine-visite/en/' : '/carlon-equine-visite/', reha: EN ? '/carlon-equine-visite/reha/en/' : '/carlon-equine-visite/reha/' };
+  const L = (document.documentElement.lang || 'de').slice(0, 2), t = T[L] || T.de, EN = L === 'en', FR = L === 'fr';
+  const basis = { visite: EN ? '/carlon-equine-visite/en/' : '/carlon-equine-visite/', reha: EN ? '/carlon-equine-visite/reha/en/' : FR ? '/carlon-equine-visite/reha/fr/' : '/carlon-equine-visite/reha/' };
   const AUF = { visite: ['fahrpraxis', 'praxis', 'reha', 'kombi', 'center'], reha: ['reha', 'kombi', 'center'] };
+  const STL = FR ? ST.filter(s => AUF.reha.includes(s.k)) : ST;   // FR: nur Reha-Stufen (Tabelle, Rechner, Wegweiser)
   const ziel = (seite, k) => (AUF[seite].includes(k) ? '' : basis.visite) + '#tarif-' + k;
-  const kasse = (s, b) => '/carlon-equine/app/?kasse=' + s.kasse + (b ? '&bereiche=' + ['tour', 'station', 'reha'].filter(k => b[k]).join(',') : '') + (EN ? '&lang=en' : '');
+  const kasse = (s, b) => '/carlon-equine/app/?kasse=' + s.kasse + (b ? '&bereiche=' + ['tour', 'station', 'reha'].filter(k => b[k]).join(',') : '') + (EN ? '&lang=en' : FR ? '&lang=fr' : '');
   const esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const css = `.st-ww{margin:var(--sp-34,34px) 0 0}
 .st-ww h3{margin:0 0 12px;font-size:clamp(17px,1.8vw,20px);color:var(--text-primary,#f4f4f4);text-align:center}
@@ -146,26 +168,26 @@
   function wegweiser(el) {
     const seite = el.dataset.seite || 'visite';
     el.classList.add('st-ww');
-    el.innerHTML = `<h3>${esc(t.wwT)}</h3><div class="st-ww-k">${ST.map(s => { const z = ziel(seite, s.k), rg = s.reha > 0;
+    el.innerHTML = `<h3>${esc(t.wwT)}</h3><div class="st-ww-k">${STL.map(s => { const z = ziel(seite, s.k), rg = s.reha > 0;
       return `<a href="${z}" class="${rg ? 'st-reha-g' : ''}">${rg ? `<em>Reha</em>` : '<em>&nbsp;</em>'}<b>${esc(t.name[s.k])}</b><span>${esc(t.fuer[s.k])}</span><i>${esc(t.eu(s.p))}${s.k === 'center' ? esc(t.proStandort) : ''} →</i></a>`; }).join('')}</div>`;
   }
   function tabelle(el) {
     const seite = el.dataset.seite || 'visite';
-    const kopf = ST.map(s => { const z = ziel(seite, s.k), weg = !z.startsWith('#'); return `<th scope="col" class="${AUF[seite].includes(s.k) && seite === 'reha' ? 'st-hier' : ''}"><a href="${z}"${weg ? ' class="st-weg"' : ''}>${esc(t.name[s.k])}</a></th>`; }).join('');
+    const kopf = STL.map(s => { const z = ziel(seite, s.k), weg = !z.startsWith('#'); return `<th scope="col" class="${AUF[seite].includes(s.k) && seite === 'reha' ? 'st-hier' : ''}"><a href="${z}"${weg ? ' class="st-weg"' : ''}>${esc(t.name[s.k])}</a></th>`; }).join('');
     const zelle = (s, v) => `<td class="${seite === 'reha' && AUF.reha.includes(s.k) ? 'st-hier' : ''}">${v}</td>`;
-    const z = (titel, f, kl = '') => `<tr class="${kl}"><th scope="row">${esc(titel)}</th>${ST.map(s => zelle(s, f(s))).join('')}</tr>`;
+    const z = (titel, f, kl = '') => `<tr class="${kl}"><th scope="row">${esc(titel)}</th>${STL.map(s => zelle(s, f(s))).join('')}</tr>`;
     el.innerHTML = `<div class="st-tab" role="region" aria-label="${esc(t.tabAria)}" tabindex="0"><table><thead><tr><th scope="col">${esc(t.stufe)}</th>${kopf}</tr></thead><tbody>`
       + z(t.fuerWen, s => esc(t.fuer[s.k]), 'st-fuer')
       + z(t.preis, s => t.eu(s.p) + (s.k === 'center' ? esc(t.proStandort) : ''))
       + z(t.geraete, s => isFinite(s.ger) ? s.ger : esc(t.ohne))
       + z(t.rehaPf, s => s.reha === 0 ? '–' : (isFinite(s.reha) ? s.reha : esc(t.ohne)))
-      + t.zeilen.map(([n, w]) => `<tr><th scope="row">${esc(n)}</th>${ST.map((s, i) => zelle(s, w[i] ? '✓' : '–')).join('')}</tr>`).join('')
-      + `<tr class="st-zum"><th scope="row">${esc(t.zum)}</th>${ST.map(s => zelle(s, `<a href="${ziel(seite, s.k)}" aria-label="${esc(t.zumKurz.replace(' →', ''))}: ${esc(t.name[s.k])}">${esc(t.zumKurz)}</a>`)).join('')}</tr>`
+      + t.zeilen.map(([n, w]) => `<tr><th scope="row">${esc(n)}</th>${STL.map(s => zelle(s, w[ST.indexOf(s)] ? '✓' : '–')).join('')}</tr>`).join('')
+      + `<tr class="st-zum"><th scope="row">${esc(t.zum)}</th>${STL.map(s => zelle(s, `<a href="${ziel(seite, s.k)}" aria-label="${esc(t.zumKurz.replace(' →', ''))}: ${esc(t.name[s.k])}">${esc(t.zumKurz)}</a>`)).join('')}</tr>`
       + `</tbody></table></div>`;
   }
 
   function passend(b) {   // günstigste Stufe, die alle Anforderungen erfüllt
-    return ST.filter(s => s.ger >= b.ger && (!b.reha || s.reha >= b.pf) && (!b.tour || s.tour) && (!b.station || s.station))
+    return STL.filter(s => s.ger >= b.ger && (!b.reha || s.reha >= b.pf) && (!b.tour || s.tour) && (!b.station || s.station))
       .sort((a, c) => a.p - c.p || (b.reha ? c.reha - a.reha : a.reha - c.reha))[0];
   }
 
@@ -174,7 +196,7 @@
     el.classList.add('st-r');
     el.innerHTML = `<h3>${esc(t.rTitel)}</h3><p class="st-lead">${esc(t.rLead)}</p>
       <div class="st-chips" role="group" aria-label="${esc(t.nutzen)}">
-        <label><input type="checkbox" data-w="tour"${start === 'tour' ? ' checked' : ''}> ${esc(t.tour)}</label>
+        <label${FR ? ' hidden' : ''}><input type="checkbox" data-w="tour"${start === 'tour' ? ' checked' : ''}> ${esc(t.tour)}</label>
         <label><input type="checkbox" data-w="station"> ${esc(t.station)}</label>
         <label><input type="checkbox" data-w="reha"${start === 'reha' ? ' checked' : ''}> ${esc(t.rehaE)}</label></div>
       <div class="st-ein st-haupt">

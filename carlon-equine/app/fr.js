@@ -50,6 +50,8 @@
       this.an = true;
       if (typeof Sprache !== 'undefined') Sprache.cur = 'fr';
       document.documentElement.lang = 'fr';
+      /* 09.12.2026: CSS-Texte (::after) der Kasse – Englisch hat :lang(en)-Regeln, Französisch braucht eigene */
+      { const st = document.createElement('style'); st.textContent = ':lang(fr) .kauf-spalte.gewaehlt>.tier-opt.feat:first-child h4::after{content:"Choisie"}'; document.head.appendChild(st); }
       const los = () => { if (typeof FR_DATEN !== 'undefined') { Object.assign(this.WB, FR_DATEN.WB || {}); Object.assign(this.RECHT, FR_DATEN.RECHT || {}); this.REGELN.push(...(FR_DATEN.REGELN || [])); }
         this._obs = new MutationObserver(() => { if (!this._am) this.durchgang(); });
         this._obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['title', 'placeholder', 'aria-label'] });
