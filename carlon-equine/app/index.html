@@ -3658,7 +3658,7 @@ const BeweisAkte={
       return p; }catch(e){ return {status:'verändert',zeit:'auffällig',gruende:['Prüfung nicht möglich: '+((e&&e.message)||e)]}; } },
   wort(p){ const en=this.en(); if(p.status==='verändert') return en?'MODIFIED':'VERÄNDERT'; if(p.status==='unversiegelt') return en?'not sealed':'ohne Siegel'; return p.zeit==='auffällig'?(en?'seal intact · time conspicuous':'Siegel intakt · Zeit auffällig'):(en?'seal intact, no change found':'Siegel intakt, keine Änderung erkannt'); },
   farbe(p){ return p.status==='verändert'?'var(--red,#e5484d)':p.zeit==='auffällig'?'var(--amber,#f6b73c)':'var(--cyan,#3ecfb2)'; },
-  hinweis(){ const en=this.en(); return en?'Sealed when saved, with the time of capture: edits without a new seal show as MODIFIED. Limit: can be recomputed on the device; time from the device clock; camera or gallery not proven.':'Versiegelt beim Speichern, mit der Zeit der Aufnahme: Änderungen ohne neues Siegel zeigen VERÄNDERT. Grenze: auf dem Gerät neu berechenbar, Zeit von der Geräteuhr, Kamera oder Galerie nicht belegt.'; },
+  hinweis(){ const en=this.en(); return en?'Saved with a time stamp and seal. Details in the report.':'Wird mit Zeitstempel und Siegel gespeichert. Details im Bericht.'; },
   block(r){ const en=this.en(), F=(r.beweisfotos||[]).filter(Boolean);
     const k=`<label class="btn ghost" style="font-size:12.5px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center">${IC.cam.replace('<svg ','<svg width="18" height="18" aria-hidden="true" focusable="false" style="flex:none;margin-right:7px;vertical-align:-3px" ')}${en?'Evidence photo':'Beweisfoto'}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="BeweisAkte.neu('${esc(r.id)}',this)"></label>`;
     const liste=F.map((f,i)=>`<figure style="margin:0;width:150px">${this.bildOk(f)?`<img src="${f.daten}" alt="" style="width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:`<div style="width:150px;height:112px;border-radius:8px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-dim)">${en?'image unreadable':'Bild nicht lesbar'}</div>`}<figcaption style="font-size:11px;line-height:1.4;color:var(--text-secondary);margin-top:3px">${esc(this.zeit(f.aufgenommenAm))} <span style="color:var(--text-dim)">(${en?'device clock':'Geräteuhr'})</span><br><code style="font-size:10px">${esc(String(f.siegel||'–').slice(0,12))}…</code><br><b data-bf="${esc(r.id)}|${i}|${esc(String(f.id))}">…</b></figcaption></figure>`).join('');
@@ -4179,7 +4179,7 @@ const RehaLive={
     const p=(this._fotoArbeit||Promise.resolve()).then(async()=>{ try{ const bytes=await Beweisfoto.verkleinern(d);
         if(this.start!==einheit&&!this._fotoZiel){ Toast.show(en?'Photo arrived after the session, not kept':'Foto kam nach der Einheit, nicht übernommen','warn'); return; }
         (this.fotos=this.fotos||[]).push({bytes,...moment});
-        Toast.show(en?`Photo ${this.fotos.length} kept, sealed when the session is saved`:`Foto ${this.fotos.length} gemerkt, wird beim Speichern der Einheit versiegelt`,'ok');
+        Toast.show(en?`Photo ${this.fotos.length} saved`:`Foto ${this.fotos.length} gemerkt`,'ok');
         const k=document.getElementById('rlFotoText'); if(k) k.textContent=(en?'Photo':'Foto')+' ('+this.fotos.length+')';
       }catch(e){ Toast.show((en?'Photo could not be read: ':'Foto nicht lesbar: ')+((e&&e.message)||e),'warn'); } });
     this._fotoArbeit=p; return p; },
