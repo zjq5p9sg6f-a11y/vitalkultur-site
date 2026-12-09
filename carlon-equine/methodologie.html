@@ -16,7 +16,7 @@
 <meta property="og:locale" content="de_DE">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Documentation méthodologique · CARLON Equine</title>
-<meta name="description" content="Capteur, chaîne de filtrage avec tous les seuils, flux de données, critères d'admission à l'analyse, sources et limites de l'enregistrement de la VFC chez le cheval. Pour les établissements, les comités d'éthique et les partenaires de recherche.">
+<meta name="description" content="Capteur, chaîne de filtrage avec tous les seuils, flux de données, critères d’admission à l’analyse, sources et limites de l’enregistrement de la variabilité de la fréquence cardiaque (VFC) chez le cheval. Pour les établissements, les comités d’éthique et les partenaires de recherche.">
 <meta name="robots" content="index,follow">
 <link rel="icon" href="/assets/equine-mark-224.png">
 
@@ -109,22 +109,22 @@ footer{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);font-si
 
 <div class="kasten">
   <h4 aria-level="2">Objet de ce document</h4>
-  <p>Si vous mesurez avec CARLON Equine et devez décrire les résultats dans une demande, une étude ou un
-  dossier du cheval, vous avez besoin des chiffres qui les sous-tendent. Ce document indique, pour chaque étape de filtrage,
-  le seuil effectivement appliqué et la source correspondante — et signale expressément les points
-  où une valeur a été fixée par nos soins, de manière motivée, et n’est pas issue de la littérature. Les valeurs
-  sont comparées au code livré à chaque série de tests.</p>
+  <p>Si vous effectuez des mesures avec CARLON Equine et devez en décrire les résultats dans une demande, une étude ou un
+  dossier du cheval, vous avez besoin des chiffres sur lesquels ils reposent. Ce document indique, pour chaque étape de filtrage,
+  le seuil effectivement appliqué et sa source — et signale expressément les points
+  où une valeur relève d’un choix motivé de notre part, et non de la littérature. À chaque série de tests,
+  les valeurs sont comparées au code livré.</p>
 </div>
 
 <h2>1 · Enregistrement</h2>
 <p>L’enregistrement porte sur les <strong>intervalles RR</strong> — le temps qui sépare deux battements cardiaques,
 exprimé en millisecondes. La station de mesure dans le navigateur n’enregistre ni signal ECG brut, ni image, ni son, ni données de localisation ; l’application iOS peut en outre enregistrer un tracé ECG (mode Vet) et, si la fonction est activée, un parcours GPS.</p>
-<div class="wrap" tabindex="0" role="region" aria-label="Tableau, défilement horizontal"><table>
+<div class="wrap" tabindex="0" role="region" aria-label="Tableau à défilement horizontal"><table>
   <tr><th>Paramètre</th><th>Valeur</th><th>Remarque</th></tr>
-  <tr><td>Capteur</td><td class="wert">Polar H10</td><td class="quelle">Ceinture thoracique à électrodes ; testée par rapport à l’ECG chez le cheval au repos et au travail à pied (Kapteijn et al. 2022, portée très restreinte)</td></tr>
+  <tr><td>Capteur</td><td class="wert">Polar H10</td><td class="quelle">Ceinture thoracique à électrodes ; comparée à l’ECG chez le cheval au repos et au travail à pied (Kapteijn et al. 2022, cadre très restreint)</td></tr>
   <tr><td>Transmission</td><td class="wert">Bluetooth Low Energy</td><td class="quelle">Profil Heart Rate avec intervalles RR</td></tr>
   <tr><td>Résolution temporelle</td><td class="wert">1 ms</td><td class="quelle">Résolution des intervalles RR de la ceinture</td></tr>
-  <tr><td>Lieu d’enregistrement</td><td class="wert">Appareil de l’utilisateur</td><td class="quelle">Navigateur ou application de la personne qui effectue la mesure ; aucun serveur n’intervient (section 5)</td></tr>
+  <tr><td>Lieu d’enregistrement</td><td class="wert">Poste de l’utilisateur</td><td class="quelle">Navigateur ou application de la personne qui effectue la mesure ; aucun serveur n’intervient (section 5)</td></tr>
 </table></div>
 
 <h2>2 · Chaîne de filtrage</h2>
@@ -212,20 +212,20 @@ ces pauses avant même qu’elles puissent être reconnues comme blocs.</p>
 <h3>Qualité du signal et verrous</h3>
 <p>La classe de qualité découle de la proportion de battements corrigés. Deux verrous empêchent
 que des données de mauvaise qualité ne débouchent sur un résultat :</p>
-<div class="wrap" tabindex="0" role="region" aria-label="Tableau, défilement horizontal"><table>
+<div class="wrap" tabindex="0" role="region" aria-label="Tableau à défilement horizontal"><table>
   <tr><th>Règle</th><th>Limite</th><th>Conséquence</th></tr>
   <tr><td>Qualité « excellente »</td><td class="wert">&lt; 1,0 %</td><td class="quelle">Proportion de battements corrigés<span class="eigen">valeur fixée par nos soins</span></td></tr>
   <tr><td>Qualité « bonne »</td><td class="wert">&lt; 3,0 %</td><td class="quelle">—</td></tr>
   <tr><td>Qualité « mauvaise »</td><td class="wert">&lt; 10,0 %</td><td class="quelle">—</td></tr>
-  <tr><td>Verrou : aucun indice non linéaire</td><td class="wert">≥ 5,0 %</td><td class="quelle">La DFA, l’entropie d’échantillon et les mesures de Poincaré ne sont pas restituées<span class="eigen">valeur fixée par nos soins</span></td></tr>
-  <tr><td>Verrou : aucun résultat du tout</td><td class="wert">≥ 10,0 %</td><td class="quelle">L’enregistrement n’est pas analysé. Nous n’avons connaissance d’aucun seuil publié pour le taux d’artefacts chez le cheval ; la limite est volontairement prudente.<span class="eigen">valeur fixée par nos soins</span></td></tr>
+  <tr><td>Verrou : aucun indice non linéaire</td><td class="wert">≥ 5,0 %</td><td class="quelle">La DFA, l’entropie d’échantillon et les indices de Poincaré ne sont pas affichés<span class="eigen">valeur fixée par nos soins</span></td></tr>
+  <tr><td>Verrou : aucun résultat</td><td class="wert">≥ 10,0 %</td><td class="quelle">L’enregistrement n’est pas analysé. Nous n’avons connaissance d’aucun seuil publié pour le taux d’artefacts chez le cheval ; la limite est volontairement prudente.<span class="eigen">valeur fixée par nos soins</span></td></tr>
 </table></div>
 
 <h2>3 · Bandes de fréquences</h2>
-<p>L’analyse spectrale applique les limites de bandes <strong>équines</strong>, et non les limites humaines. Le
-cœur du cheval bat plus lentement ; les composantes respiratoires et régulatrices se situent donc à des
+<p>L’analyse spectrale utilise les limites de bandes <strong>équines</strong>, et non celles établies chez l’homme. Le
+cœur du cheval bat plus lentement ; les composantes liées à la respiration et à la régulation se situent donc à des
 fréquences plus basses.</p>
-<div class="wrap" tabindex="0" role="region" aria-label="Tableau, défilement horizontal"><table>
+<div class="wrap" tabindex="0" role="region" aria-label="Tableau à défilement horizontal"><table>
   <tr><th>Bande</th><th>Plage</th><th>Source</th></tr>
   <tr><td>VLF</td><td class="wert">0 – 0,01 Hz</td><td class="quelle" rowspan="3">Source primaire des limites de bandes : <strong>Kuwahara et al. (1996)</strong>, J Auton Nerv Syst 60:43–48 (PMID 8884694). Sources secondaires : Visser (2002) ; Stucke (2015, revue) ; Wonghanchao (2025) — elles reprennent ces limites, mais ne les établissent pas. Pour des raisons historiques, l’identifiant figurant dans le jeu de données reste <code>Equine-Visser-2002</code>.</td></tr>
   <tr><td>LF</td><td class="wert">0,01 – 0,07 Hz</td></tr>
@@ -236,10 +236,10 @@ fréquences plus basses.</p>
 <p>Tous les enregistrements ne se prêtent pas à toutes les analyses. Lorsque les données disponibles sont insuffisantes, aucun
 résultat n’est affiché — pas même une estimation prudente. Un chiffre entaché d’un biais systématique est plus nuisible
 qu’un chiffre absent.</p>
-<div class="wrap" tabindex="0" role="region" aria-label="Tableau, défilement horizontal"><table>
+<div class="wrap" tabindex="0" role="region" aria-label="Tableau à défilement horizontal"><table>
   <tr><th>Analyse</th><th>Exigence minimale</th><th>Justification</th></tr>
   <tr><td>Profil de variabilité globale</td><td class="wert">≥ 420 s <span style="color:var(--dim)">et</span> ≥ 200 battements</td>
-      <td class="quelle">L’étude de référence a analysé des enregistrements au repos plus longs ; 420 s est notre propre durée minimale, fixée pour que les mesures courtes ne déclenchent pas trop souvent un signalement</td></tr>
+      <td class="quelle">L’étude de référence a analysé des enregistrements de repos plus longs ; les 420 s sont une durée minimale que nous avons fixée nous-mêmes, afin que les mesures courtes ne déclenchent pas trop souvent un signalement</td></tr>
   <tr><td>Ligne de base individuelle</td><td class="wert">à partir de 3 enregistrements comparables</td>
       <td class="quelle">En deçà, la valeur de comparaison n’est pas qualifiée de « ligne de base individuelle »</td></tr>
   <tr><td>Indices non linéaires</td><td class="wert">&lt; 5 % d’artefacts</td><td class="quelle">voir le verrou ci-dessus</td></tr>
@@ -248,10 +248,10 @@ qu’un chiffre absent.</p>
 <h3>Profil du schéma respiratoire : origine des limites de comparaison</h3>
 <p>L’étude de référence est <strong>Nyerges-Bohák et al. (2025)</strong>, Equine Veterinary Journal,
 DOI <code>10.1111/evj.14414</code>. Elle compare n = 40 chevaux : 20 atteints d’asthme équin
-<em>sévère</em> (sEA), avec le LBA pour référence, à 20 témoins sans anomalie
+<em>sévère</em> (sEA), documenté par LBA, à 20 témoins sans anomalie
 respiratoire — <strong>aucun</strong> LBA n’a été réalisé chez les témoins.
 L’étude rapporte des différences entre groupes et cite SD2, SDNN, TINN et SD2/SD1 comme les
-grandeurs les plus discriminantes. <strong>Elle ne contient aucun seuil diagnostique.</strong></p>
+paramètres les plus discriminants. <strong>Elle ne contient aucun seuil diagnostique.</strong></p>
 <p>Nos seuils se situent entre les moyennes de groupe publiées, sans se trouver exactement à mi-chemin. Il s’agit donc
 d’une déduction argumentée de notre part, et non d’une valeur issue de la littérature.<span class="eigen">valeur fixée par nos soins</span>
 Seuils principaux tirés des moyennes de groupe : SDNN <strong>55 ms</strong>, SD2 <strong>65 ms</strong>, SD2/SD1 <strong>1,50</strong>, TINN <strong>300 ms</strong>. DFA-α₁ <strong>0,70</strong> et l’entropie d’échantillon <strong>0,80</strong> ne figurent pas dans l’étude de référence ; ces deux seuils ont été fixés exclusivement par nos soins, sans appui dans la littérature. L’étude de référence a analysé, pour chaque cheval, une fenêtre de 5 minutes extraite d’un enregistrement au repos de 1 h (LF 0,04–0,13 Hz, HF 0,13–0,26 Hz), a comparé 20 chevaux atteints d’asthme sévère (confirmé par LBA) à 20 chevaux sans anomalie et sans LBA, et a eu recours à une MANOVA ainsi qu’à une forêt aléatoire. La sensibilité et la spécificité de nos seuils sont inconnues.</p>
@@ -267,21 +267,21 @@ Seuils principaux tirés des moyennes de groupe : SDNN <strong>55 ms</strong>, S
 <div class="kasten warn">
   <h4>Limite de cette mise en perspective</h4>
   <p>Il s’agit d’une <strong>mise en perspective de valeurs mesurées, et non d’un diagnostic</strong>.
-  Le profil ne remplace aucun examen ; pour le diagnostic respiratoire, le lavage broncho-alvéolaire (LBA) reste l’examen de référence. Toute appréciation relève exclusivement du cabinet vétérinaire.</p>
+  Le profil ne remplace aucun examen ; pour le diagnostic des voies respiratoires, le lavage broncho-alvéolaire (LBA) reste l’examen de référence. Toute appréciation relève exclusivement du vétérinaire.</p>
 </div>
 
 <h2>5 · Flux de données</h2>
 <p>Le parcours des données fait partie de la méthode, car il détermine qui dispose de quoi.</p>
 <ol>
-  <li>La sangle transmet les intervalles RR par Bluetooth à l’<strong>appareil de la personne
+  <li>La sangle transmet les intervalles RR par Bluetooth au <strong>poste de la personne
       qui effectue la mesure</strong> (navigateur ou application).</li>
-  <li>L’enregistrement est créé et reste <strong>sur cet appareil</strong>. Il n’y a ni stockage
-      intermédiaire chez nous ni téléversement.</li>
+  <li>L’enregistrement est créé et reste <strong>sur ce poste</strong>. Aucun stockage
+      intermédiaire chez nous, aucun téléversement.</li>
   <li>Pour le partage, un <strong>fichier</strong> est généré ; la personne qui effectue la mesure l’envoie
-      elle-même — par le canal qu’elle utilise de toute façon. Si la mesure a été ouverte à partir du lien d’un
+      elle-même — par le canal qu’elle utilise déjà. Si la mesure a été ouverte depuis le lien d’un
       cabinet, le fichier est déjà chiffré à l’intention de ce cabinet.</li>
   <li>L’établissement destinataire importe le fichier dans son propre système. Le jeu de données
-      complet est joint en outre sous la forme d’un <strong>bundle FHIR R5</strong> ouvert.</li>
+      complet est en outre joint sous la forme d’un <strong>bundle FHIR R5</strong> ouvert.</li>
 </ol>
 <p>Pour une analyse d’impact relative à la protection des données, cela signifie qu’aucun de nos services
 ne s’interpose entre la personne qui effectue la mesure et l’établissement destinataire. Le choix des données
@@ -308,36 +308,36 @@ vérifié de manière indépendante.</p>
   <li><strong>Pas d’ECG, pas d’évaluation du rythme.</strong> L’analyse repose sur les intervalles RR de la sangle thoracique. Les indices de VFC supposent un rythme sinusal ; sans ECG, un bloc atrio-ventriculaire du deuxième degré, des extrasystoles ou une fibrillation atriale ne peuvent pas être distingués de façon fiable des artefacts. En cas de suspicion de trouble du rythme, c’est l’ECG qui tranche.</li>
   <li><strong>Finalité : enregistrer, et non diagnostiquer.</strong> CARLON Equine n’est pas destiné à détecter, surveiller,
       traiter ou atténuer des maladies. Aucun diagnostic, aucune
-      recommandation de traitement. Le règlement (UE) 2017/745 s’applique aux dispositifs destinés à un usage
-      humain et n’est pas applicable au cheval. En matière de publicité, la loi allemande sur la publicité dans le domaine de la santé (Heilmittelwerbegesetz) s’applique aussi à l’animal ; c’est pourquoi CARLON ne promet ni détection ni évaluation à distance de maladies.</li>
+      recommandation de traitement. Le règlement (UE) 2017/745 vise les dispositifs destinés à un usage
+      humain et ne s’applique pas au cheval. En matière de publicité, la loi allemande sur la publicité dans le domaine de la santé (Heilmittelwerbegesetz) s’applique aussi à l’animal ; c’est pourquoi CARLON ne promet ni détection ni évaluation à distance de maladies.</li>
   <li><strong>Pas de canal d’urgence.</strong> Un fichier envoyé n’est pas un appel téléphonique. En cas de signes
       aigus, la règle reste celle de toujours : faire intervenir un vétérinaire sans délai.</li>
-  <li><strong>Pas de valeur de référence fiable.</strong> Il n’existe pas, pour la VFC chez le cheval, d’intervalle de référence universellement valable. Ce qui est informatif, c’est la comparaison avec l’historique propre de l’animal — et non la valeur absolue. Un exemple montre à quel point les données sont minces : les chevaux témoins sains de l’étude de référence citée plus haut présentaient en moyenne un RMSSD de 86,0 ms — en dessous de notre propre plage de travail (valeur fixée par nos soins, et non une norme). Cela ne réfute pas notre plage (autre durée de mesure, autre population, n = 20), mais c’est la première donnée solide qui aille à son encontre. Nous la mentionnons ici plutôt que de l’omettre.</li>
-  <li><strong>Le mouvement limite la portée des résultats.</strong> Les indices supposent un enregistrement réalisé au calme, aussi stationnaire que possible. Les artefacts de mouvement sont corrigés, mais toute correction est une estimation.</li>
-  <li><strong>Un profil, une espèce.</strong> Les valeurs ci-dessus s'appliquent au cheval. Pour les autres espèces, elles ne sont pas étayées ; le profil de mesure autorise d'autres valeurs, mais n'en recommande aucune.</li>
+  <li><strong>Pas de valeur de référence fiable.</strong> Il n’existe pas, pour la VFC chez le cheval, d’intervalle de référence valable de manière générale. Ce qui renseigne, c’est la comparaison avec les antécédents de l’animal lui-même, et non la valeur absolue. Un exemple montre à quel point les données sont rares : les chevaux témoins sains de l’étude de référence citée plus haut présentaient en moyenne un RMSSD de 86,0 ms — en dessous de notre propre plage de travail (valeur fixée par nos soins, et non une norme). Cela ne réfute pas notre plage (autre durée de mesure, autre population, n = 20), mais c’est la première donnée solide qui aille à son encontre. Nous la mentionnons ici plutôt que de l’omettre.</li>
+  <li><strong>Le mouvement limite la portée des résultats.</strong> Les indices supposent un enregistrement réalisé au calme, le cheval restant aussi immobile que possible. Les artefacts de mouvement sont corrigés, mais toute correction est une estimation.</li>
+  <li><strong>Un profil, une espèce.</strong> Les valeurs ci-dessus s’appliquent au cheval. Pour les autres espèces, elles ne sont pas étayées ; le profil de mesure autorise d’autres valeurs, mais n’en recommande aucune.</li>
   <li><strong>Les indices controversés restent controversés.</strong> Le rapport LF/HF est classiquement interprété comme la balance sympatho-vagale ; cette interprétation est contestée sur le plan scientifique. Nous présentons cette valeur comme une tendance par rapport à la ligne de base, et non comme une indication absolue.</li>
 </ul>
 
 <h2>8 · Sources</h2>
-<p>Classées selon ce que chaque publication étaye réellement chez nous. Une publication qui traite du sujet, mais ne contient pas l'affirmation citée, ne figure pas ici à titre de preuve — elle serait plus préjudiciable qu'une source manquante.</p>
+<p>Classées selon ce que chaque publication étaye réellement chez nous. Une publication qui traite du sujet, mais ne contient pas l’affirmation citée, ne figure pas ici à titre de preuve — elle ferait plus de tort qu’une source absente.</p>
 <h3>Étayent un chiffre ou une classification</h3>
 <ul>
   <li>Kuwahara M. et al. (1996) : <em>Assessment of autonomic nervous function by power spectral analysis of heart rate variability in the horse.</em> J Auton Nerv Syst 60(1–2):43–48, PMID 8884694 — source originale des bandes de fréquences équines (section 3).</li>
   <li>van Loon G. (2019) : <em>Cardiac arrhythmias in horses.</em> Veterinary Clinics of North America: Equine Practice 35:85–102 — étaye la classification des blocs AV (section 2).</li>
-  <li>Nyerges-Bohák Z. et al. (2025) : Equine Veterinary Journal, DOI <a href="https://doi.org/10.1111/evj.14414">10.1111/evj.14414</a>, n = 40 (20 chevaux sEA avec LBA comme référence, 20 témoins sans LBA) — étaye les différences entre groupes dont sont dérivées nos limites de profil respiratoire, et non les seuils eux-mêmes.</li>
+  <li>Nyerges-Bohák Z. et al. (2025) : Equine Veterinary Journal, DOI <a href="https://doi.org/10.1111/evj.14414">10.1111/evj.14414</a>, n = 40 (20 chevaux atteints d’asthme équin sévère [sEA], avec le LBA comme référence ; 20 témoins sans LBA) — étaye les différences entre groupes dont sont dérivées les limites de nos profils respiratoires, et non les seuils eux-mêmes.</li>
   <li>Lipponen J. A., Tarvainen M. P. (2019) : <em>A robust algorithm for heart rate variability time series artefact correction using novel beat classification.</em> Journal of Medical Engineering &amp; Technology — méthode de correction des artefacts (section 2).</li>
-  <li>Richman J. S., Moorman J. R. (2000) : entropie d'échantillon — méthode de calcul.</li>
+  <li>Richman J. S., Moorman J. R. (2000) : entropie d’échantillon — méthode de calcul.</li>
   <li>Tarvainen M. P. et al. : Kubios HRV — modèle pour les niveaux de correction.</li>
 </ul>
-<h3>Revues méthodologiques — elles n'étayent ici aucun chiffre</h3>
+<h3>Revues méthodologiques — elles n’étayent ici aucun chiffre</h3>
 <ul>
   <li>Visser E. K. et al. (2002) ainsi que Wonghanchao T. et al. (2025) : reprennent les bandes de fréquences équines, sans toutefois les établir.</li>
   <li>Stucke D. et al. (2015), Appl Anim Behav Sci 166:1–10 : revue méthodologique <strong>sans cohorte propre ni intervalles de référence</strong>.</li>
-  <li>von Borell E. et al. (2007), Physiol Behav 92(3):293–316, PMID 17320122 : revue portant sur plusieurs espèces d'animaux de rente <strong>sans valeurs de référence par espèce</strong>.</li>
+  <li>von Borell E. et al. (2007), Physiol Behav 92(3):293–316, PMID 17320122 : revue portant sur plusieurs espèces d’animaux de rente <strong>sans valeurs de référence par espèce</strong>.</li>
 </ul>
 <div class="kasten warn">
   <h4>Ce que nous avons retiré en août 2026</h4>
-  <p>La vérification de toutes les références au regard des publications originales n'a pas permis de confirmer plusieurs attributions. Étaient notamment concernés : l'origine des bandes de RMSSD et de SDNN (Stucke 2015, von Borell 2007, Ille 2014 — aucune de ces publications ne les étaye), une plage de fréquence cardiaque au repos, une limite d'artefacts et une donnée de fiabilité dont les sources supposées sont restées introuvables. Dans notre version, le titre, la revue et la pagination d'une référence étaient inventés de toutes pièces. Les chiffres concernés sont soit supprimés, soit désormais présentés, partout où ils apparaissent, comme une <span class="eigen">valeur fixée par nos soins</span> — aucun n'a été attribué à une source de remplacement.</p>
+  <p>La vérification de toutes les références au regard des publications originales n’a pas permis de confirmer plusieurs attributions. Étaient notamment concernés : l’origine des bandes de RMSSD et de SDNN (Stucke 2015, von Borell 2007, Ille 2014 — aucune de ces publications ne les étaye), une plage de fréquence cardiaque au repos, une limite d’artefacts et une indication de fiabilité dont les sources supposées sont restées introuvables. Dans notre version, le titre, la revue et la pagination d’une référence étaient inventés de toutes pièces. Les chiffres concernés ont été soit supprimés, soit désormais présentés, partout où ils apparaissent, comme une <span class="eigen">valeur fixée par nos soins</span> — aucun n’a été attribué à une source de remplacement.</p>
 </div>
 
 <footer>
