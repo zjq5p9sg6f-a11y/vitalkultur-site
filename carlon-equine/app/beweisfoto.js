@@ -19,8 +19,8 @@
   const FRISCH_SEK = 120;          // Kamera schreibt die Datei beim Auslösen; Galerie-Fotos sind älter
   const UHRSPRUNG_SEK = 60;        // Wanduhr gegen monotone Uhr der Seite, nur ZURÜCK zählt (vor = auch Geräteschlaf)
   const VOR_SITZUNG_SEK = 30 * 60, NACH_SITZUNG_SEK = 2 * 3600, ZUKUNFT_SEK = 300;
-  const GRENZE = 'Das Siegel wird auf dem Gerät ohne Geheimnis berechnet: Wer Zugriff auf den Gerätespeicher hat, kann Foto und Siegel gemeinsam neu berechnen. Die Zeit stammt von der Geräteuhr. Ein unabhängiger Zeitstempeldienst ist nicht eingebaut.';
-  const GRENZE_EN = 'The seal is computed on the device without a secret: anyone with access to the device storage can recompute photo and seal together. The time comes from the device clock. No independent time-stamping service is built in.';
+  const GRENZE = 'Das Siegel wird auf dem Gerät ohne Geheimnis berechnet: Wer Zugriff auf den Gerätespeicher hat, kann Foto und Siegel gemeinsam neu berechnen, und ein entferntes letztes Foto einer Sitzung ist nicht erkennbar. Ob ein Foto mit der Kamera oder aus der Galerie kam, belegt das Siegel nicht. Die Zeit stammt von der Geräteuhr. Ein unabhängiger Zeitstempeldienst ist nicht eingebaut.';
+  const GRENZE_EN = 'The seal is computed on the device without a secret: anyone with access to the device storage can recompute photo and seal together, and a removed last photo of a session cannot be detected. The seal does not prove whether a photo came from the camera or the gallery. The time comes from the device clock. No independent time-stamping service is built in.';
   const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
   const sha256 = async (u8) => hex(await root.crypto.subtle.digest('SHA-256', u8));
   const text = (s) => new TextEncoder().encode(s);
@@ -85,29 +85,66 @@
     }
     // Zuordnung zur Akte, in der das Foto steht
     if (sitzung) {
-      if (sitzung.id != null && String(sitzung.id) !== foto.sitzungId) verändert('Zuordnung: Foto gehört zu einer anderen Sitzung');
-      if (sitzung.horseId != null && String(sitzung.horseId) !== foto.pferdId) verändert('Zuordnung: Foto gehört zu einem anderen Pferd');
+      if (leer(sitzung.id)) gruende.push('Sitzung der Akte ohne Kennung, Zuordnung nicht prüfbar');
+      else if (String(sitzung.id) !== foto.sitzungId) verändert('Zuordnung: Foto gehört zu einer anderen Sitzung');
+      if (leer(sitzung.horseId)) gruende.push('Pferd der Akte ohne Kennung, Zuordnung nicht prüfbar');
+      else if (String(sitzung.horseId) !== foto.pferdId) verändert('Zuordnung: Foto gehört zu einem anderen Pferd');
       const s0 = iso(sitzung.startTapAt || sitzung.startedAt);
-      if (s0 && foto.sitzungStart && s0 !== foto.sitzungStart) verändert('Sitzungsbeginn seit dem Foto verändert');
+      if (!s0) verändert('Sitzungsbeginn fehlt oder ist unlesbar, versiegelter Beginn nicht vergleichbar');
+      else if (foto.sitzungStart && s0 !== foto.sitzungStart) verändert('Sitzungsbeginn seit dem Foto verändert');
     }
     let zeit = 'plausibel';
     const auffällig = (g) => { zeit = 'auffällig'; gruende.push(g); };
-    const t = Date.parse(foto.aufgenommenAm), jt = (jetzt instanceof Date ? jetzt : new Date(jetzt)).getTime();
+    const ms = (x) => { const i = iso(x); return i ? Date.parse(i) : NaN; };
+    const t = ms(foto.aufgenommenAm), jt = ms(jetzt);
     if (!isFinite(t)) auffällig('Aufnahmezeit nicht prüfbar');
-    if (foto.dateiZeit) { const d = Math.abs(t - Date.parse(foto.dateiZeit)) / 1000; if (!(d <= FRISCH_SEK)) auffällig('Dateizeit weicht um ' + Math.round(d / 60) + ' min von der Aufnahmezeit ab (z. B. Foto aus der Galerie)'); }
-    else auffällig('keine Dateizeit der Kamera');
+    if (!isFinite(jt)) auffällig('Prüfzeit nicht prüfbar');
+    if (foto.dateiZeit && !isFinite(ms(foto.dateiZeit))) auffällig('Dateizeit nicht lesbar');
+    else if (foto.dateiZeit && isFinite(t)) { const d = Math.abs(t - ms(foto.dateiZeit)) / 1000; if (d > FRISCH_SEK) auffällig('Dateizeit weicht um ' + Math.round(d / 60) + ' min von der Aufnahmezeit ab (z. B. Foto aus der Galerie)'); }
+    else if (!foto.dateiZeit) auffällig('keine Dateizeit der Kamera');
     if (foto.uhrSprungSek != null && foto.uhrSprungSek < -UHRSPRUNG_SEK) auffällig('Geräteuhr seit dem Öffnen der Seite um ' + (-foto.uhrSprungSek) + ' s zurückgestellt');
-    if (isFinite(jt) && t > jt + ZUKUNFT_SEK * 1000) auffällig('Aufnahmezeit liegt in der Zukunft');
-    if (vorher && Date.parse(vorher.aufgenommenAm) > t) auffällig('früher als das vorige Foto (Uhr zurückgestellt?)');
+    if (isFinite(jt) && t > jt + ZUKUNFT_SEK * 1000) auffällig('Aufnahmezeit liegt in der Zukunft (mehr als 5 min nach der Prüfzeit)');
+    if (vorher && ms(vorher.aufgenommenAm) > t) auffällig('früher als das vorige Foto (Uhr zurückgestellt?)');
     if (sitzung) {
-      const a = Date.parse(sitzung.startTapAt || sitzung.startedAt);
-      const e = sitzung.endedAt ? Date.parse(sitzung.endedAt) : (sitzung.durationSec ? a + 1000 * sitzung.durationSec : NaN);
+      const a = ms(sitzung.startTapAt || sitzung.startedAt);
+      const e = sitzung.endedAt != null ? ms(sitzung.endedAt) : (Number(sitzung.durationSec) > 0 ? a + 1000 * Number(sitzung.durationSec) : NaN);
       if (!isFinite(a)) auffällig('Sitzungsbeginn nicht prüfbar');
       else if (t < a - VOR_SITZUNG_SEK * 1000) auffällig('Zeit liegt vor dem Sitzungsfenster (mehr als 30 min vor Beginn)');
-      else if (sitzung.endedAt != null && !isFinite(e)) auffällig('Sitzungsende nicht prüfbar');
-      else if (isFinite(e) && t > e + NACH_SITZUNG_SEK * 1000) auffällig('Zeit liegt nach dem Sitzungsfenster (mehr als 2 h nach Ende)');
+      if (isFinite(a)) {
+        if (sitzung.endedAt != null && !isFinite(e)) auffällig('Sitzungsende nicht prüfbar');
+        else if (!isFinite(e)) auffällig('Sitzungsende unbekannt, Fenster nach der Sitzung nicht prüfbar');
+        else if (t > e + NACH_SITZUNG_SEK * 1000) auffällig('Zeit liegt nach dem Sitzungsfenster (mehr als 2 h nach Ende)');
+      }
     }
+    if (gruende.some(g => /nicht prüfbar/.test(g))) zeit = 'auffällig';
     return { status, zeit, gruende };
+  }
+
+  /** Prüfen direkt aus der gespeicherten Data-URL: Kopf muss zum versiegelten Format passen, unlesbare Daten = verändert
+      (kein Abbruch). Angezeigt werden soll genau diese Data-URL. */
+  async function pruefenDaten(foto, daten, opt = {}) {
+    if (!foto || foto.verfahren !== VERFAHREN || !foto.siegel) return { status: 'unversiegelt', zeit: 'auffällig', gruende: ['ohne Siegel'] };
+    const kopf = 'data:' + foto.mime + ';base64,';
+    let bytes = null, fehler = null;
+    if (typeof daten !== 'string' || !daten.startsWith(kopf)) fehler = 'Bildformat oder Bilddaten verändert';
+    else { const b64 = daten.slice(kopf.length); if (!/^[A-Za-z0-9+/]*={0,2}$/.test(b64)) fehler = 'Bilddaten nicht lesbar'; else { try { bytes = base64ZuBytes(b64); } catch (_) { fehler = 'Bilddaten nicht lesbar'; } } }
+    let r;
+    try { r = await pruefen(foto, bytes || new Uint8Array(0), opt); } catch (e) { r = { status: 'verändert', zeit: 'auffällig', gruende: ['Prüfung nicht möglich: ' + ((e && e.message) || e)] }; }
+    if (fehler) { r.status = 'verändert'; r.gruende = [fehler].concat(r.gruende.filter(g => g !== 'Bilddaten verändert')); }
+    return r;
+  }
+
+  /** Sammlungsprüfung einer Sitzung: genau ein Anfang, kein Foto mit zwei Nachfolgern, Nummern eindeutig.
+      Ergebnis: { [fotoId]: [Gründe] } nur für auffällige Fotos. */
+  function kette(fotos) {
+    const L = (fotos || []).filter(f => f && f.siegel), aus = {};
+    const add = (f, g) => { (aus[f.id] = aus[f.id] || []).push(g); };
+    const wurzeln = L.filter(f => !f.vorgaenger);
+    wurzeln.slice(1).forEach(f => add(f, 'Kette: zweiter Anfang in derselben Sitzung'));
+    const nach = {}; for (const f of L) if (f.vorgaenger) (nach[f.vorgaenger] = nach[f.vorgaenger] || []).push(f);
+    for (const k in nach) if (nach[k].length > 1) nach[k].forEach(f => add(f, 'Kette: verzweigt, zwei Fotos mit demselben Vorgänger'));
+    const nr = {}; for (const f of L) { if (nr[f.nr]) add(f, 'Kette: Nummer doppelt'); nr[f.nr] = true; }
+    return aus;
   }
 
   /** Browser: Kameradatei verkleinern (lange Kante 1600 px, JPEG 0,85). Versiegelt werden genau diese Bytes. */
@@ -123,6 +160,6 @@
     return 'data:' + mime + ';base64,' + (typeof btoa === 'function' ? btoa(s) : Buffer.from(bytes).toString('base64'));
   }
 
-  root.Beweisfoto = { VERFAHREN, GRENZE, GRENZE_EN, FRISCH_SEK, UHRSPRUNG_SEK, kanon, versiegeln, pruefen, verkleinern, alsDataUrl, bytesAusDataUrl, sha256 };
+  root.Beweisfoto = { VERFAHREN, GRENZE, GRENZE_EN, FRISCH_SEK, UHRSPRUNG_SEK, kanon, versiegeln, pruefen, pruefenDaten, kette, uhrSprungSek, verkleinern, alsDataUrl, bytesAusDataUrl, sha256 };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Beweisfoto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
