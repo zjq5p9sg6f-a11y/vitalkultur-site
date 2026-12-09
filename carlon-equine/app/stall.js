@@ -35,12 +35,13 @@
         const g = await dev.gatt.connect(); const c = await new H10Speicher.Client(g).init();
         p.text = en ? 'Saving older recordings in the strap …' : 'Ältere Aufnahmen im Gurt werden gesichert …'; this._kachel(p);
         try { await c.sitzungAuf(); } catch (_) { }
-        try { const st = await c.status(); if (st.laeuft) await c.stopp(); } catch (_) { }
-        for (const a of await c.aufnahmen()) { const e = await c.ernte(a); if (typeof RehaLive !== 'undefined' && await RehaLive.fundSichern(e)) await c.loeschen(a.ordner); }
+        /* 09.12.2026 Weber-Regel (Jan): alte Aufnahmen höchstens 30 s retten, dann trotzdem löschen und starten; eine fremde
+           Aufnahme (z. B. Aquatrainer) blockiert den Platz damit nie mehr (Equine-Befunde 3 und 4). */
+        const frei = await c.platzFrei(e => typeof RehaLive !== 'undefined' ? RehaLive.fundSichern(e) : false);
         p.startMs = Date.now(); p.kennung = H10Speicher.kennung(p.startMs, hid);
         await c.start(p.kennung);
         const st2 = await c.status(); if (!st2.laeuft) throw new Error(en ? 'strap did not start recording' : 'Gurt hat die Aufnahme nicht gestartet');
-        p.zustand = 'laeuft'; p.text = ''; await this._merken();
+        p.zustand = 'laeuft'; p.text = frei.verloren ? (en ? 'Old recording not rescued, H10 is recording' : 'Alte Aufnahme nicht gerettet, H10 läuft') : ''; await this._merken();
         if (this.mitlesen()) { try { c.trennen(); } catch (_) { } try { dev.gatt.disconnect(); } catch (_) { } this._beobachten(p); }
         else { const hr = await (await g.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
           hr.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value, f = v.getUint8(0); this._wert(p, (f & 1) ? v.getUint16(1, true) : v.getUint8(1), null); }); await hr.startNotifications(); p.verbunden = true; }
