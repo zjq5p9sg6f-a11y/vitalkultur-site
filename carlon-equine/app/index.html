@@ -3794,10 +3794,13 @@ const RehaLive={
       const da=State.recordings.find(r=>r.id===id);
       if(da){ if(/gurtspeicher/.test(da.rrQuelle||'')) return true;
         if(e.rr.length<(da.rr||[]).length-2) return false;   /* Gurtdatei kürzer als live: nichts ersetzen, nichts löschen */
+        /* 09.12.2026: Live-Schläge vor dem Gurtstart (Speicher erst während der Aufnahme gestartet) vorn behalten, wie in fertig() */
+        let _t=0; const _vorn=off>0.5?(da.rr||[]).filter(x=>(_t+=x/1000)<=off+0.25):[];
         const _gs=e.rr.reduce((a,b)=>a+b,0)/1000, _ende=da.endedAt?(Date.parse(da.endedAt)-ent.startMs)/1000:off+_gs;   /* 09.12.: Dauer bleibt Endtipp, Segmente neu */
-        const neu=Object.assign({},da,{rr:e.rr.slice(),beatCount:e.rr.length,durationSec:da.endedAt?da.durationSec:Math.round(_gs),
-          segmente:this.segmente(_ende,(da.live&&da.live.luecken)||[],[off,off+_gs]),startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),
-          reha:Object.assign({},da.reha,{log:log.length?log:da.reha.log}),rrQuelle:'gurtspeicher',nachgelesen:new Date().toISOString(),
+        const _rr=_vorn.concat(e.rr), _log=_vorn.length?(ent.log||[]).map(m=>{ const o=Object.assign({},m); o.startSec=Math.max(0,Math.round((m.wandSec!=null?m.wandSec:m.startSec)*10)/10); delete o.wandSec; return o; }):log;
+        const neu=Object.assign({},da,{rr:_rr,beatCount:_rr.length,durationSec:da.endedAt?da.durationSec:Math.round(_gs),
+          segmente:this.segmente(_ende,(da.live&&da.live.luecken)||[],Object.assign([off,off+_gs],{vornLive:_vorn.length>0})),startedAt:new Date(_vorn.length?ent.startMs:(ent.spStartMs||ent.startMs)).toISOString(),
+          reha:Object.assign({},da.reha,{log:_log.length?_log:da.reha.log}),rrQuelle:_vorn.length?'live+gurtspeicher':'gurtspeicher',nachgelesen:new Date().toISOString(),
           speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,nachgelesen:true}});
         try{ if(typeof Neuauswertung!=='undefined'){ neu.neuauswertung=Neuauswertung._rechnen(neu,Neuauswertung.version()); Neuauswertung._uebernehmen(neu); } }catch(_){ }
         await DB.put('recordings',neu); if(!(await gleich('recordings',id,neu.rr))) return false;
@@ -4119,7 +4122,8 @@ const RehaLive={
     if(mem&&mem.rr.length<liveNach-2){ grund=`Gurtdatei unvollständig (${mem.rr.length} statt mindestens ${liveNach} Schläge)`; mem=null; ziel=null; }
     const ausSpeicher=!!(mem&&mem.rr.length>=30);
     /* 20.11.: Speicher erst spät gestartet (erneuter Versuch) → Live-Schläge bis zum Speicherstart VORN anfügen, sonst ginge z. B. die Ruhe-Referenz verloren */
-    const vorn=ausSpeicher&&(this.sp.liveIdx||0)>15?live.slice(0,this.sp.liveIdx).map(x=>Math.round(x*100)/100):null;
+    /* 09.12.2026 (Vertrieb Testblatt T2): Live-Vorlauf IMMER vorn anfügen (vorher erst ab 15 Schlägen), sonst stand der Vorlauf als Lücke in der Datei */
+    const vorn=ausSpeicher&&(this.sp.liveIdx||0)>0?live.slice(0,this.sp.liveIdx).map(x=>Math.round(x*100)/100):null;
     const off=ausSpeicher&&!vorn?(this.sp.startMs-this.start.getTime())/1000:0;
     const rr=ausSpeicher?(vorn?vorn.concat(mem.rr):mem.rr.slice()):live.map(x=>Math.round(x*100)/100);
     /* NACHLESE (02.12.2026): Lief der Gurtspeicher, war beim Fertig aber nicht lesbar (Funkloch), bleibt die Aufnahme im Gurt. Die
