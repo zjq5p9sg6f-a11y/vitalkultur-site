@@ -3640,31 +3640,30 @@ const Reha={
    großem Tipp oder per Sprache („Stufe“, „Ende“, „Fertig“, „Tempo plus“), Bildschirm bleibt wach. Fertig = die Aufnahme
    liegt sofort in der Akte (kein Dateiweg). Gespeichert werden Rohreihe und Rohmarken; Auswertung bei jeder Ansicht neu. */
 /* ═══ BEWEISFOTO JE REHA-SITZUNG (09.12.2026, Jan 13:12) ═══
-   Foto direkt aus der Kamera, verkleinert, mit Siegel „carlon-beweisfoto/1“ (beweisfoto.js) an der Sitzung gespeichert.
-   Akte und Bericht zeigen Zeit, Siegel und Prüfstatus; die Zeit stammt von der Geräteuhr und wird so benannt. */
+   Foto direkt aus der Kamera, verkleinert, mit Siegel „carlon-beweisfoto/2“ (beweisfoto.js) an der Sitzung gespeichert.
+   Kette je Sitzung (Löschen einer ganzen Sitzung bricht keine fremde Kette). Akte und Bericht zeigen Zeit, Siegel,
+   Prüfstatus und die Grenze (Beweisfoto.GRENZE); die Zeit stammt von der Geräteuhr und wird so benannt. */
 const BeweisAkte={
   en(){ return typeof Sprache!=='undefined'&&Sprache.cur==='en'; },
-  alle(){ const L=[]; for(const r of (State.recordings||[])) for(const f of (r.beweisfotos||[])) L.push(f); return L; },
-  vorher(f){ return f.vorgaenger?this.alle().find(x=>x.siegel===f.vorgaenger)||{siegel:'(fehlt)',aufgenommenAm:f.aufgenommenAm}:null; },
+  vorher(r,f){ return f.vorgaenger?((r.beweisfotos||[]).find(x=>x.siegel===f.vorgaenger)||null):null; },
   zeit(iso){ try{ return new Date(iso).toLocaleString(this.en()?'en-GB':'de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }catch(_){ return iso; } },
-  async pruefe(r,f){ return Beweisfoto.pruefen(f,Beweisfoto.bytesAusDataUrl(f.daten),{vorher:this.vorher(f),sitzung:r}); },
+  async pruefe(r,f){ const v=this.vorher(r,f); return Beweisfoto.pruefen(f,Beweisfoto.bytesAusDataUrl(f.daten),{vorher:v,vorherBytes:v?Beweisfoto.bytesAusDataUrl(v.daten):null,sitzung:r}); },
   wort(p){ const en=this.en(); if(p.status==='verändert') return en?'MODIFIED':'VERÄNDERT'; if(p.status==='unversiegelt') return en?'not sealed':'ohne Siegel'; return p.zeit==='auffällig'?(en?'unchanged · time conspicuous':'unverändert · Zeit auffällig'):(en?'unchanged since capture':'unverändert seit Aufnahme'); },
   farbe(p){ return p.status==='verändert'?'var(--red,#e5484d)':p.zeit==='auffällig'?'var(--amber,#f6b73c)':'var(--cyan,#3ecfb2)'; },
   block(r){ const en=this.en(), F=r.beweisfotos||[];
     const k=`<label class="btn ghost" style="font-size:12.5px;cursor:pointer">📷 ${en?'Evidence photo':'Beweisfoto'}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="BeweisAkte.neu('${esc(r.id)}',this)"></label>`;
     const liste=F.map(f=>`<figure style="margin:0;width:150px"><img src="${f.daten}" alt="" style="width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><figcaption style="font-size:11px;line-height:1.4;color:var(--text-secondary);margin-top:3px">${esc(this.zeit(f.aufgenommenAm))} <span style="color:var(--text-dim)">(${en?'device clock':'Geräteuhr'})</span><br><code style="font-size:10px">${esc(f.siegel.slice(0,12))}…</code><br><b data-bf="${esc(f.id)}">…</b></figcaption></figure>`).join('');
     if(F.length) setTimeout(()=>this.status(r.id),0);
-    return `<div style="margin-top:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${k}<span style="font-size:11.5px;color:var(--text-dim)">${en?'Taken with the camera, sealed against later changes. Time from the device clock.':'Direkt mit der Kamera, gegen spätere Änderung versiegelt. Zeit von der Geräteuhr.'}</span></div>${F.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${liste}</div>`:''}</div>`; },
+    return `<div style="margin-top:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${k}<span style="font-size:11.5px;color:var(--text-dim)">${en?'Taken with the camera and sealed: later edits show as MODIFIED. Time from the device clock, not independently confirmed.':'Direkt mit der Kamera, versiegelt: spätere Bearbeitung zeigt VERÄNDERT. Zeit von der Geräteuhr, nicht unabhängig bestätigt.'}</span></div>${F.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${liste}</div>`:''}</div>`; },
   async status(rid){ const r=(State.recordings||[]).find(x=>x.id===rid); if(!r) return;
     for(const f of (r.beweisfotos||[])){ const p=await this.pruefe(r,f), el=document.querySelector(`[data-bf="${f.id}"]`); if(el){ el.textContent=this.wort(p); el.style.color=this.farbe(p); el.title=p.gruende.join(' · '); } } },
   async neu(rid,input){ const en=this.en(), d=input&&input.files&&input.files[0]; if(!d) return; input.value='';
     const r=(State.recordings||[]).find(x=>x.id===rid); if(!r) return;
     try{
-      const jetzt=new Date(), bytes=await Beweisfoto.verkleinern(d), letzt=(State.settings||{}).beweisfotoLetzt||null;
-      const f=await Beweisfoto.versiegeln({bytes,mime:'image/jpeg',sitzungId:r.id,pferdId:r.horseId,dateiZeit:d.lastModified||null,vorgaenger:letzt,jetzt});
+      const jetzt=new Date(), bytes=await Beweisfoto.verkleinern(d), F0=r.beweisfotos||[], letzt=F0.length?F0[F0.length-1]:null;
+      const f=await Beweisfoto.versiegeln({bytes,mime:'image/jpeg',sitzungId:r.id,pferdId:r.horseId,sitzungStart:r.startTapAt||r.startedAt,dateiZeit:d.lastModified||null,vorgaenger:letzt?letzt.siegel:null,nr:F0.length+1,jetzt});
       f.daten=Beweisfoto.alsDataUrl(bytes);
-      r.beweisfotos=(r.beweisfotos||[]).concat([f]); await DB.put('recordings',r);
-      State.settings.beweisfotoLetzt=f.siegel; State.saveSettings();
+      r.beweisfotos=F0.concat([f]); await DB.put('recordings',r);
       const p=await this.pruefe(r,f);
       Toast.show(p.zeit==='auffällig'?(en?'Photo sealed. Note: '+p.gruende.join(', '):'Foto versiegelt. Hinweis: '+p.gruende.join(', ')):(en?'Evidence photo sealed with time stamp':'Beweisfoto mit Zeitstempel versiegelt'),p.zeit==='auffällig'?'warn':'ok');
       if(typeof render==='function') render(); else { const el=document.getElementById('rehaAkte'); const h=State.horses.find(x=>x.id===r.horseId); if(el&&h) el.outerHTML=Reha.panel(h); }
@@ -3673,7 +3672,7 @@ const BeweisAkte={
   async seiten(r,kopf){ const F=r.beweisfotos||[]; if(!F.length) return []; const en=this.en(), out=[];
     const P=[]; for(const f of F) P.push(await this.pruefe(r,f));
     for(let i=0;i<F.length;i+=6){ const teil=F.slice(i,i+6);
-      out.push(`${kopf(en?'Photo documentation':'Fotodokumentation')}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${teil.map((f,j)=>{ const p=P[i+j]; return `<figure style="margin:0"><img src="${f.daten}" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid #d9e3e8"><figcaption style="font-size:10px;line-height:1.45;margin-top:4px"><b>${esc(this.zeit(f.aufgenommenAm))}</b> (${en?'device clock, not independently confirmed':'Zeit der Geräteuhr, nicht unabhängig bestätigt'})<br>${en?'Seal':'Siegel'} SHA-256 <code>${esc(f.siegel.slice(0,16))}…${esc(f.siegel.slice(-8))}</code><br>${en?'Check at report time':'Prüfung beim Erstellen'}: <b style="color:${p.status==='verändert'?'#c0392b':p.zeit==='auffällig'?'#b7791f':'#0a7d6c'}">${esc(this.wort(p))}</b>${p.gruende.length?' · '+esc(p.gruende.join(' · ')):''}</figcaption></figure>`; }).join('')}</div><div style="font-size:10px;color:#5a7080;margin-top:10px">${en?'Each photo was taken with the camera in this session and sealed (carlon-beweisfoto/1: SHA-256 over image, time, session, horse and the previous photo). Any later change to image or data shows as MODIFIED.':'Jedes Foto wurde in dieser Sitzung mit der Kamera aufgenommen und versiegelt (carlon-beweisfoto/1: SHA-256 über Bild, Zeit, Sitzung, Pferd und das vorige Foto). Jede spätere Änderung an Bild oder Angaben zeigt VERÄNDERT.'}</div>`); }
+      out.push(`${kopf(en?'Photo documentation':'Fotodokumentation')}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${teil.map((f,j)=>{ const p=P[i+j]; return `<figure style="margin:0"><img src="${f.daten}" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid #d9e3e8"><figcaption style="font-size:10px;line-height:1.45;margin-top:4px"><b>${esc(this.zeit(f.aufgenommenAm))}</b> (${en?'device clock, not independently confirmed':'Zeit der Geräteuhr, nicht unabhängig bestätigt'})<br>${en?'Seal':'Siegel'} SHA-256 <code>${esc(f.siegel.slice(0,16))}…${esc(f.siegel.slice(-8))}</code><br>${en?'Check at report time':'Prüfung beim Erstellen'}: <b style="color:${p.status==='verändert'?'#c0392b':p.zeit==='auffällig'?'#b7791f':'#0a7d6c'}">${esc(this.wort(p))}</b>${p.gruende.length?' · '+esc(p.gruende.join(' · ')):''}</figcaption></figure>`; }).join('')}</div><div style="font-size:10px;color:#5a7080;margin-top:10px">${en?'Each photo was taken with the camera in this session and sealed (carlon-beweisfoto/2: SHA-256 over image, time, session, session start, horse, number and the previous photo of this session). A later edit to image or data without resealing shows as MODIFIED. Limit: '+esc(Beweisfoto.GRENZE_EN):'Jedes Foto wurde in dieser Sitzung mit der Kamera aufgenommen und versiegelt (carlon-beweisfoto/2: SHA-256 über Bild, Zeit, Sitzung, Sitzungsbeginn, Pferd, Nummer und das vorige Foto dieser Sitzung). Eine spätere Bearbeitung von Bild oder Angaben ohne neues Siegel zeigt VERÄNDERT. Grenze: '+esc(Beweisfoto.GRENZE)}</div>`); }
     return out; }
 };
 const RehaLive={
