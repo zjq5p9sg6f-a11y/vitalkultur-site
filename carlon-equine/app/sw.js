@@ -195,6 +195,9 @@ function dbOeffnen() {
   });
 }
 
+function satzLesen(db, id) {
+  return new Promise((res, rej) => { const q = db.transaction('settings', 'readonly').objectStore('settings').get(id); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+}
 function einstellungen(db, schreiben) {
   return new Promise((res, rej) => {
     const tx = db.transaction('settings', schreiben ? 'readwrite' : 'readonly');
@@ -205,13 +208,15 @@ function einstellungen(db, schreiben) {
 }
 
 /* Besitznachweis für den Praxisschlüssel (Herkunftssiegel, 27.11.2026), gleiche Rechenvorschrift wie License.praxisBeweis */
-async function praxisBeweis(daten, bindung) {
+/* v2 (09.12.2026, Lizenzdienst Stand 14 / B2): signiert „carlon-pk-v2.<SHA-256 der Bindung>.<Gerät>.<Zeit>“, Gerät aus dem Satz
+   {id:'geraet'} (Spiegel von License.geraetId(), localStorage gibt es im Service Worker nicht). */
+async function praxisBeweis(daten, bindung, geraet) {
   try { const p = daten && daten.praxisIdentitaet; if (!p || !p.sign || !p.signPub) return undefined;
     const u = b => { let t = ''; for (const x of new Uint8Array(b)) t += String.fromCharCode(x); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
     const key = await crypto.subtle.importKey('jwk', p.sign, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
     const zeit = Math.floor(Date.now() / 1000), e = new TextEncoder();
     const h = u(await crypto.subtle.digest('SHA-256', e.encode(String(bindung))));
-    return { pub: p.signPub, zeit, sig: u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, e.encode(`carlon-pk-v1.${h}.${zeit}`))) };
+    return { pub: p.signPub, zeit, sig: u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, e.encode(`carlon-pk-v2.${h}.${geraet}.${zeit}`))) };
   } catch { return undefined; }
 }
 
@@ -223,12 +228,15 @@ async function lizenzImHintergrundErneuern() {
   const daten = satz && satz.data;
   const liz = daten && daten.license;
   if (!liz || !liz.sub) return;                      // kein Abo hinterlegt
+  let geraet;
+  try { const g = await satzLesen(db, 'geraet'); geraet = g && g.g; } catch { /* ohne Kennung nicht erneuern */ }
+  if (typeof geraet !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(geraet)) return;   // die Seite erneuert beim nächsten Start
 
   try {
     const r = await fetch(LIZENZ_DIENST, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       /* praxis: Fingerabdruck des Praxis-Signierschlüssels (Herkunftssiegel, 27.11.2026), sonst käme eine Lizenz ohne Bindung zurück */
-      body: JSON.stringify({ token: liz.sub, praxisBeweis: await praxisBeweis(daten, liz.sub) }),
+      body: JSON.stringify({ token: liz.sub, geraet, praxisBeweis: await praxisBeweis(daten, liz.sub, geraet) }),
     });
     const d = await r.json().catch(() => ({}));
     const jetzt = Math.floor(Date.now() / 1000);

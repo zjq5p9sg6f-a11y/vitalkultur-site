@@ -12976,6 +12976,9 @@ const License={
     if(this._gid) return this._gid;
     try{ let g=localStorage.getItem('carlon-geraet'); if(!g||!/^[A-Za-z0-9-]{16,64}$/.test(g)){ g=(crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')); localStorage.setItem('carlon-geraet',g); } this._gid=g; }
     catch(_){ this._gid=this._gid||(crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2)+String(Date.now())); }
+    /* Spiegel für den Service Worker (kein localStorage dort): eigener Satz {id:'geraet'}, NICHT in State.settings, damit
+       Sicherung und Übergabe die Kennung nicht auf ein zweites Gerät tragen (09.12.2026, Besitznachweis v2). */
+    if(!this._gidSw&&this._gid&&typeof DB!=='undefined'){ this._gidSw=true; Promise.resolve().then(()=>DB.put('settings',{id:'geraet',g:this._gid})).catch(()=>{ this._gidSw=false; }); }
     return this._gid;
   },
   /* Stufenwechsel eines laufenden Abos läuft über „Abo verwalten“ (Stripe), damit kein zweites Abo entsteht. */
@@ -13094,12 +13097,13 @@ const License={
      erste Fassung dieser Methode wurde davon lautlos ueberschrieben und gab
      undefined zurueck, was erst der Aktivierungs-Test zeigte. */
   /* Herkunftssiegel (27.11.2026): BESITZNACHWEIS für den Praxis-Signierschlüssel. Der Lizenzdienst rechnet pk selbst aus dem
-     öffentlichen Schlüssel, aber nur, wenn die Signatur über „carlon-pk-v1.<SHA-256 der Bindung>.<Zeit>“ stimmt (Bindung =
+     öffentlichen Schlüssel, aber nur, wenn die Signatur über „carlon-pk-v2.<SHA-256 der Bindung>.<Gerät>.<Zeit>“ stimmt (v2 09.12.2026,
+     Lizenzdienst Stand 14 / B2: Gerät = geraetId() derselben Anfrage, v1 ohne Gerät lehnt der Dienst ab; Bindung =
      Abo-Token bzw. Checkout-Sitzung). Ein bloß angegebener Fingerabdruck erzeugt keine Bindung (Vertrieb-Review 27.11.). */
   async praxisBeweis(bindung){ try{ const ich=await Praxis.ich(), zeit=Math.floor(this.ZEIT.jetzt()/1000), e=new TextEncoder();
       const u=b=>{ const a=new Uint8Array(b); let t=''; for(const x of a) t+=String.fromCharCode(x); return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); };
       const h=u(await crypto.subtle.digest('SHA-256',e.encode(String(bindung))));
-      const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ich.sign.privateKey,e.encode(`carlon-pk-v1.${h}.${zeit}`));
+      const sig=await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},ich.sign.privateKey,e.encode(`carlon-pk-v2.${h}.${this.geraetId()}.${zeit}`));
       return {pub:ich.signPub,zeit,sig:u(sig)}; }catch(_){ return undefined; } },
   async lizenzHolen(grund){
     const s=State.settings.license||{};
