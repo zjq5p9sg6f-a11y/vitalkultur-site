@@ -4084,6 +4084,8 @@ const RehaLive={
   },
   async fertig(){ try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahmeEnde(this); }catch(_){ }
     if(this.phase==='ernte') return;
+    /* 09.12.2026 (Equine 1209-133634-401e): Endtipp-Zeit SOFORT festhalten, vor dem Auslesen des Gurts (das dauert Sekunden). */
+    const endeSec=this.tw(), endeMs=Date.now();
     const live=this.rr.slice(); if(!this.start||(live.length<30&&!(this.sp&&this.sp.laeuft))){ Toast.show('Noch zu wenige Schläge für eine Sitzung','warn'); return; }
     if(!this.log.some(m=>m.device!=='keines')) this.log.unshift(Object.assign({},this.akt,{startSec:0}));
     this.phase='ernte'; this.aktiv=false; clearInterval(this._takt);
@@ -4114,11 +4116,15 @@ const RehaLive={
     const nachlesen=!ausSpeicher&&!!(this.sp&&this.sp.laeuft&&this.kennung);
     const log=this.log.map(m=>{ const o=Object.assign({},m); if(ausSpeicher&&m.wandSec!=null) o.startSec=Math.max(0,Math.round((m.wandSec-off)*10)/10); if(!nachlesen) delete o.wandSec; return o; });
     const startIso=new Date(ausSpeicher&&!vorn?this.sp.startMs:this.start.getTime()).toISOString();
-    const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
+    /* 09.12.2026 (Equine 1209-133634-401e): Ohne gelesenen Gurtspeicher endete die Dauer beim letzten Schlag (Summe der Live-RR),
+       Funklücken fehlten darin, Abdeckung stand bei 99,7 % statt rund 65 %. Jetzt: Dauer = Endtipp minus Starttipp (Wanduhr).
+       Mit Gurtspeicher bleibt die lückenlose Gurtreihe maßgeblich. */
+    const rrSumSec=rr.reduce((a,b)=>a+b,0)/1000;
+    const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(ausSpeicher?rrSumSec:Math.max(rrSumSec,endeSec));
     const _modell=((State.settings.rehaModelle||{})[this.art]||'').trim();   /* 20.11.: Hersteller und Modell zum Zeitpunkt der Aufnahme festhalten */
-    const rec={id,horseId:this.h.id,startedAt:startIso,durationSec:dauer,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
+    const rec={id,horseId:this.h.id,startedAt:startIso,endedAt:new Date(endeMs).toISOString(),durationSec:dauer,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
       rrQuelle:ausSpeicher?(vorn?'live+gurtspeicher':'gurtspeicher'):'live',
-      live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:l.bisSec!=null?Math.max(0,Math.round((l.bisSec-off)*10)/10):null,nachSchlag:l.nachSchlag}))},
+      live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:Math.max(0,Math.round(((l.bisSec!=null?l.bisSec:endeSec)-off)*10)/10),...(l.bisSec==null?{bisEnde:true}:{}),nachSchlag:l.nachSchlag}))},   /* offene Lücke endet am Endtipp */
       speicher:ausSpeicher?{kennung:this.kennung,schlaege:mem.rr.length,verworfen:mem.verworfen,bytes:mem.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,...(vorn?{abSchlag:vorn.length,vornLive:vorn.length}:{})}:(this.sp?{fehler:grund||'nicht gelaufen',...(nachlesen?{kennung:this.kennung,nachlesen:true,spStartMs:this.sp.startMs||null}:{})}:null),
       source:{app:'CARLON Equine Visite · Reha-Aufnahme',sensor:(this.dev&&this.dev.name)||null,weg:ausSpeicher?'Polar H10 Gurtspeicher (PSFTP) + live':'Polar H10 live (Bluetooth)'},triage:{level:'stable',reasons:[]}};
     try{ if(typeof Neuauswertung!=='undefined'){ rec.neuauswertung=Neuauswertung._rechnen(rec,Neuauswertung.version()); Neuauswertung._uebernehmen(rec); } }catch(_){ }
@@ -9685,7 +9691,12 @@ const Export={
     const rr=(r.rr||[]).map(Number); const v=Export.klassen(rr);
     const lab=(v&&v.beatAnnotations)||[], kor=(v&&v.correctedRR)||[], sha=await Pruefwert.rr(rr);
     const h=State.horses.find(x=>x.id===r.horseId)||{};
-    const kopf=['# carlon_equine_research_rr','# horse: '+(h.name||''),'# recorded_at: '+(r.startedAt||''),'# source: CARLON Equine Visite '+BUILD,
+    /* 09.12.2026 (Equine 1209-133634-401e): Start, Ende, Dauer und Funklücken in den Kopf, damit sich Abdeckung aus der Datei rechnen lässt
+       (t_s ist die Summe der RR und kennt keine Lücken). Spalten bleiben unverändert. */
+    const lk=((r.live&&r.live.luecken)||[]).filter(l=>l&&l.abSec!=null);
+    const zeit=[...(r.endedAt?['# ended_at: '+r.endedAt]:[]),...(r.durationSec!=null?['# duration_s: '+r.durationSec+' (start tap to end tap, wall clock)']:[]),'# rr_source: '+(r.rrQuelle||'live'),
+      ...(lk.length?['# gaps_s: '+lk.map(l=>l.abSec+'-'+(l.bisSec!=null?l.bisSec:'')).join('; ')+' (wall-clock seconds since recorded_at; Bluetooth gaps, no beats received)']:(/live/.test(r.rrQuelle||'live')&&r.live?['# gaps_s: none']:[]))];
+    const kopf=['# carlon_equine_research_rr','# horse: '+(h.name||''),'# recorded_at: '+(r.startedAt||''),...zeit,'# source: CARLON Equine Visite '+BUILD,
       '# species: horse','# n_beats: '+rr.length,'# rr_sha256: '+(sha||''),'# rr_sha256_input: UTF-8 bytes of the rr_ms values joined by "," (as in this file)','# rr_unit: ms (unrounded, as recorded)','# t_s: cumulative sum of rr_ms in seconds, end of each interval','# label: N normal; A artefact; E ectopic; M missed; ? unclear (CARLON pre-filter)',
       '# rr_corrected_ms: series after the CARLON correction (corrected intervals in place, no beat inserted)',
       '# merged rows: two short intervals detected as one beat (T-wave double detection) carry the merged value in the first row; the second row has label M and no rr_corrected_ms'];
