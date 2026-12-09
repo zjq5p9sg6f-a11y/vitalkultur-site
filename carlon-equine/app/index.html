@@ -3662,10 +3662,11 @@ const BeweisAkte={
   block(r){ const en=this.en(), F=(r.beweisfotos||[]).filter(Boolean);
     const k=`<label class="btn ghost" style="font-size:12.5px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center">${IC.cam.replace('<svg ','<svg width="18" height="18" aria-hidden="true" focusable="false" style="flex:none;margin-right:7px;vertical-align:-3px" ')}${en?'Evidence photo':'Beweisfoto'}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="BeweisAkte.neu('${esc(r.id)}',this)"></label>`;
     const liste=F.map((f,i)=>`<figure style="margin:0;width:150px">${this.bildOk(f)?`<img src="${f.daten}" alt="" style="width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid var(--line)">`:`<div style="width:150px;height:112px;border-radius:8px;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-dim)">${en?'image unreadable':'Bild nicht lesbar'}</div>`}<figcaption style="font-size:11px;line-height:1.4;color:var(--text-secondary);margin-top:3px">${esc(this.zeit(f.aufgenommenAm))} <span style="color:var(--text-dim)">(${en?'device clock':'Geräteuhr'})</span><br><code style="font-size:10px">${esc(String(f.siegel||'–').slice(0,12))}…</code><br><b data-bf="${esc(r.id)}|${i}|${esc(String(f.id))}">…</b></figcaption></figure>`).join('');
-    if(F.length) setTimeout(()=>this.status(r.id),0);
+    if(F.length) setTimeout(()=>this.status(r),0);
     const off=(this.offen[r.id]||[]).length, offHtml=off?`<div role="alert" style="margin-top:8px;font-size:12.5px;color:var(--amber,#f6b73c)">${en?off+' photo(s) not saved yet.':off+(off===1?' Foto noch nicht gespeichert.':' Fotos noch nicht gespeichert.')} <button class="btn" style="font-size:12.5px;min-height:40px;margin-left:6px" onclick="BeweisAkte.offenSpeichern('${esc(r.id)}').then(()=>{ try{ render(); }catch(_){ } })">${en?'Save again':'Erneut speichern'}</button></div>`:'';
     return `${offHtml}<div style="margin-top:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${k}<span style="font-size:11.5px;color:var(--text-dim);max-width:520px" title="${esc(en?Beweisfoto.GRENZE_EN:Beweisfoto.GRENZE)}">${this.hinweis()}</span></div>${F.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${liste}</div>`:''}</div>`; },
-  async status(rid){ const r=(State.recordings||[]).find(x=>x.id===rid); if(!r) return;
+  /* Status für genau das gezeigte Objekt, nicht für eine spätere Fassung im Zustand (Rat R4 Nr. 8) */
+  async status(r){ if(typeof r==='string') r=(State.recordings||[]).find(x=>x.id===r); if(!r) return; const rid=r.id;
     const F=(r.beweisfotos||[]).filter(Boolean); for(let i=0;i<F.length;i++){ const f=F[i], p=await this.pruefe(r,f); document.querySelectorAll(`[data-bf="${CSS.escape(rid+'|'+i+'|'+f.id)}"]`).forEach(el=>{ el.textContent=this.wort(p); el.style.color=this.farbe(p); el.title=p.gruende.join(' · '); }); } },
   /* Erfassen: Werte des Auslösemoments sofort sichern, dann je Sitzung strikt nacheinander (Doppeltipp verliert nichts, Rat R2 A12) */
   _lauf:{},
@@ -3675,9 +3676,9 @@ const BeweisAkte={
     return this._lauf[rid]=vorher.then(()=>this._speichern(rid,d,moment)).catch(()=>false); },
   /* Jeder Schreibweg (Akte, Live, erneut) läuft über dieselbe Warteschlange je Sitzung (Rat R3 A03) */
   anhaengen(rid,puffer,opt={}){ const vorher=this._lauf[rid]||Promise.resolve(); const p=vorher.catch(()=>{}).then(()=>this._anhaengen(rid,puffer,opt)); this._lauf[rid]=p.catch(()=>false); return p; },
-  /* Nicht gespeicherte Fotos bleiben erhalten, bis ein Versuch gelingt (Rat R3 A1) */
+  /* Nicht gespeicherte Fotos bleiben erhalten, bis ein Versuch gelingt (Rat R3 A1); beim Wiederholen legt nur offenSpeichern zurück, sonst doppelt (Rat R4 N1) */
   offen:{},
-  async offenSpeichern(rid){ const P=this.offen[rid]; if(!P||!P.length) return true; delete this.offen[rid]; const ok=await this.anhaengen(rid,P); if(!ok) this.offen[rid]=P.concat(this.offen[rid]||[]); return ok; },
+  async offenSpeichern(rid){ const P=this.offen[rid]; if(!P||!P.length) return true; delete this.offen[rid]; const ok=await this.anhaengen(rid,P,{behalten:false}); if(!ok) this.offen[rid]=P.concat(this.offen[rid]||[]); return ok; },
   async _speichern(rid,d,moment){ const en=this.en(); let bytes;
     try{ bytes=await Beweisfoto.verkleinern(d); }catch(e){ Toast.show((en?'Photo could not be read: ':'Foto nicht lesbar: ')+((e&&e.message)||e),'warn'); return false; }
     return this._anhaengen(rid,[{bytes,...moment}]); },
@@ -3688,11 +3689,13 @@ const BeweisAkte={
         const f=await Beweisfoto.versiegeln({bytes:b.bytes,mime:'image/jpeg',sitzungId:r.id,pferdId:r.horseId,sitzungStart:start,dateiZeit:b.dateiZeit,vorgaenger:letzt?letzt.siegel:null,nr:F.length+1,jetzt:b.jetzt,uhrSprung:b.uhrSprung});
         f.daten=Beweisfoto.alsDataUrl(b.bytes,'image/jpeg'); F=F.concat([f]); neue.push(f); }
       await DB.put('recordings',Object.assign({},r,{startTapAt:start,beweisfotos:F}));
-    }catch(e){ if(opt.behalten!==false) this.offen[rid]=(this.offen[rid]||[]).concat(puffer); Toast.show((en?'Photo NOT saved: ':'Foto NICHT gespeichert: ')+((e&&e.message)||e)+(en?' · kept, tap “save again” in the record':' · bleibt erhalten, in der Akte „erneut speichern“ tippen'),'warn'); return false; }
+    }catch(e){ if(opt.behalten!==false) this.offen[rid]=(this.offen[rid]||[]).concat(puffer); Toast.show((en?'Photo NOT saved: ':'Foto NICHT gespeichert: ')+((e&&e.message)||e)+(en?' · kept while this page is open, tap “save again” in the record':' · bleibt erhalten, solange die Seite offen ist, in der Akte „erneut speichern“ tippen'),'warn'); return false; }
     /* Zurücklesen: alle Fotos der Sitzung vollständig (Kennung, Siegel, Bilddaten), sonst nicht bestätigt (Rat R3 A04/A05) */
     try{ const z=await DB.get('recordings',rid), Z=(z&&z.beweisfotos)||[];
-      if(Z.length!==F.length||!F.every((f,i)=>Z[i]&&Z[i].id===f.id&&Z[i].siegel===f.siegel&&Z[i].daten===f.daten)) throw new Error(en?'stored photos differ':'gespeicherte Fotos weichen ab');
-    }catch(e){ r.startTapAt=start; r.beweisfotos=F; Toast.show((en?'Saving not confirmed: ':'Speichern nicht bestätigt: ')+((e&&e.message)||e)+(en?' · please reopen the record':' · bitte Akte neu öffnen und prüfen'),'warn'); return false; }
+      /* jedes Feld jedes Fotos, nicht nur Kennung, Siegel und Bild (Rat R4 Nr. 6) */
+      if(!z||z.startTapAt!==start||Z.length!==F.length||!F.every((f,i)=>Z[i]&&Beweisfoto.kanon(Z[i])===Beweisfoto.kanon(f)&&Z[i].siegel===f.siegel&&Z[i].daten===f.daten)) throw new Error(en?'stored photos differ':'gespeicherte Fotos weichen ab');
+    }catch(e){ /* nicht bestätigt: Zustand bleibt, Fotos bleiben offen; der nächste Versuch schreibt die Akte aus dem bestätigten Stand neu (Rat R4 N2) */
+      if(opt.behalten!==false) this.offen[rid]=(this.offen[rid]||[]).concat(puffer); Toast.show((en?'Saving not confirmed: ':'Speichern nicht bestätigt: ')+((e&&e.message)||e)+(en?' · kept while this page is open, tap “save again” in the record':' · bleibt erhalten, solange die Seite offen ist, in der Akte „erneut speichern“ tippen'),'warn'); return false; }
     r.startTapAt=start; r.beweisfotos=F;
     try{ const P=[]; for(const f of neue) P.push(await this.pruefe(r,f)); const schlecht=P.find(p=>p.status!=='unverändert'), auff=P.find(p=>p.zeit==='auffällig');
       if(schlecht) Toast.show((en?'Saved, but the check failed: ':'Gespeichert, aber Prüfung fehlgeschlagen: ')+schlecht.gruende.join(', '),'warn');
@@ -3704,7 +3707,7 @@ const BeweisAkte={
   /* Bericht: eine Abbildung (Foto, Zeit, Siegel, Prüfergebnis zum Zeitpunkt des Berichts); extra = Zeile davor (z. B. Einheit) */
   figur(f,p,extra,hoehe){ const en=this.en(), farbe=p.status==='verändert'?'#c0392b':p.zeit==='auffällig'?'#b7791f':'#0a7d6c', sg=String(f.siegel||'–');
     return `<figure style="margin:0;break-inside:avoid">${this.bildOk(f)?`<img src="${f.daten}" alt="" style="width:100%;height:${hoehe||190}px;object-fit:cover;border-radius:6px;border:1px solid #d9e3e8">`:`<div style="width:100%;height:${hoehe||190}px;border:1px dashed #c0392b;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#c0392b">${en?'image unreadable':'Bild nicht lesbar'}</div>`}<figcaption style="font-size:10px;line-height:1.45;margin-top:4px">${extra?extra+'<br>':''}<b>${esc(this.zeit(f.aufgenommenAm))}</b> (${en?'device clock, not independently confirmed':'Zeit der Geräteuhr, nicht unabhängig bestätigt'})<br>${en?'Seal':'Siegel'} SHA-256 <code>${esc(sg.slice(0,16))}…${esc(sg.slice(-8))}</code><br>${en?'Check at report time':'Prüfung beim Erstellen'}: <b style="color:${farbe}">${esc(this.wort(p))}</b>${p.gruende.length?' · '+esc(p.gruende.join(' · ')):''}</figcaption></figure>`; },
-  fussnote(){ const en=this.en(); return `<div style="font-size:10px;color:#5a7080;margin-top:10px">${en?'Each photo was sealed when it was saved in Visite, photos taken during a session when the session was saved, always with the time of capture (carlon-beweisfoto/2: SHA-256 over image, time, session, session start, horse, number and the previous photo of this session). A later edit to image or data without resealing shows as MODIFIED. Limit: '+esc(Beweisfoto.GRENZE_EN):'Jedes Foto wurde beim Speichern in Visite versiegelt, Fotos während einer Einheit beim Speichern der Einheit, stets mit der Zeit der Aufnahme (carlon-beweisfoto/2: SHA-256 über Bild, Zeit, Sitzung, Sitzungsbeginn, Pferd, Nummer und das vorige Foto dieser Sitzung). Eine spätere Bearbeitung von Bild oder Angaben ohne neues Siegel zeigt VERÄNDERT. Grenze: '+esc(Beweisfoto.GRENZE)}</div>`; },
+  fussnote(){ const en=this.en(); return `<div style="font-size:10px;color:#5a7080;margin-top:10px">${en?'Each photo was sealed when it was saved in Visite, photos taken during a session when the session was saved, with the time at which Visite received the photo, from the device clock (carlon-beweisfoto/2: SHA-256 over image, time, session, session start, horse, number and the previous photo of this session). A later edit to image or data without resealing shows as MODIFIED. Limit: '+esc(Beweisfoto.GRENZE_EN):'Jedes Foto wurde beim Speichern in Visite versiegelt, Fotos während einer Einheit beim Speichern der Einheit, mit der Zeit, zu der Visite das Foto übernommen hat, nach der Geräteuhr (carlon-beweisfoto/2: SHA-256 über Bild, Zeit, Sitzung, Sitzungsbeginn, Pferd, Nummer und das vorige Foto dieser Sitzung). Eine spätere Bearbeitung von Bild oder Angaben ohne neues Siegel zeigt VERÄNDERT. Grenze: '+esc(Beweisfoto.GRENZE)}</div>`; },
   /* Sitzungsbericht: bis zu 6 Fotos je Seite */
   async seiten(r,kopf){ const F=(r.beweisfotos||[]).filter(Boolean); if(!F.length) return []; const en=this.en(), out=[];
     const P=[]; for(const f of F) P.push(await this.pruefe(r,f));
@@ -3777,7 +3780,7 @@ const RehaLive={
       Toast.show(txt,'warn'); this.schliessen(); }
   },
   /* Aufnahme beginnt: Zeitachse = Speicherstart, Live-Reihe ab hier (beide decken sich von Schlag 1 an) */
-  beginnen(){ if(this.start||!this.aktiv) return; this.vorbereitung=false; this.nurLiveFrage=false; this.start=new Date((this.sp&&this.sp.laeuft&&this.sp.startMs)||Date.now()); this.rr=[]; this.fotos=[]; if(this.sp) this.sp.liveIdx=0;
+  beginnen(){ if(this.start||!this.aktiv) return; this.vorbereitung=false; this.nurLiveFrage=false; this.start=new Date((this.sp&&this.sp.laeuft&&this.sp.startMs)||Date.now()); this.rr=[]; this.fotos=[]; this._fotoNach=null; this._fotoNachEinheit=null; if(this.sp) this.sp.liveIdx=0;
     this.entwurf(); this.zeichnen(); Toast.show(this.sp&&this.sp.laeuft?(this.en()?'Recording runs · live and in the strap memory':'Aufnahme läuft · live und im Gurtspeicher'):(this.en()?'Recording runs · live only':'Aufnahme läuft · nur live'),'ok'); },
   nurLive(){ clearTimeout(this._spT); this.sp=null; this.spText=this.en()?'Live only (chosen): radio gaps are missing from the report.':'Nur live (gewählt): Funklücken fehlen im Bericht.'; this.beginnen(); },
   spNeu(){ clearTimeout(this._spT); this.nurLiveFrage=false; this.spText=this.en()?'Starting strap memory …':'Gurtspeicher wird gestartet …'; this.zeichnen(); this.speicherStarten(); },
@@ -4177,14 +4180,17 @@ const RehaLive={
     if(!einheit){ Toast.show(en?'No session running, photo not kept':'Keine Einheit aktiv, Foto nicht übernommen','warn'); return; }
     /* nacheinander: Reihenfolge bleibt, und „Aufnahme beenden“ wartet auf jedes angetippte Foto (Rat R3 A4/A02/A10) */
     const p=(this._fotoArbeit||Promise.resolve()).then(async()=>{ try{ const bytes=await Beweisfoto.verkleinern(d);
+        if(this._fotoNach&&this._fotoNachEinheit===einheit){ const ok=await BeweisAkte.anhaengen(this._fotoNach,[{bytes,...moment}],{still:true}); if(ok) Toast.show(en?'Photo added to the saved session':'Foto zur gespeicherten Einheit hinzugefügt','ok'); return; }   /* Rat R4 N3 */
         if(this.start!==einheit&&!this._fotoZiel){ Toast.show(en?'Photo arrived after the session, not kept':'Foto kam nach der Einheit, nicht übernommen','warn'); return; }
         (this.fotos=this.fotos||[]).push({bytes,...moment});
-        Toast.show(en?`Photo ${this.fotos.length} saved`:`Foto ${this.fotos.length} gemerkt`,'ok');
+        Toast.show(en?`Photo ${this.fotos.length} noted, sealed when the session is saved`:`Foto ${this.fotos.length} gemerkt`,'ok');
         const k=document.getElementById('rlFotoText'); if(k) k.textContent=(en?'Photo':'Foto')+' ('+this.fotos.length+')';
       }catch(e){ Toast.show((en?'Photo could not be read: ':'Foto nicht lesbar: ')+((e&&e.message)||e),'warn'); } });
     this._fotoArbeit=p; return p; },
   /* Beim Speichern der Einheit: auf angetippte Fotos warten, dann versiegeln; scheitert es, bleiben sie in der Akte erhalten */
-  async fotosUebernehmen(recId){ this._fotoZiel=recId; try{ await (this._fotoArbeit||Promise.resolve()); } finally { this._fotoZiel=null; }
+  async fotosUebernehmen(recId){ this._fotoZiel=recId; try{ for(let i=0;i<50;i++){ const a=this._fotoArbeit||Promise.resolve(); await a; if((this._fotoArbeit||Promise.resolve())===a||!this._fotoArbeit) break; } } finally { this._fotoZiel=null; }
+    /* ab hier gehen später eintreffende Fotos dieser Einheit direkt an die gespeicherte Akte (Rat R4 N3) */
+    this._fotoNach=recId; this._fotoNachEinheit=this.start;
     const pf=this.fotos||[]; if(!pf.length) return true; this.fotos=[];
     return BeweisAkte.anhaengen(recId,pf,{still:true}); },
   async fertig(){ try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahmeEnde(this); }catch(_){ }

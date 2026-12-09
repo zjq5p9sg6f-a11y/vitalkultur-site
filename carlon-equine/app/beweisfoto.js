@@ -93,6 +93,7 @@
       if (!s0) verändert('Sitzungsbeginn fehlt oder ist unlesbar, versiegelter Beginn nicht vergleichbar');
       else if (foto.sitzungStart && s0 !== foto.sitzungStart) verändert('Sitzungsbeginn seit dem Foto verändert');
       const sa = iso(sitzung.startedAt);   /* angezeigter Beginn (Nachlesen des Gurtspeichers verschiebt ihn um Sekunden) */
+      if (!sa && sitzung.startedAt != null) gruende.push('angezeigter Sitzungsbeginn nicht prüfbar');   /* Rat R4 Nr. 3 */
       if (sa && foto.sitzungStart && Math.abs(Date.parse(sa) - Date.parse(foto.sitzungStart)) > ABWEICH_SEK * 1000) { gruende.push('angezeigter Sitzungsbeginn weicht mehr als 15 min vom versiegelten Start ab'); }
     }
     let zeit = 'plausibel';
