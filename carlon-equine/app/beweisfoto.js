@@ -18,7 +18,7 @@
   const VERFAHREN = 'carlon-beweisfoto/2';
   const FRISCH_SEK = 120;          // Kamera schreibt die Datei beim Auslösen; Galerie-Fotos sind älter
   const UHRSPRUNG_SEK = 60;        // Wanduhr gegen monotone Uhr der Seite, nur ZURÜCK zählt (vor = auch Geräteschlaf)
-  const VOR_SITZUNG_SEK = 30 * 60, NACH_SITZUNG_SEK = 2 * 3600, ZUKUNFT_SEK = 300;
+  const ABWEICH_SEK = 15 * 60, VOR_SITZUNG_SEK = 30 * 60, NACH_SITZUNG_SEK = 2 * 3600, ZUKUNFT_SEK = 300;
   const GRENZE = 'Das Siegel wird auf dem Gerät ohne Geheimnis berechnet: Wer Zugriff auf den Gerätespeicher hat, kann Foto und Siegel gemeinsam neu berechnen, und ein entferntes letztes Foto einer Sitzung ist nicht erkennbar. Ob ein Foto mit der Kamera oder aus der Galerie kam, belegt das Siegel nicht. Die Zeit stammt von der Geräteuhr. Ein unabhängiger Zeitstempeldienst ist nicht eingebaut.';
   const GRENZE_EN = 'The seal is computed on the device without a secret: anyone with access to the device storage can recompute photo and seal together, and a removed last photo of a session cannot be detected. The seal does not prove whether a photo came from the camera or the gallery. The time comes from the device clock. No independent time-stamping service is built in.';
   const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -92,6 +92,8 @@
       const s0 = iso(sitzung.startTapAt || sitzung.startedAt);
       if (!s0) verändert('Sitzungsbeginn fehlt oder ist unlesbar, versiegelter Beginn nicht vergleichbar');
       else if (foto.sitzungStart && s0 !== foto.sitzungStart) verändert('Sitzungsbeginn seit dem Foto verändert');
+      const sa = iso(sitzung.startedAt);   /* angezeigter Beginn (Nachlesen des Gurtspeichers verschiebt ihn um Sekunden) */
+      if (sa && foto.sitzungStart && Math.abs(Date.parse(sa) - Date.parse(foto.sitzungStart)) > ABWEICH_SEK * 1000) { gruende.push('angezeigter Sitzungsbeginn weicht mehr als 15 min vom versiegelten Start ab'); }
     }
     let zeit = 'plausibel';
     const auffällig = (g) => { zeit = 'auffällig'; gruende.push(g); };
@@ -112,11 +114,12 @@
       else if (t < a - VOR_SITZUNG_SEK * 1000) auffällig('Zeit liegt vor dem Sitzungsfenster (mehr als 30 min vor Beginn)');
       if (isFinite(a)) {
         if (sitzung.endedAt != null && !isFinite(e)) auffällig('Sitzungsende nicht prüfbar');
+        else if (isFinite(e) && e < a) auffällig('Sitzungsende liegt vor dem Beginn, Fenster nicht prüfbar');
         else if (!isFinite(e)) auffällig('Sitzungsende unbekannt, Fenster nach der Sitzung nicht prüfbar');
         else if (t > e + NACH_SITZUNG_SEK * 1000) auffällig('Zeit liegt nach dem Sitzungsfenster (mehr als 2 h nach Ende)');
       }
     }
-    if (gruende.some(g => /nicht prüfbar/.test(g))) zeit = 'auffällig';
+    if (gruende.some(g => /nicht prüfbar|weicht mehr als/.test(g))) zeit = 'auffällig';
     return { status, zeit, gruende };
   }
 
