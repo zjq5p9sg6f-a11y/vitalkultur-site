@@ -10,7 +10,9 @@
 (function () {
   'use strict';
   var DE = (document.documentElement.lang || 'de').indexOf('en') !== 0;
-  var T = DE ? { x: 'RRₙ (ms)', y: 'RRₙ₊₁ (ms)', schlag: 'Schlag', bis: 'bis', paare: 'Paare', av: 'lange Pause', zeit: 'Zeit', spielen: 'Abspielen', halt: 'Anhalten' }
+  var FR = (document.documentElement.lang || '').indexOf('fr') === 0;   /* 09.12.2026: Reha-Seite FR */
+  var T = FR ? { x: 'RRₙ (ms)', y: 'RRₙ₊₁ (ms)', schlag: 'Battement', bis: 'à', paare: 'paires', av: 'longue pause', zeit: 'Temps', spielen: 'Lecture', halt: 'Pause' }
+        : DE ? { x: 'RRₙ (ms)', y: 'RRₙ₊₁ (ms)', schlag: 'Schlag', bis: 'bis', paare: 'Paare', av: 'lange Pause', zeit: 'Zeit', spielen: 'Abspielen', halt: 'Anhalten' }
              : { x: 'RRₙ (ms)', y: 'RRₙ₊₁ (ms)', schlag: 'Beat', bis: 'to', paare: 'pairs', av: 'long pause', zeit: 'Time', spielen: 'Play', halt: 'Pause' };
   var CYAN = '#3ECFB2', AMBER = '#FFB547', GRID = 'rgba(255,255,255,.06)', GRID2 = 'rgba(255,255,255,.14)', TXT = '#a8a49c';
   function fmtZeit(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
@@ -32,7 +34,7 @@
       var s = rr.slice().sort(function (a, b) { return a - b; }); var q = function (p) { return s[Math.floor(p * (s.length - 1))]; };
       lo = Math.floor((Math.min(q(0.005), 700)) / 100) * 100; hi = Math.ceil(Math.max(q(1), 1000) / 100) * 100 + 100;
       regler.max = String(n - 1); regler.value = String(n - 1); k = n - 1; vlo = lo; vhi = hi;
-      cv.setAttribute('aria-label', (DE ? 'Poincaré-Diagramm der Aufnahme über ' : 'Poincaré plot of the recording over ') + n + (DE ? ' Schläge mit Zeitregler' : ' beats with time slider'));
+      cv.setAttribute('aria-label', FR ? 'Diagramme de Poincaré de l’enregistrement sur ' + n + ' battements, avec curseur temporel' : (DE ? 'Poincaré-Diagramm der Aufnahme über ' : 'Poincaré plot of the recording over ') + n + (DE ? ' Schläge mit Zeitregler' : ' beats with time slider'));
       groesse(); zeichne();
       if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting && !vorgefuehrt) { vorgefuehrt = true; abspielen(true); io.disconnect(); } }); }, { threshold: 0.55 });
@@ -57,8 +59,8 @@
       for (var v = Math.ceil(vlo / fein) * fein; v <= vhi; v += fein) { var grob = tk.werte.indexOf(Math.round(v)) >= 0; c.strokeStyle = grob ? GRID2 : GRID;
         c.beginPath(); c.moveTo(X(v), M.t); c.lineTo(X(v), S - M.b); c.stroke(); c.beginPath(); c.moveTo(M.l, Y(v)); c.lineTo(S - M.r, Y(v)); c.stroke(); }
       c.fillStyle = TXT; c.font = '11px ui-monospace, Menlo, monospace'; c.textAlign = 'center';
-      tk.werte.forEach(function (v) { c.fillText(v.toLocaleString(DE ? 'de-DE' : 'en-US'), X(v), S - M.b + 16); });
-      c.textAlign = 'right'; tk.werte.forEach(function (v) { c.fillText(v.toLocaleString(DE ? 'de-DE' : 'en-US'), M.l - 7, Y(v) + 4); });
+      tk.werte.forEach(function (v) { c.fillText(v.toLocaleString(FR ? 'fr-FR' : DE ? 'de-DE' : 'en-US'), X(v), S - M.b + 16); });
+      c.textAlign = 'right'; tk.werte.forEach(function (v) { c.fillText(v.toLocaleString(FR ? 'fr-FR' : DE ? 'de-DE' : 'en-US'), M.l - 7, Y(v) + 4); });
       c.textAlign = 'center'; c.font = '600 11px system-ui, sans-serif'; c.fillText(T.x, (M.l + S - M.r) / 2, S - 10);
       c.save(); c.translate(14, (M.t + S - M.b) / 2); c.rotate(-Math.PI / 2); c.fillText(T.y, 0, 0); c.restore();
       c.strokeStyle = 'rgba(255,255,255,.22)'; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(X(vlo), Y(vlo)); c.lineTo(X(vhi), Y(vhi)); c.stroke(); c.setLineDash([]);
