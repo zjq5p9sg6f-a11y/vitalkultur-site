@@ -2277,6 +2277,7 @@ header.k7 #tierPill,header.k7 .post-pill{display:none}
 <script src="steuerung-live.js?v=5"></script>
 <script src="vorfuehrung.js?v=4"></script>
 <script src="bericht-pdf.js?v=3"></script>
+<script src="beweisfoto.js?v=1"></script>
 <script>/* 21.11.2026 Muttersprachler-Review: „water treadmill“ ist der übliche englische Fachbegriff. Nur Anzeige in Visite; reha-kern.js (gemeinsam mit Equine) bleibt unverändert, Equine-Session informiert. */
 try{ if(window.RehaKern&&RehaKern.GERAETE&&RehaKern.GERAETE.aquatrainer) RehaKern.GERAETE.aquatrainer.en='Water treadmill'; }catch(_){}</script>
 <script src="h10-speicher.js"></script>
@@ -3144,7 +3145,7 @@ const Reha={
       <div class="rec-list" style="margin-top:8px">${S.slice().reverse().map(s=>`<details class="rec" style="display:block;padding:9px 11px"><summary style="cursor:pointer;list-style:none"><span class="rdate" style="font-size:12px">${fmtDate(s.rec.startedAt)}</span> <span class="rmeta">${esc(this.geraet(s))} · ${s.a.stufen.filter(x=>x.device!=='keines').length} Stufen${/gurtspeicher/.test(s.rec.rrQuelle||'')?' · Gurtspeicher':''}</span></summary>
         <div class="table-scroll"><table class="tbl" style="width:100%;font-size:12px;margin-top:8px"><thead><tr><th>Stufe</th><th>Dauer</th><th>HF Ende</th><th>ΔHF</th><th>τ63 ${Info.btn('reha_stufen')}</th></tr></thead><tbody>${s.a.stufen.filter(x=>x.device!=='keines').map(x=>`<tr><td>${esc(x.label)}</td><td>${this.mmss(x.endSec-x.startSec)}</td><td>${this.z(x.hfMedian60)}</td><td>${x.deltaHRbpm==null?'–':(x.deltaHRbpm>0?'+':'')+fmt0(x.deltaHRbpm)}</td><td>${x.adaptationSec==null?'–':((g=>g&&g.r2!=null&&g.r2<0.6||x.adaptationSec<5)(this._tauGuete(this.kennwerte(s.rec),x))?'unsicher':x.adaptationSec+' s')}</td></tr>`).join('')}</tbody></table></div>
         ${s.a.erholung?(()=>{ const kw=this.kennwerte(s.rec); return `<div style="font-size:12px;color:var(--text-secondary);margin-top:6px">Erholungszeit ${kw.tauE!=null?fmt0(kw.tauE)+' s':(kw.tauUnsicher?'unsicher':'–')} · HF am Ende ${this.z(s.a.erholung.hfEnde)} · nach 1 min ${this.z(s.a.erholung.hf60)} · 5 min ${this.z(s.a.erholung.hf300)}${s.a.endeErkannt?' · Ende automatisch erkannt':''}</div>`; })():''}
-        <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost" style="font-size:12.5px" onclick="Reha.drucken('${h.id}','${s.rec.id}','klinik')">Klinikbericht</button><button class="btn ghost" style="font-size:12.5px" onclick="Reha.drucken('${h.id}','${s.rec.id}','halter')">Bericht für die Halterin</button><button class="btn ghost" style="font-size:12.5px" onclick="SteuerUI.start('${h.id}','${s.rec.id}')">${s.rec.reha.steuerung?'Steuerungsprotokoll erneut laden':'Steuerungsprotokoll übernehmen'}</button>${s.rec.reha.logHand?`<button class="btn ghost" style="font-size:12.5px" onclick="SteuerUI.zurueck('${s.rec.id}')">Handeingabe wiederherstellen</button>`:''}</div>${s.rec.reha.steuerung?`<div style="font-size:12px;color:var(--text-dim);margin-top:6px">Stufen aus ${esc(s.rec.reha.steuerung.datei)} (Steuerungsprotokoll)</div>`:''}</details>`).join('')}</div>
+        ${typeof BeweisAkte!=='undefined'?BeweisAkte.block(s.rec):''}<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn ghost" style="font-size:12.5px" onclick="Reha.drucken('${h.id}','${s.rec.id}','klinik')">Klinikbericht</button><button class="btn ghost" style="font-size:12.5px" onclick="Reha.drucken('${h.id}','${s.rec.id}','halter')">Bericht für die Halterin</button><button class="btn ghost" style="font-size:12.5px" onclick="SteuerUI.start('${h.id}','${s.rec.id}')">${s.rec.reha.steuerung?'Steuerungsprotokoll erneut laden':'Steuerungsprotokoll übernehmen'}</button>${s.rec.reha.logHand?`<button class="btn ghost" style="font-size:12.5px" onclick="SteuerUI.zurueck('${s.rec.id}')">Handeingabe wiederherstellen</button>`:''}</div>${s.rec.reha.steuerung?`<div style="font-size:12px;color:var(--text-dim);margin-top:6px">Stufen aus ${esc(s.rec.reha.steuerung.datei)} (Steuerungsprotokoll)</div>`:''}</details>`).join('')}</div>
       <div style="font-size:12.5px;color:var(--text-dim);margin-top:10px">Neue Sitzung mit Gerät:</div>${start}</div>`;
   },
   /* ═══ REHA-BERICHT (20.11.2026) — Maßstab: Trainingsbericht der iOS-App (Talhof-Beispiel, 5 Seiten quer).
@@ -3624,6 +3625,7 @@ const Reha={
       let qr=''; try{ qr=QR.svg('https://vitalkultur.com/carlon-equine/app/messen.html',{hell:'#ffffff',dunkel:'#04303a'}); }catch(_){ }
       seiten[1]+=`<div class="rh-qr"><div style="width:76px;background:#fff;border-radius:8px;padding:4px">${qr}</div><div>${enK?'Your vet makes the assessment. Between sessions you can measure your horse at rest at home: free CARLON measuring station in the browser.':'Die Einordnung macht Ihre Tierärztin oder Ihr Tierarzt. Zwischen den Einheiten können Sie Ihr Pferd zu Hause in Ruhe messen: kostenlose CARLON Messstation im Browser.'}<div style="margin-top:4px;font-size:10px;opacity:.75">${enK?'Check number of this recording':'Prüfnummer dieser Aufnahme'}: <code>${esc(String(sha||'').slice(0,12))}</code></div></div></div>`;
     }
+    if(typeof BeweisAkte!=='undefined') seiten.push(...await BeweisAkte.seiten(r,kopf));
     $('#printArea').innerHTML=this._stil(dunkel)+seiten.map((x,i)=>`<section class="rh-seite"><div class="rh-inh">${x}</div>${fuss(i+1,seiten.length)}</section>`).join('');
     this._einpassen();
     { const notiz=[hid, art==='klinik'?'Reha-Klinikbericht':'Reha-Bericht für die Halterin',{text:kern.join(' ')+(kern.length?'\n':'')+lastSt.map(x=>x.label).join('\n'),aufnahme:rid}];
@@ -3637,6 +3639,43 @@ const Reha={
    Vollbild am Gerät: H10 per Web Bluetooth (Herzfrequenz-Dienst, RR in 1/1024 s), große Live-Herzfrequenz, Stufen per
    großem Tipp oder per Sprache („Stufe“, „Ende“, „Fertig“, „Tempo plus“), Bildschirm bleibt wach. Fertig = die Aufnahme
    liegt sofort in der Akte (kein Dateiweg). Gespeichert werden Rohreihe und Rohmarken; Auswertung bei jeder Ansicht neu. */
+/* ═══ BEWEISFOTO JE REHA-SITZUNG (09.12.2026, Jan 13:12) ═══
+   Foto direkt aus der Kamera, verkleinert, mit Siegel „carlon-beweisfoto/1“ (beweisfoto.js) an der Sitzung gespeichert.
+   Akte und Bericht zeigen Zeit, Siegel und Prüfstatus; die Zeit stammt von der Geräteuhr und wird so benannt. */
+const BeweisAkte={
+  en(){ return typeof Sprache!=='undefined'&&Sprache.cur==='en'; },
+  alle(){ const L=[]; for(const r of (State.recordings||[])) for(const f of (r.beweisfotos||[])) L.push(f); return L; },
+  vorher(f){ return f.vorgaenger?this.alle().find(x=>x.siegel===f.vorgaenger)||{siegel:'(fehlt)',aufgenommenAm:f.aufgenommenAm}:null; },
+  zeit(iso){ try{ return new Date(iso).toLocaleString(this.en()?'en-GB':'de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'}); }catch(_){ return iso; } },
+  async pruefe(r,f){ return Beweisfoto.pruefen(f,Beweisfoto.bytesAusDataUrl(f.daten),{vorher:this.vorher(f),sitzung:r}); },
+  wort(p){ const en=this.en(); if(p.status==='verändert') return en?'MODIFIED':'VERÄNDERT'; if(p.status==='unversiegelt') return en?'not sealed':'ohne Siegel'; return p.zeit==='auffällig'?(en?'unchanged · time conspicuous':'unverändert · Zeit auffällig'):(en?'unchanged since capture':'unverändert seit Aufnahme'); },
+  farbe(p){ return p.status==='verändert'?'var(--red,#e5484d)':p.zeit==='auffällig'?'var(--amber,#f6b73c)':'var(--cyan,#3ecfb2)'; },
+  block(r){ const en=this.en(), F=r.beweisfotos||[];
+    const k=`<label class="btn ghost" style="font-size:12.5px;cursor:pointer">📷 ${en?'Evidence photo':'Beweisfoto'}<input type="file" accept="image/*" capture="environment" style="display:none" onchange="BeweisAkte.neu('${esc(r.id)}',this)"></label>`;
+    const liste=F.map(f=>`<figure style="margin:0;width:150px"><img src="${f.daten}" alt="" style="width:150px;height:112px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><figcaption style="font-size:11px;line-height:1.4;color:var(--text-secondary);margin-top:3px">${esc(this.zeit(f.aufgenommenAm))} <span style="color:var(--text-dim)">(${en?'device clock':'Geräteuhr'})</span><br><code style="font-size:10px">${esc(f.siegel.slice(0,12))}…</code><br><b data-bf="${esc(f.id)}">…</b></figcaption></figure>`).join('');
+    if(F.length) setTimeout(()=>this.status(r.id),0);
+    return `<div style="margin-top:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${k}<span style="font-size:11.5px;color:var(--text-dim)">${en?'Taken with the camera, sealed against later changes. Time from the device clock.':'Direkt mit der Kamera, gegen spätere Änderung versiegelt. Zeit von der Geräteuhr.'}</span></div>${F.length?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${liste}</div>`:''}</div>`; },
+  async status(rid){ const r=(State.recordings||[]).find(x=>x.id===rid); if(!r) return;
+    for(const f of (r.beweisfotos||[])){ const p=await this.pruefe(r,f), el=document.querySelector(`[data-bf="${f.id}"]`); if(el){ el.textContent=this.wort(p); el.style.color=this.farbe(p); el.title=p.gruende.join(' · '); } } },
+  async neu(rid,input){ const en=this.en(), d=input&&input.files&&input.files[0]; if(!d) return; input.value='';
+    const r=(State.recordings||[]).find(x=>x.id===rid); if(!r) return;
+    try{
+      const jetzt=new Date(), bytes=await Beweisfoto.verkleinern(d), letzt=(State.settings||{}).beweisfotoLetzt||null;
+      const f=await Beweisfoto.versiegeln({bytes,mime:'image/jpeg',sitzungId:r.id,pferdId:r.horseId,dateiZeit:d.lastModified||null,vorgaenger:letzt,jetzt});
+      f.daten=Beweisfoto.alsDataUrl(bytes);
+      r.beweisfotos=(r.beweisfotos||[]).concat([f]); await DB.put('recordings',r);
+      State.settings.beweisfotoLetzt=f.siegel; State.saveSettings();
+      const p=await this.pruefe(r,f);
+      Toast.show(p.zeit==='auffällig'?(en?'Photo sealed. Note: '+p.gruende.join(', '):'Foto versiegelt. Hinweis: '+p.gruende.join(', ')):(en?'Evidence photo sealed with time stamp':'Beweisfoto mit Zeitstempel versiegelt'),p.zeit==='auffällig'?'warn':'ok');
+      if(typeof render==='function') render(); else { const el=document.getElementById('rehaAkte'); const h=State.horses.find(x=>x.id===r.horseId); if(el&&h) el.outerHTML=Reha.panel(h); }
+    }catch(e){ Toast.show((en?'Photo not saved: ':'Foto nicht gespeichert: ')+((e&&e.message)||e),'warn'); } },
+  /* Berichtsseite: bis zu 6 Fotos je Seite, jedes mit Zeit, Siegel und Prüfergebnis zum Zeitpunkt des Berichts */
+  async seiten(r,kopf){ const F=r.beweisfotos||[]; if(!F.length) return []; const en=this.en(), out=[];
+    const P=[]; for(const f of F) P.push(await this.pruefe(r,f));
+    for(let i=0;i<F.length;i+=6){ const teil=F.slice(i,i+6);
+      out.push(`${kopf(en?'Photo documentation':'Fotodokumentation')}<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">${teil.map((f,j)=>{ const p=P[i+j]; return `<figure style="margin:0"><img src="${f.daten}" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:6px;border:1px solid #d9e3e8"><figcaption style="font-size:10px;line-height:1.45;margin-top:4px"><b>${esc(this.zeit(f.aufgenommenAm))}</b> (${en?'device clock, not independently confirmed':'Zeit der Geräteuhr, nicht unabhängig bestätigt'})<br>${en?'Seal':'Siegel'} SHA-256 <code>${esc(f.siegel.slice(0,16))}…${esc(f.siegel.slice(-8))}</code><br>${en?'Check at report time':'Prüfung beim Erstellen'}: <b style="color:${p.status==='verändert'?'#c0392b':p.zeit==='auffällig'?'#b7791f':'#0a7d6c'}">${esc(this.wort(p))}</b>${p.gruende.length?' · '+esc(p.gruende.join(' · ')):''}</figcaption></figure>`; }).join('')}</div><div style="font-size:10px;color:#5a7080;margin-top:10px">${en?'Each photo was taken with the camera in this session and sealed (carlon-beweisfoto/1: SHA-256 over image, time, session, horse and the previous photo). Any later change to image or data shows as MODIFIED.':'Jedes Foto wurde in dieser Sitzung mit der Kamera aufgenommen und versiegelt (carlon-beweisfoto/1: SHA-256 über Bild, Zeit, Sitzung, Pferd und das vorige Foto). Jede spätere Änderung an Bild oder Angaben zeigt VERÄNDERT.'}</div>`); }
+    return out; }
+};
 const RehaLive={
   aktiv:false,
   START:{aquatrainer:{waterHeight:'carpus',waterTempC:18,speedKmh:4,reverse:false},laufband:{speedKmh:6,inclinePercent:0,reverse:false},
