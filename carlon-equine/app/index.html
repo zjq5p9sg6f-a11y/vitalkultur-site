@@ -3794,7 +3794,9 @@ const RehaLive={
       const da=State.recordings.find(r=>r.id===id);
       if(da){ if(/gurtspeicher/.test(da.rrQuelle||'')) return true;
         if(e.rr.length<(da.rr||[]).length-2) return false;   /* Gurtdatei kürzer als live: nichts ersetzen, nichts löschen */
-        const neu=Object.assign({},da,{rr:e.rr.slice(),beatCount:e.rr.length,durationSec:Math.round(e.rr.reduce((a,b)=>a+b,0)/1000),startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),
+        const _gs=e.rr.reduce((a,b)=>a+b,0)/1000, _ende=da.endedAt?(Date.parse(da.endedAt)-ent.startMs)/1000:off+_gs;   /* 09.12.: Dauer bleibt Endtipp, Segmente neu */
+        const neu=Object.assign({},da,{rr:e.rr.slice(),beatCount:e.rr.length,durationSec:da.endedAt?da.durationSec:Math.round(_gs),
+          segmente:this.segmente(_ende,(da.live&&da.live.luecken)||[],[off,off+_gs]),startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),
           reha:Object.assign({},da.reha,{log:log.length?log:da.reha.log}),rrQuelle:'gurtspeicher',nachgelesen:new Date().toISOString(),
           speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,nachgelesen:true}});
         try{ if(typeof Neuauswertung!=='undefined'){ neu.neuauswertung=Neuauswertung._rechnen(neu,Neuauswertung.version()); Neuauswertung._uebernehmen(neu); } }catch(_){ }
@@ -3808,6 +3810,16 @@ const RehaLive={
     const f=(await DB.get('settings','gurtFunde'))||{id:'gurtFunde',liste:[]}; if(!f.liste.some(x=>x.ordner===e.ordner&&x.rr.length===e.rr.length))
       f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,gefunden:new Date().toISOString()});
     await DB.put('settings',f); return gleich('settings','gurtFunde',e.rr); },
+  /* SEGMENTE (09.12.2026, Vertrieb 1209-134211-20b1, Testblatt T2/T3/T11): Zeitachse = Tablet-Uhr in Sekunden seit dem Starttipp.
+     herkunft live = live angekommen; nachgelesen = nur aus dem Gurtspeicher (Funklücke gefüllt); luecke = keine Schläge im Datensatz.
+     luecken = Funklücken auf derselben Achse, gurt = [ab,bis] der Gurtreihe im Datensatz oder null, endeSec = Endtipp. */
+  segmente(endeSec,luecken,gurt){ const E=Math.max(0,endeSec), P=new Set([0,E]), L=(luecken||[]).map(l=>[l.abSec,l.bisSec!=null?l.bisSec:E]);
+    L.forEach(([a,b])=>{ P.add(a); P.add(b); }); if(gurt){ P.add(gurt[0]); P.add(gurt[1]); }
+    const pk=[...P].filter(x=>x>=0&&x<=E).sort((a,b)=>a-b), aus=[];
+    for(let i=0;i<pk.length-1;i++){ const a=pk[i], b=pk[i+1]; if(b-a<0.05) continue; const m=(a+b)/2, inL=L.some(([x,y])=>m>=x&&m<y);
+      const imGurt=!!gurt&&m>=gurt[0]&&m<gurt[1], h=imGurt?(inL?'nachgelesen':'live'):(inL||(gurt&&!gurt.vornLive&&m<gurt[0])||(gurt&&m>=gurt[1])?'luecke':'live');
+      const z=aus[aus.length-1]; if(z&&z.herkunft===h) z.bisSec=Math.round(b*10)/10; else aus.push({abSec:Math.round(a*10)/10,bisSec:Math.round(b*10)/10,herkunft:h}); }
+    return aus; },
   mmss(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); },
   wert(f){ const F=RehaKern.FELD[f], v=this.akt[f], en=this.en(); if(F.bool) return v?(en?'yes':'ja'):(en?'no':'nein'); if(F.liste) return F.namen?((F.namen[v]||[v,v])[en?1:0]):(RehaKern.WASSER[v]||[v,v])[en?1:0]; if(F.text) return v||'';
     if(v!=null&&Einh.imp()){ if(f==='speedKmh'){ const m=Math.round(v/1.609344*100)/100; return Einh.n(m,(Math.round(m*10)===m*10)?1:2)+' mph'; } if(f==='waterHeightCm') return Einh.cm(v); if(f==='waterTempC') return Einh.c(v); }
@@ -4122,7 +4134,9 @@ const RehaLive={
     const rrSumSec=rr.reduce((a,b)=>a+b,0)/1000;
     const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(ausSpeicher?rrSumSec:Math.max(rrSumSec,endeSec));
     const _modell=((State.settings.rehaModelle||{})[this.art]||'').trim();   /* 20.11.: Hersteller und Modell zum Zeitpunkt der Aufnahme festhalten */
-    const rec={id,horseId:this.h.id,startedAt:startIso,endedAt:new Date(endeMs).toISOString(),durationSec:dauer,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
+    const spAb=ausSpeicher?(this.sp.startMs-this.start.getTime())/1000:null, gurt=ausSpeicher?Object.assign([spAb,spAb+mem.rr.reduce((a,b)=>a+b,0)/1000],{vornLive:!!vorn}):null;
+    const segmente=this.segmente(endeSec,this.luecken,gurt);
+    const rec={id,horseId:this.h.id,startedAt:startIso,startTapAt:this.start.toISOString(),endedAt:new Date(endeMs).toISOString(),durationSec:dauer,segmente,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
       rrQuelle:ausSpeicher?(vorn?'live+gurtspeicher':'gurtspeicher'):'live',
       live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:Math.max(0,Math.round(((l.bisSec!=null?l.bisSec:endeSec)-off)*10)/10),...(l.bisSec==null?{bisEnde:true}:{}),nachSchlag:l.nachSchlag}))},   /* offene Lücke endet am Endtipp */
       speicher:ausSpeicher?{kennung:this.kennung,schlaege:mem.rr.length,verworfen:mem.verworfen,bytes:mem.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,...(vorn?{abSchlag:vorn.length,vornLive:vorn.length}:{})}:(this.sp?{fehler:grund||'nicht gelaufen',...(nachlesen?{kennung:this.kennung,nachlesen:true,spStartMs:this.sp.startMs||null}:{})}:null),
@@ -9693,9 +9707,9 @@ const Export={
     const h=State.horses.find(x=>x.id===r.horseId)||{};
     /* 09.12.2026 (Equine 1209-133634-401e): Start, Ende, Dauer und Funklücken in den Kopf, damit sich Abdeckung aus der Datei rechnen lässt
        (t_s ist die Summe der RR und kennt keine Lücken). Spalten bleiben unverändert. */
-    const lk=((r.live&&r.live.luecken)||[]).filter(l=>l&&l.abSec!=null);
-    const zeit=[...(r.endedAt?['# ended_at: '+r.endedAt]:[]),...(r.durationSec!=null?['# duration_s: '+r.durationSec+' (start tap to end tap, wall clock)']:[]),'# rr_source: '+(r.rrQuelle||'live'),
-      ...(lk.length?['# gaps_s: '+lk.map(l=>l.abSec+'-'+(l.bisSec!=null?l.bisSec:'')).join('; ')+' (wall-clock seconds since recorded_at; Bluetooth gaps, no beats received)']:(/live/.test(r.rrQuelle||'live')&&r.live?['# gaps_s: none']:[]))];
+    const sg=Array.isArray(r.segmente)?r.segmente:[];
+    const zeit=[...(r.startTapAt?['# start_tap: '+r.startTapAt]:[]),...(r.endedAt?['# end_tap: '+r.endedAt]:[]),...(r.durationSec!=null?['# duration_s: '+r.durationSec+(r.endedAt?' (end_tap minus start_tap)':'')]:[]),'# rr_source: '+(r.rrQuelle||'live'),
+      ...(sg.length?['# segments: '+sg.map(x=>x.abSec+'-'+x.bisSec+' '+x.herkunft).join('; '),'# segments_axis: tablet clock, seconds since start_tap; live = received live, nachgelesen = only from the strap memory, luecke = no beats in this file']:[])];
     const kopf=['# carlon_equine_research_rr','# horse: '+(h.name||''),'# recorded_at: '+(r.startedAt||''),...zeit,'# source: CARLON Equine Visite '+BUILD,
       '# species: horse','# n_beats: '+rr.length,'# rr_sha256: '+(sha||''),'# rr_sha256_input: UTF-8 bytes of the rr_ms values joined by "," (as in this file)','# rr_unit: ms (unrounded, as recorded)','# t_s: cumulative sum of rr_ms in seconds, end of each interval','# label: N normal; A artefact; E ectopic; M missed; ? unclear (CARLON pre-filter)',
       '# rr_corrected_ms: series after the CARLON correction (corrected intervals in place, no beat inserted)',
