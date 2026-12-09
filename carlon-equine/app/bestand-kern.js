@@ -2,27 +2,27 @@
    und die öffentliche Prüfseite /carlon-equine-visite/praxisprogramm/. Läuft ohne Cockpit, liest nur, speichert nichts. */
 const BestandKern={
   FELDER:[
-    ['name','Pferd',['pferd','pferdename','tiername','patient','patientenname','nameDesPferdes','horse','horsename','rufname','tier']],
-    ['owner','Halterin / Besitzer',['besitzer','halter','halterin','eigentümer','eigentuemer','kunde','kundin','kundenname','tierhalter','tierbesitzer','owner','client','kontakt']],
-    ['vorname','Vorname (Halterin)',['vorname','firstname']],
-    ['nachname','Nachname (Halterin)',['nachname','familienname','lastname','surname']],
-    ['phone','Telefon',['telefon','tel','handy','mobil','mobiltelefon','telefonnummer','phone','mobile']],
-    ['mail','E-Mail',['email','mail','emailadresse']],
-    ['stable','Stall',['stall','stallname','betrieb','hof','reitstall','stable','yard']],
-    ['street','Straße',['straße','strasse','str','adresse','anschrift','address','street','stalladresse']],
-    ['plz','PLZ',['plz','postleitzahl','zip','postcode']],
-    ['ort','Ort',['ort','wohnort','stadt','city','town','gemeinde']],
-    ['breed','Rasse',['rasse','breed']],
-    ['clinicPMS','Patienten-Nr. (Praxissoftware)',['patientennummer','patientennr','patientenid','patnr','patientid','patientno','patientnumber','patientnr','patnumber','patno','patid','tiernummer','tiernr','pmsid','id','nr','nummer']],
+    ['name','Pferd',['pferd','pferdename','tiername','patient','patientenname','nameDesPferdes','horse','horsename','rufname','tier','cheval','nomducheval','nomcheval','équidé']],
+    ['owner','Halterin / Besitzer',['besitzer','halter','halterin','eigentümer','eigentuemer','kunde','kundin','kundenname','tierhalter','tierbesitzer','owner','client','kontakt','propriétaire','proprietaire','détenteur','detenteur','détentrice','detentrice','cliente']],
+    ['vorname','Vorname (Halterin)',['vorname','firstname','prénom','prenom']],
+    ['nachname','Nachname (Halterin)',['nachname','familienname','lastname','surname','nomdefamille']],
+    ['phone','Telefon',['telefon','tel','handy','mobil','mobiltelefon','telefonnummer','phone','mobile','téléphone','telephone','portable']],
+    ['mail','E-Mail',['email','mail','emailadresse','courriel','adressemail']],
+    ['stable','Stall',['stall','stallname','betrieb','hof','reitstall','stable','yard','écurie','ecurie','haras']],
+    ['street','Straße',['straße','strasse','str','adresse','anschrift','address','street','stalladresse','rue']],
+    ['plz','PLZ',['plz','postleitzahl','zip','postcode','codepostal','cp']],
+    ['ort','Ort',['ort','wohnort','stadt','city','town','gemeinde','ville','commune','localité','localite']],
+    ['breed','Rasse',['rasse','breed','race']],
+    ['clinicPMS','Patienten-Nr. (Praxissoftware)',['patientennummer','patientennr','patientenid','patnr','patientid','patientno','patientnumber','patientnr','patnumber','patno','patid','tiernummer','tiernr','pmsid','id','nr','nummer','numéropatient','numeropatient','numérodepatient','numerodepatient','nopatient','numérodossier','numerodossier','ndossier','numérodedossier','numerodedossier','npatient','nºpatient','nodossier']],
     ['ueln','UELN',['ueln','lebensnummer']],
-    ['microchip','Mikrochip',['chip','mikrochip','transponder','microchip','chipnummer']],
-    ['passport','Equidenpass-Nr.',['pass','equidenpass','passnummer','passnr','passport']],
+    ['microchip','Mikrochip',['chip','mikrochip','transponder','microchip','chipnummer','puce','transpondeur','numérodepuce','numerodepuce']],
+    ['passport','Equidenpass-Nr.',['pass','equidenpass','passnummer','passnr','passport','passeport','livretsignalétique','livretsignaletique','documentdidentification']],
     ['lat','Breitengrad',['lat','breitengrad','latitude','breite']],
     ['lng','Längengrad',['lng','lon','laengengrad','längengrad','longitude','laenge']],
-    ['notes','Notiz',['notiz','notizen','bemerkung','bemerkungen','hinweis','notes']],
-    ['fr_impfung','Impfung fällig',['impfungfällig','impfungfaellig','nächsteimpfung','naechsteimpfung','impfung']],
-    ['fr_wurm','Entwurmung fällig',['entwurmungfällig','wurmkur','entwurmung']],
-    ['fr_zahn','Zahnkontrolle fällig',['zahnkontrolle','zähne','zahn']],
+    ['notes','Notiz',['notiz','notizen','bemerkung','bemerkungen','hinweis','notes','remarque','remarques','commentaire','commentaires','observations']],
+    ['fr_impfung','Impfung fällig',['impfungfällig','impfungfaellig','nächsteimpfung','naechsteimpfung','impfung','vaccination','vaccin']],
+    ['fr_wurm','Entwurmung fällig',['entwurmungfällig','wurmkur','entwurmung','vermifuge','vermifugation']],
+    ['fr_zahn','Zahnkontrolle fällig',['zahnkontrolle','zähne','zahn','dentisterie','contrôledentaire','controledentaire']],
   ],
   _norm(s){ return String(s||'').toLowerCase().replace(/^﻿/,'').replace(/[^a-z0-9äöüß]/g,''); },
   /* Excel unter Windows speichert CSV oft in Windows-1252 – als UTF-8 gelesen
@@ -58,7 +58,7 @@ const BestandKern={
     kand.sort((a,b)=>b.w-a.w); const belegt=new Set();
     for(const x of kand){ if(map[x.i]||belegt.has(x.feld)) continue; map[x.i]=x.feld; belegt.add(x.feld); }
     /* Eine Spalte nur „Name“: mit Halterin-Spalte ist es das Pferd, sonst die Halterin (reines Adressbuch). */
-    const iName=k.findIndex((h,j)=>!map[j]&&(h==='name'||h==='namen'));
+    const iName=k.findIndex((h,j)=>!map[j]&&(h==='name'||h==='namen'||h==='nom'));
     if(iName>=0) map[iName]=belegt.has('name')?(belegt.has('owner')?'':'owner'):(belegt.has('owner')||belegt.has('nachname')?'name':'owner');
     return map;
   },

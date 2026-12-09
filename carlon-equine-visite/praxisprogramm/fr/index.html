@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://gc.zgo.at; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://vitalkultur.goatcounter.com https://tile.openstreetmap.org; media-src 'self'; connect-src 'self' https://vitalkultur.goatcounter.com https://anmeldung.carlon.app https://postfach.carlon.app https://lizenz.carlon.app https://nominatim.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Vérifier le logiciel de cabinet · CARLON Equine Visite</title>
+<meta name="description" content="Pour les cabinets vétérinaires équins et les éditeurs de logiciels de cabinet : glissez la liste des patients au format CSV et voyez quels chevaux et quelles détentrices CARLON Equine Visite en reprend. Fonctionne localement dans le navigateur, rien n’est téléversé.">
+<link rel="icon" href="/favicon.ico">
+<link rel="canonical" href="https://vitalkultur.com/carlon-equine-visite/praxisprogramm/fr/">
+<link rel="alternate" hreflang="de" href="https://vitalkultur.com/carlon-equine-visite/praxisprogramm/"><link rel="alternate" hreflang="en" href="https://vitalkultur.com/carlon-equine-visite/praxisprogramm/en/">
+<link rel="alternate" hreflang="fr" href="https://vitalkultur.com/carlon-equine-visite/praxisprogramm/fr/">
+<style>
+@font-face{font-family:Jost;src:url(/fonts/jost-variable.woff2) format("woff2");font-weight:100 900;font-display:swap}
+:root{--bg:#060708;--k:#0e1012;--t:#f1efe9;--t2:#b9bfc4;--t3:#8a949c;--c:#3ECFB2;--g:#F2C46B;--r:rgba(255,255,255,.12)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.6 Jost,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.w{max-width:960px;margin:0 auto;padding:clamp(24px,5vw,56px) 20px 64px}
+.kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,44px)}
+.kopf a{color:var(--t2);text-decoration:none;font-size:14px}.marke{letter-spacing:.18em;font-weight:600;color:var(--t)!important}
+.eb{color:var(--c);letter-spacing:.2em;font-size:12px;text-transform:uppercase;font-weight:600}
+h1{font-weight:400;font-size:clamp(30px,5vw,48px);line-height:1.12;margin:10px 0 14px}h1 em{font-style:normal;color:var(--c)}
+h2{font-weight:500;font-size:clamp(21px,2.6vw,27px);margin:clamp(36px,5vw,56px) 0 12px}
+p.lead{color:var(--t2);font-size:18px;max-width:46em;margin:0 0 22px}
+.zone{border:1.5px dashed rgba(62,207,178,.55);border-radius:20px;padding:clamp(22px,4vw,36px);text-align:center;background:rgba(62,207,178,.04);cursor:pointer;transition:background .2s}
+.zone.ueber{background:rgba(62,207,178,.12)}.zone b{display:block;font-size:19px;font-weight:500;margin-bottom:6px}.zone span{color:var(--t3);font-size:14px}
+.knopf{display:inline-block;margin-top:14px;padding:11px 20px;border-radius:999px;background:var(--c);color:#04110e;font-weight:600;text-decoration:none;border:0;font:inherit;font-weight:600;cursor:pointer}
+.neben{display:inline-block;margin:14px 0 0 10px;color:var(--c);text-decoration:none;font-size:15px}
+.erg{margin-top:22px}.erg[hidden]{display:none}
+.karte{border:1px solid var(--r);border-radius:16px;background:var(--k);padding:16px 18px;margin-top:12px}
+.karte h3{margin:0 0 8px;font-size:16px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--r);vertical-align:top}th{color:var(--t3);font-weight:500}
+.tw{overflow-x:auto}
+.ok{color:var(--c)}.warn{color:var(--g)}
+select{background:#14171a;color:var(--t);border:1px solid var(--r);border-radius:8px;padding:5px 8px;font:inherit;font-size:14px}
+.raster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media(max-width:820px){.raster{grid-template-columns:1fr}}
+.raster>div{border:1px solid var(--r);border-radius:16px;padding:16px 18px;background:var(--k)}.raster b{display:block;margin-bottom:6px}.raster span{color:var(--t2);font-size:15px}
+code{font-size:.92em;color:#d7dde1;background:#0b0d0f;border:1px solid var(--r);border-radius:6px;padding:1px 5px;word-break:break-all}
+pre{background:#0b0d0f;border:1px solid var(--r);border-radius:12px;padding:12px 14px;overflow-x:auto;font-size:12.5px;line-height:1.5;color:#d7dde1}
+ul{padding-left:20px}li{margin:4px 0;color:var(--t2)}li b{color:var(--t)}
+.fuss{margin-top:56px;padding-top:18px;border-top:1px solid var(--r);color:var(--t3);font-size:13.5px}.fuss a{color:var(--t2)}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}.stats div{border:1px solid var(--r);border-radius:12px;padding:8px 14px;background:#0b0d0f}.stats b{display:block;font-size:22px;font-weight:500;color:var(--t)}.stats span{color:var(--t3);font-size:13px}
+input[type=text]{background:#14171a;color:var(--t);border:1px solid var(--r);border-radius:8px;padding:9px 12px;font:inherit;font-size:15px;width:min(100%,340px)}
+label.feld{display:block;color:var(--t2);font-size:14px;margin:12px 0 6px}
+</style></head><body><div class="w">
+<div class="kopf"><a class="marke" href="/carlon-equine-visite/fr/">CARLON · EQUINE VISITE</a><span><a href="/carlon-equine-visite/fr/">← Visite</a> · <a href="/carlon-equine-visite/praxisprogramm/en/" hreflang="en" lang="en">English</a> · <a href="https://vitalkultur.com/carlon-equine-visite/praxisprogramm/" hreflang="de" lang="de">Deutsch</a></span></div>
+
+<div class="eb">Logiciel de cabinet · Vérifier le fichier</div>
+<h1>Votre liste de patients, <em>importée dans Visite.</em></h1>
+<p class="lead">Glissez ici l’export CSV de votre logiciel de cabinet, par exemple la liste des patients ou des animaux avec les détentrices. Vous voyez aussitôt quelles colonnes Visite reconnaît et combien de chevaux et de détentrices en résultent. Le fichier reste sur votre appareil ; rien n’est téléversé.</p>
+
+<div class="zone" id="zone" role="button" tabindex="0" aria-label="Sélectionnez un fichier ou glissez-le ici">
+  <b>Glissez le fichier ici ou touchez cette zone</b><span>CSV ou TXT, séparateur point-virgule, virgule ou tabulation, y compris depuis Excel</span>
+  <input type="file" id="datei" accept=".csv,.txt,.tsv,text/csv,text/plain" hidden>
+</div>
+<a class="neben" id="bsp" href="/carlon-equine-visite/assets/carlon-praxisprogramm-beispiel.csv">Vérifier le fichier d’exemple →</a>
+
+<div class="erg" id="erg" hidden>
+  <div class="karte"><h3 id="eTitel"></h3><div class="stats" id="eStats"></div><p id="eHin" style="color:var(--t2);font-size:14.5px;margin:10px 0 0"></p></div>
+  <div class="karte"><h3>Colonnes</h3><div class="tw"><table id="eSp"></table></div></div>
+</div>
+
+<h2>Comment la patientèle arrive dans le tableau de bord</h2>
+<div class="raster"><div><b>1 · Export dans le logiciel de cabinet</b><span>Enregistrez les patients ou les animaux avec les détentrices au format CSV ; dans Excel, « Enregistrer sous → CSV ».</span></div><div><b>2 · Dans Visite, « Importer la patientèle »</b><span>Sélectionnez le fichier sous Chevaux. Vous voyez la même correspondance qu’ici et vous la confirmez.</span></div><div><b>3 · Terminé</b><span>Les chevaux, les détentrices et les adresses figurent dans le dossier du cheval ; Visite détermine ensuite, une seule fois, les points sur la carte pour la tournée.</span></div></div>
+
+<h2 id="melden">Votre logiciel manque ou une colonne n’est pas reconnue ?</h2>
+<p style="color:var(--t2);margin:0 0 4px">Dans ce cas, nous intégrons le format. Envoyez-nous pour cela uniquement la ligne d’en-tête de votre fichier, c’est-à-dire les noms des colonnes, sans données de clients ni de chevaux. Avec le nom de votre logiciel, nous configurons la reconnaissance de sorte que l’export convienne la prochaine fois sans mise en correspondance.</p>
+<label class="feld" for="prog">Nom et version de votre logiciel de cabinet (aide à identifier le format)</label><input type="text" id="prog" autocomplete="off">
+<p style="margin:4px 0 0"><a class="knopf" id="mailKopf" href="mailto:jan@vitalkultur.com?subject=CARLON Visite · Praxisprogramm">Envoyer la ligne d’en-tête à Vitalkultur</a></p>
+<p id="mailHin" style="color:var(--t3);font-size:13.5px;margin:8px 0 0">Si un fichier a été vérifié, la page insère elle-même la ligne d’en-tête. Sans fichier, le bouton ouvre tout de même l’e-mail ; indiquez alors le logiciel et la version.</p>
+
+<h2>Retour vers le logiciel de cabinet</h2>
+<p style="color:var(--t2);margin:0 0 8px">Visite n’établit pas de factures. Vous transmettez les prestations d’une journée au format CSV à votre logiciel de cabinet et vous y facturez comme d’habitude. Le format : point-virgule, UTF-8, une ligne par visite. La fonction d’import de votre logiciel indique s’il lit ce fichier ; la vérification ci-dessus ne concerne que le sens vers Visite.</p>
+<ul><li><b>Liste des prestations par jour</b> : date, arrivée, départ, cheval, n° de patient (issu de votre export), détenteur, lieu, traitement (min), trajet (km), trajet (min), classification, réel/estimation.</li><li><b>Indemnité de déplacement par jour</b> : date, détenteur, chevaux, part de l’indemnité de déplacement (€), remarque ; au prorata selon le § 10, al. 2 GOT.</li><li><b>Par cheval</b>, en outre JSON et FHIR&nbsp;R5 avec les valeurs mesurées et les données brutes.</li></ul>
+
+<h2 id="hersteller">Pour les éditeurs de logiciels de cabinet</h2>
+<p style="color:var(--t2);margin:0 0 12px">Visite lit lui-même les exports des logiciels de cabinet et met les colonnes en correspondance. Si vous souhaitez proposer un export pour Visite, utilisez de préférence ces colonnes, le point-virgule et UTF-8 :</p>
+<pre>N° patient;Cheval;Race;Propriétaire;Téléphone;E-mail;Écurie;Rue;Code postal;Ville;UELN;Puce
+10234;Beispielpferd;Hannoveraner;Anna Muster;+49 170 0000001;;Musterhof;Hofweg 3;12345;Musterstadt;276098765432109;276098106543210</pre>
+<ul><li><b>Disponible aujourd’hui :</b> liste des patients au format CSV vers Visite (cette page) ; en retour, liste des prestations et indemnité de déplacement par jour au format CSV, et par cheval JSON et FHIR&nbsp;R5. Il n’existe pas encore d’interface entre les logiciels.</li><li><b>Nouvel import :</b> Visite reconnaît les chevaux existants au numéro de patient, à l’UELN, à la puce électronique ou au nom associé à la détentrice, et ne remplit que les champs vides ; rien n’est créé en double ni écrasé.</li><li>Visite reconnaît également d’autres noms de colonnes, le prénom et le nom séparés, la virgule ou la tabulation comme séparateur, ainsi que Windows-1252.</li><li>Le numéro de patient reste enregistré avec le cheval ; il permet de rattacher de nouveau la liste des prestations au patient dans votre logiciel.</li><li>Visite reprend les échéances de vaccination, de vermifugation et de contrôle dentaire lorsqu’elles figurent sous forme de date dans une colonne distincte.</li></ul>
+<div class="raster" style="grid-template-columns:1fr;margin-top:14px"><div style="border-color:rgba(62,207,178,.45)"><b>Rendre cela possible ensemble</b><span>Vous souhaitez que vos clientes et clients utilisent Visite sans étape intermédiaire, ou vous avez besoin du retour des prestations dans un autre format ? Nous définissons la marche à suivre avec vous. Un fichier d’exemple contenant des données fictives suffit pour commencer ; indiquez en plus le logiciel, la version et le sens (patients vers Visite ou prestations en retour).</span></div></div>
+<p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON Visite · Hersteller Praxisprogramm">Envoyer un export d’exemple</a></p>
+
+<div class="fuss">CARLON Equine Visite · Vitalkultur, Iffezheim · <a href="/impressum.html">Mentions légales</a> · <a href="/privacy-en.html">Protection des données</a> · La vérification s’effectue entièrement dans votre navigateur.</div>
+</div>
+<script src="/carlon-equine/app/bestand-kern.js?v=1"></script>
+<script>
+(function(){
+  const K=window.BestandKern, T={"spKopf": ["Spalte in Ihrer Datei", "Kommt in Visite nach", "Beispiel"], "nicht": "– ne pas importer –", "st": ["Zeilen", "Pferde", "Halterinnen", "avec adresse pour la carte", "Spalten erkannt"], "ohneName": "Aucune colonne reconnue comme « Cheval ». Attribuez ci-dessous la colonne contenant le nom du cheval, sinon Visite n’importe que les détentrices en tant que contacts.", "leer": "Le fichier ne contient aucune ligne de données.", "ok": "Visite importe ce fichier tel que vous le voyez ici. Il reconnaît les chevaux en double au numéro de patient, au numéro UELN, à la puce ou au nom associé à la détentrice ; il ne complète les chevaux existants que dans les champs vides.", "mailBetreff": "CARLON Visite · Praxisprogramm", "mailText": "Logiciel de cabinet : {p}\nLigne d’en-tête : {k}\nReconnu : {e} colonnes sur {n}\n\nUniquement les noms de colonnes, aucune donnée client.", "mailOhne": "Si un fichier a été vérifié, la page insère elle-même la ligne d’en-tête. Sans fichier, le bouton ouvre tout de même l’e-mail ; indiquez alors le logiciel et la version.", "namen": null, "mail": "jan@vitalkultur.com"}, $=s=>document.querySelector(s), esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const NAME=f=>(T.namen&&T.namen[f])||(K.FELDER.find(x=>x[0]===f)||[])[1]||f;
+  let Z=null,M=null,DN='';
+  function mailSetzen(){
+    const a=$('#mailKopf'); if(!Z){ a.href='mailto:'+T.mail+'?subject='+encodeURIComponent(T.mailBetreff); return; }
+    const n=Z[0].length, e=M.filter(Boolean).length, p=$('#prog').value.trim()||'–';
+    a.href='mailto:'+T.mail+'?subject='+encodeURIComponent(T.mailBetreff+(p!=='–'?' · '+p:''))+'&body='+encodeURIComponent(T.mailText.replace('{p}',p).replace('{k}',Z[0].join(';')).replace('{e}',e).replace('{n}',n));
+    $('#mailHin').textContent=Z[0].join(';');
+  }
+  function zeigen(){
+    $('#erg').hidden=false; $('#eTitel').textContent=DN;
+    if(Z.length<2){ $('#eStats').innerHTML=''; $('#eHin').innerHTML='<span class="warn">'+esc(T.leer)+'</span>'; $('#eSp').innerHTML=''; mailSetzen(); return; }
+    const d=K.zeilenZuDaten(Z.slice(1),M), pf=d.filter(x=>x.name), hal=new Set(d.map(x=>(x.owner||'').toLowerCase()).filter(Boolean));
+    const adr=pf.filter(x=>x.place||(x.lat&&x.lng)).length, erk=M.filter(Boolean).length;
+    $('#eStats').innerHTML=[[Z.length-1,T.st[0]],[pf.length,T.st[1]],[hal.size,T.st[2]],[adr,T.st[3]],[erk+' / '+Z[0].length,T.st[4]]].map(([b,s])=>`<div><b>${b}</b><span>${esc(s)}</span></div>`).join('');
+    $('#eHin').innerHTML=M.includes('name')?'<span class="ok">✓</span> '+esc(T.ok):'<span class="warn">'+esc(T.ohneName)+'</span>';
+    const bsp=i=>esc((Z.slice(1).find(z=>z[i])||[])[i]||'');
+    $('#eSp').innerHTML=`<tr><th>${esc(T.spKopf[0])}</th><th>${esc(T.spKopf[1])}</th><th>${esc(T.spKopf[2])}</th></tr>`+Z[0].map((h,i)=>`<tr><td><b>${esc(h||'–')}</b></td><td><select data-i="${i}"><option value="">${esc(T.nicht)}</option>${K.FELDER.map(([f])=>`<option value="${f}"${M[i]===f?' selected':''}>${esc(NAME(f))}</option>`).join('')}</select></td><td>${bsp(i)}</td></tr>`).join('');
+    mailSetzen();
+  }
+  async function laden(f){ DN=f.name; Z=K.zerlege(await K.text(f)); M=Z.length?K.zuordnen(Z[0]):[]; if(!Z.length) Z=[[]]; zeigen(); $('#erg').scrollIntoView({behavior:'smooth',block:'start'}); }
+  const zone=$('#zone'), inp=$('#datei');
+  zone.addEventListener('click',()=>inp.click()); zone.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); inp.click(); } });
+  inp.addEventListener('change',()=>{ if(inp.files[0]) laden(inp.files[0]); });
+  ['dragenter','dragover'].forEach(t=>zone.addEventListener(t,e=>{ e.preventDefault(); zone.classList.add('ueber'); }));
+  ['dragleave','drop'].forEach(t=>zone.addEventListener(t,e=>{ e.preventDefault(); zone.classList.remove('ueber'); }));
+  zone.addEventListener('drop',e=>{ const f=e.dataTransfer.files[0]; if(f) laden(f); });
+  document.addEventListener('change',e=>{ const s=e.target.closest('select[data-i]'); if(!s) return; M[s.dataset.i]=s.value; zeigen(); });
+  $('#prog').addEventListener('input',mailSetzen);
+  $('#bsp').addEventListener('click',async e=>{ e.preventDefault(); const r=await fetch(e.currentTarget.href); laden(new File([await r.blob()],'carlon-praxisprogramm-beispiel.csv')); });
+})();
+</script>
+</body></html>
