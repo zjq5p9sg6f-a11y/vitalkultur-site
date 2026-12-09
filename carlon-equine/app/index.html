@@ -3679,7 +3679,8 @@ const BeweisAkte={
     const vorher=this._lauf[rid]||Promise.resolve();
     return this._lauf[rid]=vorher.then(()=>this._speichern(rid,d,moment)).catch(()=>false); },
   /* Jeder Schreibweg (Akte, Live, erneut) läuft über dieselbe Warteschlange je Sitzung (Rat R3 A03) */
-  anhaengen(rid,puffer,opt={}){ const vorher=this._lauf[rid]||Promise.resolve(); const p=vorher.catch(()=>{}).then(()=>this._anhaengen(rid,puffer,opt)); this._lauf[rid]=p.catch(()=>false); return p; },
+  reihe(rid,fn){ const vorher=this._lauf[rid]||Promise.resolve(); const p=vorher.catch(()=>{}).then(fn); this._lauf[rid]=p.catch(()=>false); return p; },
+  anhaengen(rid,puffer,opt={}){ return this.reihe(rid,()=>this._anhaengen(rid,puffer,opt)); },
   /* Nicht gespeicherte Fotos bleiben erhalten, bis ein Versuch gelingt (Rat R3 A1); beim Wiederholen legt nur offenSpeichern zurück, sonst doppelt (Rat R4 N1) */
   offen:{},
   async offenSpeichern(rid){ const P=this.offen[rid]; if(!P||!P.length) return true; delete this.offen[rid]; let ok=false; try{ ok=await this.anhaengen(rid,P,{behalten:false}); }catch(_){ ok=false; } if(!ok) this.offen[rid]=P.concat(this.offen[rid]||[]); return ok; },
@@ -3862,7 +3863,7 @@ const RehaLive={
       for(const a of alt){ this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); const e=await sp.client.ernte(a,n=>{ this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); });
         if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
-          try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
+          try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await RehaLive.geleertSpeichern(r); } }catch(_){ } } }
       await sp.client.start(this.kennung); sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
     catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
@@ -3878,7 +3879,10 @@ const RehaLive={
     if(!this.start){ this.spText=this.en()?'The strap memory does not respond. Wet the strap, check the fit, then try again.':'Der Gurtspeicher antwortet nicht. Gurt anfeuchten, Sitz prüfen, dann erneut versuchen.'; this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); },
   /* Fund aus dem Gurt sichern: eigene Kennung + Entwurf im Browser → vollständige Sitzung; sonst als Fund zum Zuordnen.
      true erst, wenn der Datensatz aus der Datenbank gelesen bitgleich ist (dann darf der Gurt löschen). */
-  async fundSichern(e){ if(!e||!e.rr||e.rr.length<10) return true;
+  /* Nachlese ersetzt die ganze Akte: läuft in der Foto-Warteschlange derselben Sitzung, sonst geht ein gleichzeitig gespeichertes Foto verloren (Eigenbefund vor R6) */
+  async fundSichern(e){ let id=null; try{ const k=(e&&e.ordner||'').replace(/\//g,''), ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]; if(ent) id='reha_'+ent.hid+'_'+ent.startMs; }catch(_){ }
+    return (id&&typeof BeweisAkte!=='undefined')?BeweisAkte.reihe(id,()=>this._fundSichern(e)):this._fundSichern(e); },
+  async _fundSichern(e){ if(!e||!e.rr||e.rr.length<10) return true;
     const k=(e.ordner||'').replace(/\//g,''), info=H10Speicher.kennungLesen(k)||H10Speicher.kennungLesen(e.kennung||'');
     let ent=null; try{ ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
     const gleich=async(store,id,rr)=>{ const z=await DB.get(store,id); const a=store==='recordings'?z&&z.rr:z&&z.liste&&(z.liste.find(x=>x.ordner===e.ordner)||{}).rr; return !!a&&a.length===rr.length&&a.every((x,i)=>x===rr[i]); };
@@ -4197,6 +4201,8 @@ const RehaLive={
       }catch(e){ Toast.show((en?'Photo could not be read: ':'Foto nicht lesbar: ')+((e&&e.message)||e),'warn'); } });
     this._fotoArbeit=p; return p; },
   /* Beim Speichern der Einheit: auf angetippte Fotos warten, dann versiegeln; scheitert es, bleiben sie in der Akte erhalten */
+  /* Jedes spätere Schreiben der ganzen Akte läuft über die Foto-Warteschlange, sonst überschreibt es ein gleichzeitig gespeichertes Foto (Eigenbefund vor R6) */
+  geleertSpeichern(rec){ return typeof BeweisAkte!=='undefined'?BeweisAkte.reihe(rec.id,()=>DB.put('recordings',(State.recordings||[]).find(x=>x.id===rec.id)||rec)):DB.put('recordings',rec); },
   async fotosUebernehmen(recId){ this._fotoZiel=recId; try{ for(let i=0;i<50;i++){ const a=this._fotoArbeit||Promise.resolve(); await a; if((this._fotoArbeit||Promise.resolve())===a||!this._fotoArbeit) break; } } finally { this._fotoZiel=null; }
     /* ab hier gehen später eintreffende Fotos dieser Einheit direkt an die gespeicherte Akte (Rat R4 N3) */
     this._fotoNach=recId; this._fotoNachEinheit=this.start;
@@ -4246,7 +4252,7 @@ const RehaLive={
     if(typeof BeweisAkte!=='undefined'){ try{ await this.fotosUebernehmen(rec.id); }catch(_){ } }
     /* Löschen im Gurt NUR, wenn die gespeicherte Reihe aus der Datenbank bitgleich zurückkommt */
     let geloescht=false;
-    if(ausSpeicher&&ziel){ try{ const z=await DB.get('recordings',id); if(z&&z.rr.length===rr.length&&z.rr.every((x,i)=>x===rr[i])){ await this.sp.client.loeschen(ziel.ordner); geloescht=true; this.sp.client.sitzungZu(); rec.speicher.geloescht=true; await DB.put('recordings',rec); } }catch(_){ } }
+    if(ausSpeicher&&ziel){ try{ const z=await DB.get('recordings',id); if(z&&z.rr.length===rr.length&&z.rr.every((x,i)=>x===rr[i])){ await this.sp.client.loeschen(ziel.ordner); geloescht=true; this.sp.client.sitzungZu(); rec.speicher.geloescht=true; await this.geleertSpeichern(rec); } }catch(_){ } }
     if(!nachlesen) this.entwurfWeg(this.kennung); const hid=this.h.id, fehlend=ausSpeicher?Math.max(0,mem.rr.length-liveNach):0; this.phase=''; this.schliessen();
     Toast.show(ausSpeicher?`Reha-Sitzung gespeichert · vollständig aus dem Gurtspeicher (${fmt0(mem.rr.length)} Schläge${fehlend?', davon '+fmt0(fehlend)+' im Funkloch nur dort':''})${geloescht?' · Gurt geleert':' · Aufnahme bleibt im Gurt'}`
       :(nachlesen?(this.en()?'Session saved (live). The complete recording stays in the strap and is added automatically the next time this strap connects.':'Reha-Sitzung gespeichert (live). Die vollständige Aufnahme bleibt im Gurt und wird beim nächsten Verbinden dieses Gurts automatisch ergänzt.')
