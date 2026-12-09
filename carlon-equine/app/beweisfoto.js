@@ -144,10 +144,10 @@
     const L = (fotos || []).filter(f => f && f.siegel), aus = {};
     const add = (f, g) => { (aus[f.id] = aus[f.id] || []).push(g); };
     const wurzeln = L.filter(f => !f.vorgaenger);
-    wurzeln.slice(1).forEach(f => add(f, 'Kette: zweiter Anfang in derselben Sitzung'));
+    if (wurzeln.length > 1) wurzeln.forEach(f => add(f, 'Kette: mehrere Anfänge in derselben Sitzung'));   /* alle, unabhängig von der Reihenfolge (Rat R7 A5) */
     const nach = {}; for (const f of L) if (f.vorgaenger) (nach[f.vorgaenger] = nach[f.vorgaenger] || []).push(f);
     for (const k in nach) if (nach[k].length > 1) nach[k].forEach(f => add(f, 'Kette: verzweigt, zwei Fotos mit demselben Vorgänger'));
-    const nr = {}; for (const f of L) { if (nr[f.nr]) add(f, 'Kette: Nummer doppelt'); nr[f.nr] = true; }
+    const nr = {}; for (const f of L) (nr[f.nr] = nr[f.nr] || []).push(f); for (const k in nr) if (nr[k].length > 1) nr[k].forEach(f => add(f, 'Kette: Nummer doppelt'));
     return aus;
   }
 
