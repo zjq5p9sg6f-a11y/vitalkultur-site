@@ -45,8 +45,10 @@
       } finally { if (this._obs) this._obs.takeRecords(); this._am = false; }
     },
     start() {
-      let l = null; try { l = new URLSearchParams(location.search).get('lang'); } catch (_) { }
-      if (l !== 'fr') return;
+      /* 09.12.2026: Wahl merken wie Englisch (carlon.cockpit.lang) – sonst wäre die installierte App ohne ?lang=fr wieder deutsch */
+      let l = null; try { l = new URLSearchParams(location.search).get('lang') || localStorage.getItem('carlon.cockpit.lang'); } catch (_) { }
+      if (l !== 'fr') { try { const p = new URLSearchParams(location.search).get('lang'); if (p && localStorage.getItem('carlon.cockpit.lang') === 'fr') localStorage.setItem('carlon.cockpit.lang', p); } catch (_) { } return; }
+      try { localStorage.setItem('carlon.cockpit.lang', 'fr'); } catch (_) { }
       this.an = true;
       if (typeof Sprache !== 'undefined') Sprache.cur = 'fr';
       document.documentElement.lang = 'fr';

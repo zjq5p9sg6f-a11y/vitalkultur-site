@@ -74,7 +74,7 @@
       traegtM: n => `À partir de ${n} rapport${n === 1 ? '' : 's'} de mesures par mois, les recettes couvrent le prix mensuel.`, traegtNieM: 'Sans montant facturé, le rapport de mesures fait partie de votre examen ; le calculateur affiche alors seulement la licence.',
       traegt: (np, A) => `À partir de ${np} cheva${np === 1 ? 'l' : 'ux'} en rééducation par mois, les recettes de la documentation couvrent le prix mensuel${A ? ' (un compte rendu final par séjour)' : ''}.`, traegtNie: 'Avec ce montant, la documentation ne couvre la licence dans aucune formule ; sans montant facturé, elle fait partie de votre forfait de rééducation.',
       grafikT: 'Licence et recettes selon le nombre de chevaux en rééducation', grafikTG: 'Licence selon le nombre de postes', lizenz: 'Licence (formules)', einnahmen: 'Recettes de la documentation', pferde: 'Chevaux en rééducation sur 30 jours', geraeteAchse: 'Postes',
-      fuss: 'Prix HT, TVA éventuelle calculée au paiement. Plafonds par formule selon le tableau ; au-delà d’un plafond, vous passez vous-même à la formule supérieure dans « Gérer l’abonnement ».',
+      fuss: 'Prix HT, TVA en sus, calculée au paiement. Plafonds par formule selon le tableau ; au-delà d’un plafond, vous passez vous-même à la formule supérieure dans « Gérer l’abonnement ».',
       fussReha: 'Exemple de calcul hors capteurs (achat unique, revendeurs spécialisés). La valeur de départ n’est qu’un exemple. C’est vous qui décidez si et comment vous facturez la documentation ; les actes vétérinaires restent soumis aux règles applicables dans votre pays.',
       eu: v => v.toLocaleString('fr-FR', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' €', zahl: v => v.toLocaleString('fr-FR')
     }
