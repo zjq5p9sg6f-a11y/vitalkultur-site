@@ -135,14 +135,15 @@
   function lastschluessel(m) { const g = GERAETE[m.device] || GERAETE.keines; return [m.device].concat(g.felder.map(f => f + '=' + (m[f] == null ? '' : m[f]))).join('|'); }
 
   // ── Auswertung (Übergangsfassung) ─────────────────────────────────────────────
-  let _zeit = null;   // Zeitachse von außen (Rohreihe), wenn die Werte aus der korrigierten Reihe kommen
+  let _zeit = null;
+  let _nahtK = -1;   // 09.12.2026 (Equine 1209-140414-fc28): erster Gurtschlag nach angefügtem Live-Vorlauf; beide Differenzen am Nahtschlag zählen nicht (sein RR kann einen Schlag zu viel oder zu wenig enthalten)   // Zeitachse von außen (Rohreihe), wenn die Werte aus der korrigierten Reihe kommen
   function zeitachse(rr) { if (_zeit && _zeit.length === rr.length) return _zeit; const t = []; let a = 0; for (const x of rr) { a += x / 1000; t.push(a); } return t; }
   const mittel = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
   const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   function fenster(rr, t, a, b) { const i = []; for (let k = 0; k < rr.length; k++) if (t[k] > a && t[k] <= b) i.push(k); return i; }
   function hf(rr, idx) { return idx.map(k => 60000 / rr[k]); }
-  function artefaktPct(rr, idx) { if (!idx.length) return null; let n = 0; for (const k of idx) { const h = 60000 / rr[k]; const prev = k > 0 ? rr[k - 1] : rr[k]; if (h < 20 || h > 230 || Math.abs(rr[k] - prev) / prev > 0.2) n++; } return 100 * n / idx.length; }
-  function rmssd(rr, idx) { const d = []; for (let j = 1; j < idx.length; j++) if (idx[j] === idx[j - 1] + 1) d.push(rr[idx[j]] - rr[idx[j - 1]]); return d.length > 1 ? Math.sqrt(mittel(d.map(x => x * x))) : null; }
+  function artefaktPct(rr, idx) { if (!idx.length) return null; let n = 0; for (const k of idx) { const h = 60000 / rr[k]; const prev = k > 0 ? rr[k - 1] : rr[k]; if (k !== _nahtK && k !== _nahtK + 1 && (h < 20 || h > 230 || Math.abs(rr[k] - prev) / prev > 0.2)) n++; } return 100 * n / idx.length; }
+  function rmssd(rr, idx) { const d = []; for (let j = 1; j < idx.length; j++) if (idx[j] === idx[j - 1] + 1 && idx[j] !== _nahtK && idx[j - 1] !== _nahtK) d.push(rr[idx[j]] - rr[idx[j - 1]]); return d.length > 1 ? Math.sqrt(mittel(d.map(x => x * x))) : null; }
   // Sprungantwort 1. Ordnung: HF(t) = h0 + Δ·(1 − e^(−t/τ)); τ per Gittersuche (kleinste Quadrate); Zeit bis 63 % = τ
   function adaptation(rr, t, s, e, h0) {
     const idx = fenster(rr, t, s, e); if (idx.length < 10 || h0 == null) return null;
@@ -218,7 +219,9 @@
   }
   /* opt.zeit: Zeitachse der ROHreihe. Werte dürfen aus der artefaktkorrigierten Reihe kommen (ersetzte AV-Block-Pausen),
      die Zeit nicht – sonst rückten alle Stufenmarken je ersetzter Pause um ihre Länge zusammen. */
-  function auswerten(rr, log, opt) { _zeit = opt && opt.zeit && opt.zeit.length === rr.length ? opt.zeit : null; try { return auswertenInnen(rr, log); } finally { _zeit = null; } }
+  function auswerten(rr, log, opt) { _zeit = opt && opt.zeit && opt.zeit.length === rr.length ? opt.zeit : null;
+    if (opt && opt.nahtSec != null) { const t = zeitachse(rr); _nahtK = t.findIndex(x => x >= opt.nahtSec - 0.0005); }
+    try { return auswertenInnen(rr, log); } finally { _zeit = null; _nahtK = -1; } }
   function auswertenInnen(rr, log) { const l2 = endeErgaenzen(rr, log); const st = stufen(rr, l2); return { stufen: st, erholung: erholung(rr, st), ruhe: ruhe(rr, st), endeErkannt: l2.length > (log || []).length, version: VERSION }; }
   const VERSION = 'Reha-Auswertung 1.1 (2026-11-20, Schema CarlonCore EquineGeraeteStufen)';
   const api = { GERAETE, FELD, WASSER, WASSER_ERKL, WASSER_RANG, WASSER_TOLERANZ_CM, wasserPruefen, wasserKarte, label, lastschluessel, beschleunigungG, fliehkraftG, auswerten, stufen, erholung, ruhe, zeitachse, endeErgaenzen, VERSION };

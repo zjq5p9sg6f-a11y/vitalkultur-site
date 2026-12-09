@@ -3217,7 +3217,7 @@ const Reha={
     const roh=rec.rr.map(Number); let vGes=null; try{ vGes=HRVVorstufe.analysiere(roh); }catch(_){ }
     /* Filterkette JE PHASE (Ruhe, jede Stufe): über die ganze Sitzung gerechnet nimmt sie ihre Schwellen aus dem gesamten
        Pulsbereich (Ruhe 1 700 ms, Last 750 ms) und markiert normale Ruheschläge als ektopisch (Lehre 20.11.2026). */
-    const tRoh=RehaKern.zeitachse(roh), st0=RehaKern.auswerten(roh,rec.reha.log).stufen, grenzen=[0,...st0.map(x=>x.startSec),Infinity];
+    const tRoh=RehaKern.zeitachse(roh), st0=RehaKern.auswerten(roh,rec.reha.log,{nahtSec:rec.reha.nahtSec}).stufen, grenzen=[0,...st0.map(x=>x.startSec),Infinity];
     /* 20.11.2026: Stufe 1 fasst T-Wellen-Doppelzählungen zu EINEM Intervall zusammen → die korrigierte Reihe ist dann kürzer als die Rohreihe.
        Früher fiel die Sitzung dadurch auf die UNKORRIGIERTE Reihe zurück (Artefakte bis 300 ms im Bericht). Jetzt: Phasen aneinanderhängen,
        Annotationen bleiben zur korrigierten Reihe ausgerichtet.
@@ -3234,7 +3234,7 @@ const Reha={
         const tz=rohZeit(tRoh[idx[0]]-roh[idx[0]]/1000,mer); c.corrected.forEach((x,j)=>{ korrP.push(Number(x)); annP.push(P.annotations[j]); zeitP.push(tz[j]); }); }catch(_){ segOk=false; break; } }
     const merGes=nachS1(roh), korrGes=vGes&&Array.isArray(vGes.correctedRR)&&Array.isArray(vGes.beatAnnotations)&&vGes.correctedRR.length===vGes.beatAnnotations.length&&merGes&&merGes.length===vGes.correctedRR.length?vGes.correctedRR.map(Number):null;
     const phasenweise=segOk&&korrP.length>0, korr=phasenweise?korrP:korrGes, rr=korr||roh;
-    const t0=phasenweise?zeitP:(korrGes?rohZeit(0,merGes):tRoh), a=RehaKern.auswerten(rr,rec.reha.log,{zeit:t0}), seg=(x0,x1)=>rr.filter((_,k)=>t0[k]>x0&&t0[k]<=x1);
+    const t0=phasenweise?zeitP:(korrGes?rohZeit(0,merGes):tRoh), a=RehaKern.auswerten(rr,rec.reha.log,{zeit:t0,nahtSec:rec.reha.nahtSec}), seg=(x0,x1)=>rr.filter((_,k)=>t0[k]>x0&&t0[k]<=x1);
     const lastSt=a.stufen.filter(x=>x.device!=='keines'), ende=lastSt.length?lastSt[lastSt.length-1]:null;
     const erh=ende?a.stufen.find(x=>x.device==='keines'&&x.startSec>=ende.endSec-0.5)||null:null;
     const ruheSec=a.ruhe&&a.ruhe.vorSec>=300?a.ruhe.vorSec:0, rrRuhe=ruheSec?seg(0,ruheSec):null;
@@ -3795,12 +3795,13 @@ const RehaLive={
       if(da){ if(/gurtspeicher/.test(da.rrQuelle||'')) return true;
         if(e.rr.length<(da.rr||[]).length-2) return false;   /* Gurtdatei kürzer als live: nichts ersetzen, nichts löschen */
         /* 09.12.2026: Live-Schläge vor dem Gurtstart (Speicher erst während der Aufnahme gestartet) vorn behalten, wie in fertig() */
-        let _t=0; const _vorn=off>0.5?(da.rr||[]).filter(x=>(_t+=x/1000)<=off+0.25):[];
+        let _t=0; const _vk=off>0.5?(da.rr||[]).filter(x=>(_t+=x/1000)<=off+0.25):[];
+        const _vorn=_vk.length&&Math.abs(_vk.reduce((a,b)=>a+b,0)/1000-off)<=(e.rr[0]||_vk[_vk.length-1])/1000?_vk:[];   /* Summenprobe an der Naht, sonst Vorlauf als Lücke */
         const _gs=e.rr.reduce((a,b)=>a+b,0)/1000, _ende=da.endedAt?(Date.parse(da.endedAt)-ent.startMs)/1000:off+_gs;   /* 09.12.: Dauer bleibt Endtipp, Segmente neu */
         const _rr=_vorn.concat(e.rr), _log=_vorn.length?(ent.log||[]).map(m=>{ const o=Object.assign({},m); o.startSec=Math.max(0,Math.round((m.wandSec!=null?m.wandSec:m.startSec)*10)/10); delete o.wandSec; return o; }):log;
         const neu=Object.assign({},da,{rr:_rr,beatCount:_rr.length,durationSec:da.endedAt?da.durationSec:Math.round(_gs),
           segmente:this.segmente(_ende,(da.live&&da.live.luecken)||[],Object.assign([off,off+_gs],{vornLive:_vorn.length>0})),startedAt:new Date(_vorn.length?ent.startMs:(ent.spStartMs||ent.startMs)).toISOString(),
-          reha:Object.assign({},da.reha,{log:_log.length?_log:da.reha.log}),rrQuelle:_vorn.length?'live+gurtspeicher':'gurtspeicher',nachgelesen:new Date().toISOString(),
+          reha:Object.assign({},da.reha,{log:_log.length?_log:da.reha.log},_vorn.length?{nahtIdx:_vorn.length,nahtSec:Math.round(_rr.slice(0,_vorn.length+1).reduce((a,b)=>a+b,0))/1000}:{}),rrQuelle:_vorn.length?'live+gurtspeicher':'gurtspeicher',nachgelesen:new Date().toISOString(),
           speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,nachgelesen:true}});
         try{ if(typeof Neuauswertung!=='undefined'){ neu.neuauswertung=Neuauswertung._rechnen(neu,Neuauswertung.version()); Neuauswertung._uebernehmen(neu); } }catch(_){ }
         await DB.put('recordings',neu); if(!(await gleich('recordings',id,neu.rr))) return false;
@@ -4123,7 +4124,9 @@ const RehaLive={
     const ausSpeicher=!!(mem&&mem.rr.length>=30);
     /* 20.11.: Speicher erst spät gestartet (erneuter Versuch) → Live-Schläge bis zum Speicherstart VORN anfügen, sonst ginge z. B. die Ruhe-Referenz verloren */
     /* 09.12.2026 (Vertrieb Testblatt T2): Live-Vorlauf IMMER vorn anfügen (vorher erst ab 15 Schlägen), sonst stand der Vorlauf als Lücke in der Datei */
-    const vorn=ausSpeicher&&(this.sp.liveIdx||0)>0?live.slice(0,this.sp.liveIdx).map(x=>Math.round(x*100)/100):null;
+    /* Summenprobe an der Naht (Equine 1209-140414-fc28): Summe Live-Vorlauf gegen Gurtstart, Abweichung höchstens 1 RR, sonst nicht kleben (Vorlauf bleibt Lücke) */
+    const _vk=ausSpeicher&&(this.sp.liveIdx||0)>0?live.slice(0,this.sp.liveIdx):null, _spAb0=ausSpeicher?(this.sp.startMs-this.start.getTime())/1000:0;
+    const vorn=_vk&&Math.abs(_vk.reduce((a,b)=>a+b,0)/1000-_spAb0)<=(mem.rr[0]||_vk[_vk.length-1])/1000?_vk.map(x=>Math.round(x*100)/100):null;
     const off=ausSpeicher&&!vorn?(this.sp.startMs-this.start.getTime())/1000:0;
     const rr=ausSpeicher?(vorn?vorn.concat(mem.rr):mem.rr.slice()):live.map(x=>Math.round(x*100)/100);
     /* NACHLESE (02.12.2026): Lief der Gurtspeicher, war beim Fertig aber nicht lesbar (Funkloch), bleibt die Aufnahme im Gurt. Die
@@ -4145,6 +4148,7 @@ const RehaLive={
       live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:Math.max(0,Math.round(((l.bisSec!=null?l.bisSec:endeSec)-off)*10)/10),...(l.bisSec==null?{bisEnde:true}:{}),nachSchlag:l.nachSchlag}))},   /* offene Lücke endet am Endtipp */
       speicher:ausSpeicher?{kennung:this.kennung,schlaege:mem.rr.length,verworfen:mem.verworfen,bytes:mem.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,...(vorn?{abSchlag:vorn.length,vornLive:vorn.length}:{})}:(this.sp?{fehler:grund||'nicht gelaufen',...(nachlesen?{kennung:this.kennung,nachlesen:true,spStartMs:this.sp.startMs||null}:{})}:null),
       source:{app:'CARLON Equine Visite · Reha-Aufnahme',sensor:(this.dev&&this.dev.name)||null,weg:ausSpeicher?'Polar H10 Gurtspeicher (PSFTP) + live':'Polar H10 live (Bluetooth)'},triage:{level:'stable',reasons:[]}};
+    if(vorn){ rec.reha.nahtIdx=vorn.length; rec.reha.nahtSec=Math.round(rr.slice(0,vorn.length+1).reduce((a,b)=>a+b,0))/1000; }   /* erster Gurtschlag; Differenz über die Naht zählt im Reha-Kern nicht */
     try{ if(typeof Neuauswertung!=='undefined'){ rec.neuauswertung=Neuauswertung._rechnen(rec,Neuauswertung.version()); Neuauswertung._uebernehmen(rec); } }catch(_){ }
     await DB.put('recordings',rec); State.recordings.push(rec);
     /* Löschen im Gurt NUR, wenn die gespeicherte Reihe aus der Datenbank bitgleich zurückkommt */
@@ -10381,7 +10385,7 @@ const EquineApp={
   async uuid(saat){ const d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('carlon-visite:'+saat))).slice(0,16);
     d[6]=(d[6]&0x0f)|0x50; d[8]=(d[8]&0x3f)|0x80; const h=[...d].map(b=>b.toString(16).padStart(2,'0')).join('');
     return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`.toUpperCase(); },
-  protokoll(r){ if(!r.reha||!r.reha.log) return ''; const rr=r.rr.map(Number), a=RehaKern.auswerten(rr,r.reha.log);
+  protokoll(r){ if(!r.reha||!r.reha.log) return ''; const rr=r.rr.map(Number), a=RehaKern.auswerten(rr,r.reha.log,{nahtSec:r.reha.nahtSec});
     return 'Reha-Protokoll (CARLON Equine Visite)\n'+a.stufen.map((x,i)=>`${Reha.mmss(x.startSec)}–${Reha.mmss(x.endSec)} · ${i+1} · ${x.device==='keines'?'Ohne Gerät · Erholung':x.label}${x.meanHRbpm!=null?' · Ø '+Math.round(x.meanHRbpm)+' bpm':''}`).join('\n'); },
   async json(r){ const h=State.horses.find(x=>x.id===r.horseId)||{name:'Pferd',id:r.horseId}; const rr=r.rr.map(Number);
     const start=new Date(r.startedAt), dauer=rr.reduce((p,q)=>p+q,0)/1000; let t=0;
