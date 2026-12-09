@@ -107,6 +107,9 @@
       const w = this._w; if (!w || !d.length) return;            // nichts erwartet → verspätete Rahmen verwerfen
       const st = (d[0] & 0x06) >> 1;
       if (st === 0) return this._fertig(d.length >= 3 ? d[1] | (d[2] << 8) : 0);
+      /* 09.12.2026 (Equine-Befund 2): Rahmenfolge mitzählen. Kopf seq 0..15; nach einem Fensterende (status 1) zählt die Folge neu,
+         weil am echten H10 nicht gemessen ist, ob sie weiterläuft. Eine Lücke markiert die Datei als unvollständig. */
+      const seq = (d[0] >> 4) & 0x0F; if (w.seq != null && seq !== ((w.seq + 1) & 0x0F)) w.luecken++; w.seq = st === 1 ? null : seq;
       w.teile.push(d.slice(1)); w.n += d.length - 1; clearTimeout(w.gnade);
       if (w.fortschritt) try { w.fortschritt(w.n); } catch (_) { }
       if (st === 1) w.gnade = setTimeout(() => this._fertig(0), this.gnadeMs);
@@ -115,13 +118,13 @@
     _fertig(code) {
       const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist);
       if (code) return w.nein(new Fehler(code, FEHLERTEXT[code]));
-      const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } w.ja(out);
+      const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } out.luecken = w.luecken || 0; w.ja(out);
     }
     _abbruch(f) { const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); w.nein(f); }
     /** Seriell: eine Operation nach der anderen (wie die Task-Kette im App-Client) */
     _senden(nutz, fristMs, fortschritt) {
       const lauf = () => new Promise((ja, nein) => {
-        this._w = { ja, nein, teile: [], n: 0, fortschritt, fristMs: fristMs || 15000, gnade: null };
+        this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null };
         this._w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung')), this._w.fristMs);
         (async () => {
           if (this.gross && nutz.length <= RAHMEN_GROSS) {
@@ -177,7 +180,36 @@
       return out;
     }
     /** Eine Aufnahme laden und lesen */
-    async ernte(a, fortschritt) { const roh = await this.datei(a.pfad, a.groesse, fortschritt); return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length }, bpb(roh)); }
+    /** Eine Aufnahme laden und lesen. 09.12.2026: vollständig nur bei bytes == Größe aus der Liste und lückenloser Rahmenfolge;
+        die Rohbytes gehen mit, damit Unlesbares/Unvollständiges als Rohfund gesichert werden kann statt still verloren. */
+    async ernte(a, fortschritt) {
+      const roh = await this.datei(a.pfad, a.groesse, fortschritt); let inhalt;
+      try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0 }; }
+      const luecken = roh.luecken || 0;
+      return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse: a.groesse || 0, luecken,
+        vollstaendig: !!a.groesse && roh.length === a.groesse && !luecken, roh: Uint8Array.from(roh) }, inhalt);
+    }
+    /** Weber-Regel (Jan 09.12.2026, wie Equine lot/robust): Der H10 hat EINEN Aufnahmeplatz. Alte Aufnahmen höchstens fristMs
+        (Standard 30 s, für alle zusammen) retten: ernten → sichern(e) (true nur, wenn bitgleich gegengelesen) → dann löschen.
+        Reicht die Zeit nicht oder scheitert die Rettung, wird trotzdem gelöscht, damit der neue Start nie blockiert.
+        Rückgabe { alt, gerettet, verloren, geloescht: [ordner …] }; verloren > 0 → Aufrufer zeigt „Alte Aufnahme nicht gerettet, H10 läuft“. */
+    async platzFrei(sichern, opt) {
+      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, verloren: 0, geloescht: [] };
+      try { const st = await this.status(); if (st.laeuft) await this.stopp(); } catch (_) { }
+      const alt = await this.aufnahmen(); erg.alt = alt.length;
+      for (const a of alt) {
+        let gut = false; const rest = ende - Date.now();
+        if (rest > 0) {
+          let t; const grenze = new Promise((_, nein) => { t = setTimeout(() => { this._abbruch(new Fehler(-3, 'Rettungsfrist abgelaufen')); nein(new Fehler(-3, 'Rettungsfrist abgelaufen')); }, rest); });
+          grenze.catch(() => { });
+          try { const e = await Promise.race([this.ernte(a, o.fortschritt && (n => o.fortschritt(a, n))), grenze]); gut = !!(await Promise.race([Promise.resolve(sichern(e)), grenze])); }
+          catch (_) { } finally { clearTimeout(t); }
+        }
+        if (gut) erg.gerettet++; else erg.verloren++;
+        await this.loeschen(a.ordner); erg.geloescht.push(a.ordner);
+      }
+      return erg;
+    }
   }
 
   /** Kennung ≤ 32 Zeichen: CV-<Startzeit base36>-<Pferd-Kurzzeichen>. Aus ihr lässt sich ein Fund zuordnen. */
