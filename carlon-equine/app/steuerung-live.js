@@ -99,6 +99,47 @@
     /* 2. Argument von onFehler: 'auswahl' = die Geräteauswahl selbst scheiterte (kein Gerät), 'aufgegeben' = 5 Versuche vorbei */
     return () => { aus = true; try { geraet && geraet.gatt.connected && geraet.gatt.disconnect(); } catch (_) {} };
   }
+  /* USB (Web Serial), 11.12.2026 (Jan: „flexibel in der Anbindung, auch für andere Hersteller“; Perplexity rät für den Showroom-PC
+     eher zu USB als zu Bluetooth). Gateway oder Steuerung am USB-Kabel, eine Zeile je Meldung (\n), Inhalt wie beim Bluetooth-Profil:
+     „speed_kmh=4.8;incline_pct=0.0“, JSON oder CSV mit Kopfzeile. Visite liest nur, es schreibt nie auf die Leitung.
+     Vorteil gegenüber Bluetooth: Ein einmal freigegebenes Gerät kennt der Browser dauerhaft (getPorts), Visite verbindet es darum bei
+     jeder Aufnahme und nach Ab- und Anstecken OHNE Tipp. Die Geräteauswahl (requestPort) gibt es nur mit cfg._tipp, sonst nähme sie
+     dem Gurt-Dialog den Tipp weg (Befund 10.12.: ein Tipp, zwei Dialoge, der zweite bricht ab). */
+  function serial(cfg, onText, onFehler) {
+    let aus = false, port = null, leser = null, laeuft = false, wecken = null; const S = g.navigator && g.navigator.serial, dec = new TextDecoder();
+    const warte = ms => new Promise(r => { const t = setTimeout(r, ms); wecken = () => { clearTimeout(t); r(); }; });
+    const passt = p => { const i = p.getInfo ? p.getInfo() : {}, u = cfg.usb || {}; return !u.vid || (i.usbVendorId === u.vid && (!u.pid || i.usbProductId === u.pid)); };
+    let kopf = null;
+    /* Steuerzeichen (ANSI/OSC wie die Titelzeile eines Mikrocontrollers beim Öffnen) gehören nicht zu den Werten */
+    const zeile = z => { const t = z.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)?|\x1b\[[0-9;?]*[A-Za-z]|[\x00-\x08\x0b-\x1f\x7f]/g, '').trim(); if (!t) return;
+      /* Kopfzeile einer CSV-Ausgabe (nur Namen, keine Zahl) merken, danach Zeilen mit Zahlen danach benennen */
+      if (!/[={]/.test(t) && /[;,\t]/.test(t)) { const f = t.split(/[;,\t]/).map(x => x.trim()); if (f.every(x => x && !isFinite(parseFloat(x.replace(',', '.'))))) { kopf = f; return; } if (!kopf) return; onText(t, kopf); return; }
+      onText(t); };
+    const verbinde = async () => { if (laeuft) return; laeuft = true; try { for (let v = 1; !aus; v++) { try {
+        if (!port) { const ps = (await S.getPorts()).filter(passt); port = ps[0] || null; }
+        if (!port) throw new Error(g.document && g.document.documentElement.lang === 'en' ? 'USB device not found' : 'USB-Gerät nicht gefunden');
+        if (!port.readable) await port.open({ baudRate: cfg.baud || 115200 });
+        cfg._port && cfg._port(port.getInfo ? port.getInfo() : {});
+        leser = port.readable.getReader(); let rest = ''; v = 0;
+        for (;;) { const { value, done } = await leser.read(); if (done || aus) break;
+          rest += dec.decode(value, { stream: true }); const teile = rest.split('\n'); rest = teile.pop(); if (rest.length > 4000) rest = '';
+          teile.forEach(zeile); }
+        throw new Error(g.document && g.document.documentElement.lang === 'en' ? 'USB connection ended' : 'USB-Verbindung beendet');
+      } catch (e) { if (aus) return; const n = Math.max(v, 1); onFehler && onFehler((e.message || String(e)) + ' · Versuch ' + n, n === 5 ? 'aufgegeben' : undefined);
+        try { leser && leser.releaseLock(); } catch (_) {} leser = null; try { port && await port.close(); } catch (_) {} port = null;
+        await warte(n < 5 ? 1000 * n : 15000); } } } finally { laeuft = false; } };
+    /* Wird ein freigegebenes Gerät wieder angesteckt, sofort verbinden statt auf den nächsten Versuch zu warten */
+    const angesteckt = e => { if (!aus && (!e.target || passt(e.target))) { if (laeuft && wecken) wecken(); else verbinde(); } };
+    if (!S) { Promise.resolve().then(() => onFehler && onFehler(g.document && g.document.documentElement.lang === 'en' ? 'This browser has no USB access (use Chrome or Edge on a computer)' : 'Dieser Browser hat keinen USB-Zugriff (Chrome oder Edge am Rechner nutzen)', 'auswahl')); return () => {}; }   /* später melden: die Aufnahme hat ihr stop() dann schon */
+    S.addEventListener('connect', angesteckt);
+    (async () => { try {
+      if (cfg._tipp) { const filter = cfg.usb && cfg.usb.vid ? [{ usbVendorId: cfg.usb.vid }] : []; port = await S.requestPort({ filters: filter }); }
+      else if (!(await S.getPorts()).some(passt)) { onFehler && onFehler(g.document && g.document.documentElement.lang === 'en' ? 'Choose the USB device once' : 'USB-Gerät einmal auswählen', 'auswahl'); return; }
+      await verbinde();
+    } catch (e) { onFehler && onFehler(e.message || String(e), 'auswahl'); } })();
+    return () => { aus = true; S.removeEventListener('connect', angesteckt); wecken && wecken(); const l = leser, p = port; leser = null; port = null;
+      (async () => { try { l && await l.cancel(); } catch (_) {} try { l && l.releaseLock(); } catch (_) {} try { p && await p.close(); } catch (_) {} })(); };
+  }
   /* Siemens S7-1200 (ab V4.5) / S7-1500 Web API, Webserver-Funktionshandbuch: POST /api/jsonrpc, Api.Login → result.token,
      danach X-Auth-Token; PlcProgram.Read {var, mode:"simple"} als Batch. Der Webserver sendet laut Handbuch
      Access-Control-Allow-Origin: * und erlaubt X-Auth-Token – Visite liest darum direkt, ohne Gateway. Nur lesende Methoden. */
@@ -120,7 +161,7 @@
       t = setTimeout(hol, cfg.intervallMs || 1000); };
     hol(); return () => { aus = true; clearTimeout(t); };
   }
-  const QUELLEN = { http, mqtt, ble, s7 };
+  const QUELLEN = { http, mqtt, ble, s7, serial };
 
   /* Stufen-Automat für die laufende Aufnahme: neue Werte → Einstellung setzen; stehen sie haltSec, Stufe anlegen; Tempo 0 → Belastung Ende */
   function automat(o) {
@@ -137,7 +178,7 @@
   g.SteuerLive = { BLE, flach, vorschlag, werte, QUELLEN, automat,
     verbinden(profil, onWerte, onFehler, onRoh) { let kopf = null;
       /* Gespeichertes Netz-Profil im Browser: klar melden statt still scheitern (CSP/Mixed Content, 24.11.2026). */
-      if (NETZ_GESPERRT && profil.art !== 'ble') { onFehler && onFehler(g.document && g.document.documentElement.lang === 'en'
+      if (NETZ_GESPERRT && profil.art !== 'ble' && profil.art !== 'serial') { onFehler && onFehler(g.document && g.document.documentElement.lang === 'en'
           ? 'In the browser only the Bluetooth gateway works.' : 'Im Browser funktioniert nur das Bluetooth-Gateway.'); return () => {}; }
       return QUELLEN[profil.art](profil, (text, k) => { if (k) kopf = k; const f = flach(text, kopf); onRoh && onRoh(f); onWerte(werte(f, profil.map), f); }, onFehler); } };
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -155,17 +196,19 @@
       const wege = [['http', E ? 'Network address' : 'Netzwerk-Adresse', E ? 'Controller or gateway in your Wi-Fi, e.g. http://192.168.0.10/werte.json' : 'Steuerung oder Gateway im WLAN, z. B. http://192.168.0.10/werte.json'],
         ['mqtt', 'MQTT', E ? 'Broker in your business, e.g. wss://broker.local:8884 and the topic' : 'Broker im Betrieb, z. B. wss://broker.local:8884 und das Thema'],
         ['s7', 'Siemens S7-1200 / S7-1500', E ? 'Directly via the controller’s web server (firmware V4.5 or later), user and variable names' : 'Direkt über den Webserver der Steuerung (ab Firmware V4.5), Benutzer und Variablennamen'],
-        ['ble', 'Bluetooth', E ? 'Gateway with the CARLON profile, no address needed' : 'Gateway mit CARLON-Profil, keine Adresse nötig']]
+        ['ble', 'Bluetooth', E ? 'Gateway with the CARLON profile, no address needed' : 'Gateway mit CARLON-Profil, keine Adresse nötig'],
+        ['serial', E ? 'USB cable' : 'USB-Kabel', E ? 'Gateway or controller on the computer’s USB port (serial). Chosen once, then it connects by itself every time.' : 'Gateway oder Steuerung am USB-Anschluss des Rechners (seriell). Einmal auswählen, danach verbindet es jedes Mal von selbst.']]
         /* 24.11.2026 (Jan): Seit der CSP vom 24.11. (connect-src nur feste Hosts) und wegen Mixed Content (http im WLAN aus
            einer https-Seite) erreichen WLAN-Abruf, MQTT und S7 im Browser keine Geräte. Im Web bleibt nur Bluetooth. */
-        .filter(([k]) => !NETZ_GESPERRT || k === 'ble');
-      if (NETZ_GESPERRT && c.art !== 'ble') c.art = 'ble';
+        .filter(([k]) => !NETZ_GESPERRT || k === 'ble' || k === 'serial');
+      if (NETZ_GESPERRT && c.art !== 'ble' && c.art !== 'serial') c.art = 'ble';
       const keys = Object.keys(this.roh);
       UI.modal(`<div class="modal-head"><button class="closex" onclick="SteuerLiveUI.schliessen()">${IC.x}</button><h3>${E ? 'Live values from the controller' : 'Live-Werte aus der Steuerung'}</h3></div><div class="modal-body">
         <p style="margin:0 0 12px;color:var(--text-secondary)">${E ? 'Visite only reads. It sends nothing to the controller.' : 'Visite liest nur. Es sendet nichts an die Steuerung.'}</p>
         ${NETZ_GESPERRT ? `<p style="margin:0 0 12px;color:var(--text-secondary)">${E ? 'In the browser only the Bluetooth gateway works. Network address, MQTT and S7 cannot be reached from a secure web page.' : 'Im Browser funktioniert nur das Bluetooth-Gateway. Netzwerk-Adresse, MQTT und S7 sind aus einer sicheren Webseite nicht erreichbar.'}</p>` : ''}
         <div style="display:grid;gap:8px">${wege.map(([k, t, h]) => `<label style="display:flex;gap:10px;align-items:flex-start;border:1px solid ${c.art === k ? 'var(--cyan)' : 'var(--border-subtle)'};border-radius:12px;padding:10px 12px;cursor:pointer"><input type="radio" name="slArt" value="${k}" ${c.art === k ? 'checked' : ''} style="margin-top:4px"><span><b>${t}</b><br><span style="font-size:13px;color:var(--text-secondary)">${h}</span></span></label>`).join('')}</div>
-        ${c.art !== 'ble' ? `<label style="display:block;margin-top:12px">${E ? 'Address' : 'Adresse'}<input data-sl="adresse" value="${esc2(c.adresse || '')}" placeholder="${c.art === 'mqtt' ? 'wss://broker.local:8884' : c.art === 's7' ? 'https://192.168.0.1' : 'http://192.168.0.10/werte.json'}" style="width:100%;padding:9px 10px;margin-top:4px"></label>` : ''}
+        ${c.art === 'serial' ? `<label style="display:block;margin-top:12px">${E ? 'Speed (baud)' : 'Geschwindigkeit (Baud)'}<input data-sl="baud" inputmode="numeric" value="${esc2(c.baud || 115200)}" style="width:100%;padding:9px 10px;margin-top:4px"></label>${c.usb && c.usb.vid ? `<p style="margin:6px 0 0;font-size:12.5px;color:var(--text-secondary)">${E ? 'Device' : 'Gerät'}: USB ${c.usb.vid.toString(16).padStart(4, '0')}:${(c.usb.pid || 0).toString(16).padStart(4, '0')}</p>` : ''}` : ''}
+        ${c.art !== 'ble' && c.art !== 'serial' ? `<label style="display:block;margin-top:12px">${E ? 'Address' : 'Adresse'}<input data-sl="adresse" value="${esc2(c.adresse || '')}" placeholder="${c.art === 'mqtt' ? 'wss://broker.local:8884' : c.art === 's7' ? 'https://192.168.0.1' : 'http://192.168.0.10/werte.json'}" style="width:100%;padding:9px 10px;margin-top:4px"></label>` : ''}
         ${c.art === 's7' ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><label>${E ? 'User (read only)' : 'Benutzer (nur lesen)'}<input data-sl="benutzer" value="${esc2(c.benutzer || '')}" placeholder="Anonymous" style="width:100%;padding:9px 10px;margin-top:4px"></label><label>${E ? 'Password' : 'Passwort'}<input data-sl="passwort" type="password" value="${esc2(c.passwort || '')}" autocomplete="off" style="width:100%;padding:9px 10px;margin-top:4px"></label></div>
         <label style="display:block;margin-top:8px">${E ? 'Variables, one per line' : 'Variablen, eine je Zeile'}<textarea data-sl="variablen" rows="3" placeholder='"Laufband".Tempo&#10;"Laufband".Steigung' style="width:100%;padding:9px 10px;margin-top:4px;font-family:ui-monospace,Menlo,monospace">${esc2(c.variablen || '')}</textarea></label>` : ''}
         ${c.art === 'mqtt' ? `<label style="display:block;margin-top:8px">${E ? 'Topic' : 'Thema'}<input data-sl="thema" value="${esc2(c.thema || '')}" placeholder="laufband/werte" style="width:100%;padding:9px 10px;margin-top:4px"></label>` : ''}
@@ -179,19 +222,21 @@
         else if (t.dataset.key != null) { if (t.value) this.cfg.map[t.dataset.key] = Object.assign(L.vorschlag([t.dataset.key])[t.dataset.key] || { faktor: 1 }, { feld: t.value }); else delete this.cfg.map[t.dataset.key]; this.dialog(); }
         else if (t.dataset.sl === 'auto') this.cfg.auto = t.checked;
         else if (t.dataset.faktor != null) { const v = parseFloat(String(t.value).replace(',', '.')); if (isFinite(v) && v !== 0 && this.cfg.map[t.dataset.faktor]) { this.cfg.map[t.dataset.faktor].faktor = v; this.dialog(); } } });
-      m.addEventListener('input', e => { const t = e.target; if (['adresse', 'thema', 'benutzer', 'passwort', 'variablen'].includes(t.dataset.sl)) this.cfg[t.dataset.sl] = t.dataset.sl === 'variablen' ? t.value : t.value.trim(); }); },
+      m.addEventListener('input', e => { const t = e.target; if (['adresse', 'thema', 'benutzer', 'passwort', 'variablen'].includes(t.dataset.sl)) this.cfg[t.dataset.sl] = t.dataset.sl === 'variablen' ? t.value : t.value.trim();
+        else if (t.dataset.sl === 'baud') { const b = parseInt(t.value, 10); if (b >= 300 && b <= 4000000) this.cfg.baud = b; } }); },
     umgerechnet(k) { const m = this.cfg.map[k], roh = this.roh[k]; if (!m || roh == null) return ''; const w = L.werte({ [k]: roh }, { [k]: m })[m.feld]; if (w == null) return '';
       const E = en(), ein = { speedKmh: 'km/h', inclinePercent: '%', waterHeightCm: 'cm', waterTempC: '°C', vibrationHz: 'Hz', radiusM: 'm', reverse: '' }[m.feld] || ''; return String(w).replace('.', E ? '.' : ',') + ' ' + ein; },
     status(t, ok) { const s = document.getElementById('slStatus'); if (s) { s.textContent = t; s.style.color = ok ? 'var(--cyan)' : 'var(--amber,#F2C46B)'; } },
     testen() { const E = en(); this.trennen(); let n = 0, neu = false;
-      this.stop = L.verbinden(this.cfg, () => {}, f => this.status((E ? 'No data: ' : 'Keine Daten: ') + f, false), f => { n++;
+      /* USB: Auswahl nur in diesem Tipp; das gewählte Gerät (Hersteller-/Produktkennung) wird im Profil gemerkt */
+      this.stop = L.verbinden(Object.assign({}, this.cfg, { usb: null, _tipp: true, _port: i => { if (i && i.usbVendorId) this.cfg.usb = { vid: i.usbVendorId, pid: i.usbProductId }; } }), () => {}, f => this.status((E ? 'No data: ' : 'Keine Daten: ') + f, false), f => { n++;
         for (const [k, v] of Object.entries(f)) { if (!(k in this.roh)) neu = true; this.roh[k] = v; }
         if (neu) { neu = false; const v = L.vorschlag(Object.keys(this.roh)); for (const [k, m] of Object.entries(v)) if (!this.cfg.map[k]) this.cfg.map[k] = m; this.dialog(); }
         for (const [k, v] of Object.entries(f)) { const z = document.querySelector(`[data-live="${CSS.escape(k)}"]`); if (z) z.textContent = v; const u = document.querySelector(`[data-umg="${CSS.escape(k)}"]`); if (u) u.textContent = this.umgerechnet(k); }
         this.status((E ? 'Receiving · ' : 'Empfang · ') + n + (E ? ' messages' : ' Nachrichten'), true); }); },
     trennen() { if (this.stop) { try { this.stop(); } catch (_) {} this.stop = null; } },
     schliessen() { this.trennen(); UI.closeModal(); if (typeof RehaLive !== 'undefined' && RehaLive.aktiv) RehaLive.zeichnen(); },
-    speichern() { const c = Object.assign({}, this.cfg); State.settings.steuerLive = Object.assign({}, State.settings.steuerLive, { [this.art]: c }); State.saveSettings(); this.schliessen();
+    speichern() { const c = Object.fromEntries(Object.entries(this.cfg).filter(([k]) => !k.startsWith('_'))); State.settings.steuerLive = Object.assign({}, State.settings.steuerLive, { [this.art]: c }); State.saveSettings(); this.schliessen();
       Toast.show(en() ? 'Live values saved for this equipment' : 'Live-Werte für dieses Gerät gespeichert', 'ok'); },
     loeschen() { const s = Object.assign({}, State.settings.steuerLive); delete s[this.art]; State.settings.steuerLive = s; State.saveSettings(); this.schliessen(); },
     /* in der Aufnahme: mit gespeichertem Profil verbinden und Einstellungen/Stufen selbst setzen */
@@ -199,14 +244,14 @@
        Beim Reha-Start öffnete starten() die des Gateways und gleich danach die des H10; Chrome brach die des Gateways ab
        („User cancelled the requestDevice() chooser“), es kam nie ein Steuerungswert, und R._live blieb gesetzt, also kein neuer Versuch.
        Darum: beim Start nur vormerken (R._liveTipp), die Aufnahme zeigt „Steuerung verbinden“; scheitert die Auswahl, kommt der Knopf wieder. */
-    aufnahme(R, tipp) { const p = this.profil(R.art); if (!p || R._live) return; let letzte = 0;
+    aufnahme(R, tipp) { const p = this.profil(R.art); if (!p || R._live) return; let letzte = 0, verpasst = false;
       if (p.art === 'ble' && !tipp) { R._liveTipp = true; R._liveFehler = null; R._liveNeu = false; R._liveZeit = 0; try { R.zeichnen(); } catch (_) {} return; }   /* neue Sitzung: keine Meldung der vorigen, Knopf sofort zeigen */
       R._liveTipp = false; R._liveFehler = null; R._liveNeu = false;
       const auto = L.automat({ haltSec: p.haltSec || 30, setze: w => { const G = RehaKern.GERAETE[R.art]; let geaendert = false;
           for (const [f, v] of Object.entries(w)) if ((G.felder || []).includes(f) && R.akt[f] !== v) { R.akt[f] = v; geaendert = true; }
           if (geaendert && Date.now() - letzte > 500) { letzte = Date.now(); R.zeichnen(); } },
-        stufe: () => { if (p.auto !== false && R.start) R.stufe(); }, ende: () => { if (p.auto !== false && R.start) R.ende(); },
-        abweichung: () => { const z = R.log[R.log.length - 1]; if (p.auto !== false && R.start && z && z.device !== 'keines' && z.endSec == null) { z.endSec = R.t(); try { R.entwurf(); } catch (_) {} } },
+        stufe: () => { if (p.auto === false) return; if (R.start) R.stufe(); else verpasst = true; }, ende: () => { verpasst = false; if (p.auto !== false && R.start) R.ende(); },
+        abweichung: () => { verpasst = false; const z = R.log[R.log.length - 1]; if (p.auto !== false && R.start && z && z.device !== 'keines' && z.endSec == null) { z.endSec = R.t(); try { R.entwurf(); } catch (_) {} } },
         zurueck: () => { const z = R.log[R.log.length - 1]; if (z && z.endSec != null) { delete z.endSec; try { R.entwurf(); } catch (_) {} } } });
       /* Viele Steuerungen melden nur Änderungen (LOGO! MQTT: Delta + Herzschlag). Darum letzte Werte merken und jede Sekunde
          prüfen, ob sie lange genug stehen – nicht nur beim Eintreffen einer Nachricht. */
@@ -214,10 +259,13 @@
          Ursache: der Sekundentakt rief setze() mit den alten Werten und erneuerte so _liveZeit ohne jede Meldung. Jetzt setzt
          nur eine echte Meldung _liveZeit, und der Sekundentakt zeichnet neu, sobald der Zustand wechselt. Steht die Steuerung still, werden alte Werte NICHT als
          stehend gewertet (sonst entstünde aus einem Funkloch eine Stufe). */
+      /* 11.12.2026: Am USB-Kabel verbindet die Steuerung schon vor dem Gurt. Steht eine Stufe, bevor die Aufnahme läuft, wird sie
+         beim Aufnahmestart angelegt (Prüfkreis steuer-usb-reha: sonst fehlte die erste Stufe 4,8). */
       let stand = null, zustand = ''; const takt = setInterval(() => { const frisch = R._liveZeit && Date.now() - R._liveZeit < 5000;
-        if (stand && (frisch || p.art !== 'ble')) auto(Object.assign({}, stand), Date.now());   /* Netz-Quellen mit Delta + seltenem Herzschlag (LOGO! MQTT) weiter wie bisher */
+        if (verpasst && R.start) { verpasst = false; R.stufe(); }
+        if (stand && (frisch || (p.art !== 'ble' && p.art !== 'serial'))) auto(Object.assign({}, stand), Date.now());   /* Netz-Quellen mit Delta + seltenem Herzschlag (LOGO! MQTT) weiter wie bisher */
         const z = (frisch ? 'f' : 's') + (R._liveNeu ? 'n' : ''); if (z !== zustand) { zustand = z; try { R.zeichnen(); } catch (_) {} } }, 1000);
-      const stop = L.verbinden(p, w => { R._liveZeit = Date.now(); R._liveNeu = false; R._liveFehler = null; if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, (f, art) => { R._liveFehler = f;
+      const stop = L.verbinden(Object.assign({}, p, { _tipp: !!tipp }), w => { R._liveZeit = Date.now(); R._liveNeu = false; R._liveFehler = null; if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, (f, art) => { R._liveFehler = f;
         if (art === 'aufgegeben') { R._liveNeu = true; try { R.zeichnen(); } catch (_) {} }
         if (art === 'auswahl' && R._live) { try { R._live(); } catch (_) {} R._live = null; R._liveTipp = true; try { R.zeichnen(); } catch (_) {} } });
       R._live = () => { clearInterval(takt); stop(); }; },
