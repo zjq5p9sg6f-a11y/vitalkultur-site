@@ -3917,7 +3917,9 @@ const RehaLive={
      1 vorhandene Aufnahmen ernten → sichern → gegenlesen → erst dann löschen (ein Aufnahmeplatz)
      2 eigene Aufnahme starten (Kennung CV-…)   3 am Ende stoppen, auslesen, Speicher = Hauptreihe */
   async speicherStarten(){
-    if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp;
+    if(typeof H10Speicher==='undefined'||!this._g) return;
+    if(this.start&&!this.aktiv) return;   /* R16 Z1 (Fable A1/A2, Opus A1): Sitzung beendet, aber (noch) nicht gespeichert: Gurt, sp und Entwurf gehören dem nächsten Fertig */
+    const sp={laeuft:false}; this.sp=sp;
     try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
     const versuch=async()=>{
       try{ await sp.client.sitzungAuf(); }catch(_){ }
@@ -3932,9 +3934,11 @@ const RehaLive={
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ await RehaLive.gurtGeloescht(a.ordner); }catch(_){ } } }   /* R12 V4: Akte derselben Kennung, auch nach gescheitertem Löschen in fertig */
       if(!this.aktiv||this.phase==='ernte'||this.sp!==sp) return false;   /* R15 Y1b (Opus B1, Fable B4): Fertig während des Versuchs → kein Gurtstart mehr */
-      await sp.client.start(this.kennung); sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); return true; };
+      await sp.client.start(this.kennung);
+      if(!this.aktiv||this.phase==='ernte'||this.sp!==sp){ try{ await sp.client.stopp(); }catch(_){ } return false; }   /* R16 Z3 (Astra 1, Fable B3): Fertig während start() → wieder stoppen, Speicher gilt nicht als laufend */
+      sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); return true; };
     try{ if((await versuch())===false) return; }
-    catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
+    catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ if((await versuch())===false) return; }catch(e2){ return this.spAus(e2); } }   /* R16 Z4 (Astra 2, Fable B1) */ else return this.spAus(e); }
     this.spText=''; this.kopf(); if(!this.start) this.beginnen(); },
   spAus(e){ if(this.sp){ this.sp.laeuft=false; this.sp.fehler=String((e&&e.message)||e); } try{ console.warn('[Gurtspeicher]',e); }catch(_){ }
     /* 20.11.2026 (Jan: „interne Aufnahme und Live müssen immer zu 100 % laufen, idiotensicher“): nicht aufgeben, solange live läuft.
@@ -3967,7 +3971,8 @@ const RehaLive={
     let ent=null; try{ if(!e._ohneEntwurf) ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
     const dk=(e.kennung&&k&&e.kennung!==k)?e.kennung:null, dkGleich=x=>(x.dateiKennung||null)===dk;   /* R14 X1 (Astra A1): Dateikennung gehört zur Dublette */
     /* R14 X2 (Astra A2): Rücklese vor jeder Löschfreigabe vergleicht Reihe UND verworfen-Zähler (Akte) bzw. Reihe, Zähler und Dateikennung (Fund) */
-    const gleich=async(store,id,rr)=>{ const z=await DB.get(store,id); if(store==='recordings') return BeweisAkte.gleicheReihe(z&&z.rr,rr)&&vw(z&&z.speicher)===vw(e); return !!(z&&Array.isArray(z.liste)&&z.liste.some(x=>x.ordner===e.ordner&&BeweisAkte.gleicheReihe(x.rr,rr)&&vw(x)===vw(e)&&dkGleich(x))); };   /* R13 W2: verworfen-Zähler gehört zum Fund */   /* R10 Astra A10: Fund mit gleichem Ordner, aber anderer Reihe zählt nicht */
+    const bestaetigt=async(store,id,rr)=>{ try{ return await gleich(store,id,rr); }catch(_){ return false; } };   /* R16 Z5 (Astra 3): Leseausnahme nach erfolgreichem Schreiben = nicht bestätigt, nicht „NICHT gesichert“ */
+    const gleich=async(store,id,rr)=>{ const z=await DB.get(store,id); if(store==='recordings') return !!(z&&z.speicher&&z.speicher.kennung===k)&&BeweisAkte.gleicheReihe(z.rr,rr)&&vw(z.speicher)===vw(e);   /* R16 Z6 (Astra 4) */ return !!(z&&Array.isArray(z.liste)&&z.liste.some(x=>x.ordner===e.ordner&&BeweisAkte.gleicheReihe(x.rr,rr)&&vw(x)===vw(e)&&dkGleich(x))); };   /* R13 W2: verworfen-Zähler gehört zum Fund */   /* R10 Astra A10: Fund mit gleichem Ordner, aber anderer Reihe zählt nicht */
     /* R14 Prüffrage (Fable): erneuter Speicherstart in der LAUFENDEN Sitzung findet deren eigenen Ordner samt Entwurf. Eine Akte unter der
        Sitzungs-ID würde fertig in _zweiterAbschluss schicken und die Live-Reihe verlieren → nur Gurtfund, fertig erntet die neue Aufnahme. */
     if(ent&&State.horses.some(h=>h.id===ent.hid)){ const off=ent.spStartMs?(ent.spStartMs-ent.startMs)/1000:0;
@@ -3975,10 +3980,11 @@ const RehaLive={
       const id='reha_'+ent.hid+'_'+ent.startMs;
       /* 02.12.2026: Gibt es die Sitzung schon (live gespeichert, Gurt beim Fertig im Funkloch), wird sie mit der Gurtreihe ERGÄNZT.
          Vorher hieß „schon da“ = fertig, und der Gurt löschte danach die vollständige Aufnahme: die Funklücke war für immer weg. */
-      const da=State.recordings.find(r=>r.id===id);
+      let da=State.recordings.find(r=>r.id===id);
+      if(!da) da=(await DB.get('recordings',id))||null;   /* R16 Z2 (Fable A3, Opus B1): Akte aus einem anderen Fenster steht nur in der DATENBANK; Lesefehler → außen „NICHT gesichert“ */
       /* R15 Y1 (Fable A1): Wache an der Sitzungsidentität (Kennung + Start), nicht an aktiv: fertig setzt aktiv vor dem Anlegen auf false,
          ein gescheitertes Anlegen ließ sonst die eigene Aufnahme als Akte entstehen. Hat die Sitzung schon eine Akte, ergänzt die Nachlese. */
-      if(!da&&this.start&&k===this.kennung&&ent.startMs===+this.start) return this._fundSichern(Object.assign({},e,{_ohneEntwurf:true,_grund:'laufend'}));
+      if(!da&&!ent.gespeichert&&this.start&&k===this.kennung&&ent.startMs===+this.start) return this._fundSichern(Object.assign({},e,{_ohneEntwurf:true,_grund:'laufend'}));
       /* R15 Y8 (Astra A6): Sitzung war schon gespeichert (Nachlese-Zusage) und die Akte fehlt → gelöscht, nichts neu anlegen */
       if(!da&&ent.gespeichert){ Toast.show(this.en()?'The session record was deleted in the meantime. Nothing was recreated; the recording stays in the strap.':'Die Akte dieser Sitzung wurde inzwischen gelöscht. Nichts neu angelegt, die Aufnahme bleibt im Gurt.','warn'); e._gemeldet=true; return false; }
       if(da){
@@ -4016,7 +4022,7 @@ const RehaLive={
           Toast.show((en?'Strap recording not added: ':'Gurtaufnahme nicht ergänzt: ')+ke.grund+'; '+this._wegText(w)+'.','warn'); e._gemeldet=true; return w; }
         if(erg==='weg'){ Toast.show(en?'The session record was deleted in the meantime. Nothing was recreated; the recording stays in the strap.':'Die Akte dieser Sitzung wurde inzwischen gelöscht. Nichts neu angelegt, die Aufnahme bleibt im Gurt.','warn'); e._gemeldet=true; return false; }
         if(erg!=='ok'||!neu2) return false;
-        if(!(await gleich('recordings',id,neu2.rr))){ Toast.show(en?'Strap series written to the record, but reading it back was not confirmed; the recording stays in the strap.':'Gurtreihe in die Akte geschrieben, Rücklese aber nicht bestätigt; die Aufnahme bleibt im Gurt.','warn'); e._gemeldet=true; return false; }   /* R15 (Opus B2) */
+        if(!(await bestaetigt('recordings',id,neu2.rr))){ Toast.show(en?'Strap series written to the record, but reading it back was not confirmed; the recording stays in the strap.':'Gurtreihe in die Akte geschrieben, Rücklese aber nicht bestätigt; die Aufnahme bleibt im Gurt.','warn'); e._gemeldet=true; return false; }   /* R15 (Opus B2) */
         BeweisAkte.zustand(neu2); this.entwurfWeg(k);
         /* R14 X6 (Astra A6): Text nennt die Längendifferenz, keine Funkloch-Zuordnung; derselbe Wortlaut wie fertig */
         Toast.show((mehr>0?(en?'Session completed from the strap memory (':'Reha-Sitzung aus dem Gurtspeicher ergänzt ('):(en?'Session series taken from the strap memory (':'Reha-Sitzung: Reihe aus dem Gurtspeicher übernommen ('))+this._uebernahmeText(ke,e)+')','ok'); return 'ergaenzt'; }
@@ -4024,7 +4030,8 @@ const RehaLive={
       const rec={id,horseId:ent.hid,startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),durationSec:Math.round(e.rr.reduce((a,b)=>a+b,0)/1000),beatCount:e.rr.length,rr:e.rr.slice(),
         reha:{log:log.length?log:[{device:ent.art,startSec:0}]},rrQuelle:'gurtspeicher',wiederhergestellt:true,speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes},metrics:{},source:{app:'CARLON Equine Visite · Reha-Aufnahme (aus dem Gurtspeicher wiederhergestellt)'},triage:{level:'stable',reasons:[]}};
       if(!(await DB.aendern('recordings',id,cur=>cur?null:rec))) return false;   /* nur anlegen, wenn noch keine Akte da ist (anderes Fenster) */
-      if(!(await gleich('recordings',id,rec.rr))) return false; BeweisAkte.zustand(rec); this.entwurfWeg(k);
+      if(!(await bestaetigt('recordings',id,rec.rr))){ Toast.show(this.en()?'Session record restored from the strap, but reading it back was not confirmed; the recording stays in the strap.':'Akte aus dem Gurt angelegt, Rücklese aber nicht bestätigt; die Aufnahme bleibt im Gurt.','warn'); e._gemeldet=true; return false; }   /* R16 Z5 */
+      BeweisAkte.zustand(rec); this.entwurfWeg(k);
       Toast.show(this.en()?'Interrupted session restored from the strap memory':'Unterbrochene Reha-Sitzung aus dem Gurtspeicher wiederhergestellt','ok'); return 'neu'; }
     if(!e.rr.length&&!(e.verworfen>0)) return 'leer';   /* leere Datei: nichts zu sichern (Meldung sagt es, R13 W1) */
     /* R12 V4, R13 W3: Akte derselben Kennung trägt die Gurtreihe schon bitgleich samt verworfen-Zähler → gesichert, kein Gurtfund-Doppel.
@@ -4420,10 +4427,14 @@ const RehaLive={
     /* NACHLESE (02.12.2026): Lief der Gurtspeicher, war beim Fertig aber nicht lesbar (Funkloch), bleibt die Aufnahme im Gurt. Die
        Sitzung wird live gespeichert, Entwurf und Kennung bleiben, und beim nächsten Verbinden dieses Gurts ersetzt fundSichern()
        die Live-Reihe durch die vollständige Gurtreihe (Stufen über die Wandzeit umgerechnet). Erst dann wird im Gurt gelöscht. */
-    const nachlesen=!ausSpeicher&&!kurz&&!gelesen&&!!(this.sp&&this.sp.laeuft&&this.kennung);
+    let nachlesen=!ausSpeicher&&!kurz&&!gelesen&&!!(this.sp&&this.sp.laeuft&&this.kennung);
+    const id='reha_'+this.h.id+'_'+this.start.getTime();
+    /* R16 Z8 (Astra 6): Marke „gespeichert“ VOR dem Anlegen und zurückgelesen; ohne Marke keine Nachlese-Zusage (sonst entstünde eine bewusst gelöschte Akte neu) */
+    const marke=v=>{ try{ const l=JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'); if(!l[this.kennung]) return false; if(v) l[this.kennung].gespeichert=v; else delete l[this.kennung].gespeichert; localStorage.setItem('vk.rehaEntwurf',JSON.stringify(l)); return ((JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[this.kennung]||{}).gespeichert===(v||undefined); }catch(_){ return false; } };
+    if(nachlesen&&!marke(id)){ nachlesen=false; grund=(grund?grund+'; ':'')+(this.en()?'re-read note could not be stored':'Nachlese-Vermerk nicht speicherbar'); }
     const log=this.log.map(m=>{ const o=Object.assign({},m); if(ausSpeicher&&m.wandSec!=null) o.startSec=Math.max(0,Math.round((m.wandSec-off)*10)/10); if(!nachlesen) delete o.wandSec; return o; });
     const startIso=new Date(ausSpeicher&&!vorn?this.sp.startMs:this.start.getTime()).toISOString();
-    const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
+    const dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
     const _modell=((State.settings.rehaModelle||{})[this.art]||'').trim();   /* 20.11.: Hersteller und Modell zum Zeitpunkt der Aufnahme festhalten */
     const rec={id,horseId:this.h.id,startedAt:startIso,startTapAt:this.start.toISOString(),durationSec:dauer,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
       rrQuelle:ausSpeicher?ke.rrQuelle:'live',
@@ -4439,7 +4450,7 @@ const RehaLive={
       /* R10 Opus N4, Astra A2: Akte inzwischen gelöscht → einmal neu anlegen, statt „liegt vor“ zu behaupten */
       if(!angelegt){ const lies=async()=>{ try{ return {v:(await DB.get('recordings',id))||null}; }catch(_){ return {v:null,fehler:true}; } };
         let L=await lies(); if(!L.fehler&&!L.v){ angelegt=await BeweisAkte.anlegen(rec); if(!angelegt) L=await lies(); } vor=L.v; }
-    }catch(e){ this.phase=''; Toast.show((this.en()?'Session NOT saved: record locked or storage full (':'Sitzung NICHT gespeichert: Akte gesperrt oder Speicher voll (')+((e&&e.message)||e)+(this.en()?'). The data stays here; tap “Done” again.':'). Die Daten bleiben hier; erneut auf „Fertig“ tippen.'),'warn'); return false; }
+    }catch(e){ this.phase=''; if(nachlesen) marke(null); Toast.show((this.en()?'Session NOT saved: record locked or storage full (':'Sitzung NICHT gespeichert: Akte gesperrt oder Speicher voll (')+((e&&e.message)||e)+(this.en()?'). The data stays here; tap “Done” again.':'). Die Daten bleiben hier; erneut auf „Fertig“ tippen.'),'warn'); return false; }
     if(!angelegt) return this._zweiterAbschluss(rec,{ausSpeicher,grund},vor);
     if(!State.recordings.some(x=>x.id===rec.id)) State.recordings.push(rec);
     if(typeof BeweisAkte!=='undefined'){ try{ await this.fotosUebernehmen(rec.id); }catch(_){ } }
@@ -4451,12 +4462,12 @@ const RehaLive={
       if(geloescht){ try{ this.sp.client.sitzungZu(); }catch(_){ } try{ const z=await this.geleertSpeichern(rec,this.kennung); if(!z) merkFehlt=true; else if(typeof BeweisAkte!=='undefined'&&typeof z==='object') BeweisAkte.zustand(z); }catch(_){ merkFehlt=true; } } }
     if(!nachlesen&&angelegt&&!(ausSpeicher&&!bestaetigt)) this.entwurfWeg(this.kennung);
     /* R15 Y8 (Astra A6): Entwurf trägt, dass die Sitzung gespeichert ist; fehlt die Akte bei der Nachlese, wurde sie gelöscht */
-    if(nachlesen&&angelegt){ try{ const l=JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'); if(l[this.kennung]){ l[this.kennung].gespeichert=id; localStorage.setItem('vk.rehaEntwurf',JSON.stringify(l)); } }catch(_){ } } const hid=this.h.id; this.phase=''; this.schliessen();
+    const hid=this.h.id; this.phase=''; this.schliessen();
     /* R13 W5: „vollständig“ ist durch die Schlagzahl nicht belegt; Zusage nur „erneut versuchen“. R14 X6: Wortlaut aus _uebernahmeText */
     const mkT=merkFehlt?(this.en()?' · note not saved in the record':' · Vermerk nicht in der Akte gespeichert'):'';
     if(ausSpeicher&&!bestaetigt){ Toast.show(this.en()?`Session saved, but the saved version could not be confirmed when reading it back (${this._uebernahmeText(ke,mem)}). The recording stays in the strap.`:`Reha-Sitzung gespeichert, die gespeicherte Fassung wurde beim Zurücklesen aber nicht bestätigt (${this._uebernahmeText(ke,mem)}). Die Aufnahme bleibt im Gurt.`,'warn'); }
-    else Toast.show(ausSpeicher?(this.en()?`Session saved · ${vorn?'from the strap memory, first '+fmt0(vorn.length)+' beats live':'taken from the strap memory'} (${this._uebernahmeText(ke,mem)})${geloescht?' · strap cleared'+mkT:' · recording stays in the strap'}`
-        :`Reha-Sitzung gespeichert · ${vorn?'aus dem Gurtspeicher, erste '+fmt0(vorn.length)+' Schläge live':'aus dem Gurtspeicher übernommen'} (${this._uebernahmeText(ke,mem)})${geloescht?' · Gurt geleert'+mkT:' · Aufnahme bleibt im Gurt'}`)
+    else Toast.show(ausSpeicher?(this.en()?`Session saved · ${vorn?'from the strap memory, first '+fmt0(vorn.length)+' beats live':'taken from the strap memory'} (${this._uebernahmeText(ke,mem)})${geloescht?' · strap cleared'+mkT:' · deleting it in the strap was not confirmed; it is checked again at the next connection'}`
+        :`Reha-Sitzung gespeichert · ${vorn?'aus dem Gurtspeicher, erste '+fmt0(vorn.length)+' Schläge live':'aus dem Gurtspeicher übernommen'} (${this._uebernahmeText(ke,mem)})${geloescht?' · Gurt geleert'+mkT:' · Löschen im Gurt nicht bestätigt; sie wird beim nächsten Verbinden erneut geprüft'}`)
       :(nachlesen?(this.en()?'Session saved (live). The recording stays in the strap; the next time this strap connects, the app tries again to read it.':'Reha-Sitzung gespeichert (live). Die Aufnahme bleibt im Gurt; beim nächsten Verbinden dieses Gurts versucht die App erneut, sie zu lesen.')
         :(this.sp?(this.en()?'Session saved (live). Strap memory: '+(grund||'not available'):'Reha-Sitzung gespeichert (live). Gurtspeicher: '+(grund||'nicht verfügbar')):(this.en()?'Session saved · in the record':'Reha-Sitzung gespeichert · in der Akte'))),ausSpeicher?'ok':'warn');
     try{ Views.openHorse(hid); }catch(_){ }
