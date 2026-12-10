@@ -264,12 +264,13 @@
     <!-- ===== CARLON Equine Messstation + Visite (Browser, SaaS) ===== -->
     <div class="legal-product">
       <h3>3.4 CARLON Equine Messstation &amp; CARLON Equine Visite</h3>
-      <p class="product-meta">Browser · Besitzerin misst → verschlüsselte Übergabe → Praxis beurteilt</p>
+      <p class="product-meta">Browser · Besitzerin misst → Übergabe als Datei → Praxis beurteilt</p>
 
       <p><strong>Messstation (Browser der Pferdebesitzerin):</strong></p>
       <ul>
-        <li>RR-Intervalle vom Polar-H10-Gurt über Web-Bluetooth — <strong>ausschließlich im Browser</strong>, kein Upload im Klartext</li>
-        <li>Pferdename und Zeitstempel, die die Besitzerin selbst einträgt</li>
+        <li>RR-Intervalle vom Polar-H10-Gurt über Web-Bluetooth — <strong>ausschließlich im Browser</strong>, kein Upload an uns</li>
+        <li>Pferdename, den die Besitzerin selbst einträgt, und Zeitpunkt der Messung</li>
+        <li>Je eingetragenem Tiernamen legt die Messstation im lokalen Speicher dieses Browsers eine zufällige Kennung ab, damit Aufnahmen desselben Tieres zusammengehören; das ist für die gewünschte Funktion unbedingt erforderlich (§&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2 TDDDG) und lässt sich über die Browsereinstellungen löschen</li>
         <li>Kein Konto, keine Anmeldung, keine Cookies zu Analysezwecken</li>
       </ul>
 
@@ -289,29 +290,18 @@
         den öffentlichen Schlüssel der Praxis verschlüsselt (ECIES über P-256,
         HKDF-SHA-256, AES-GCM-256). Der zugehörige private Schlüssel entsteht im
         Browser der Praxis und verlässt ihn nie. Unterwegs ist die Datei damit
-        auch für den Betreiber des gewählten Übertragungswegs unlesbar.
+        auch für den Betreiber des gewählten Übertragungswegs unlesbar. Diese Fassung enthält zusätzlich die Angabe zu Browser und Betriebssystem (User-Agent) sowie Angaben zur anfragenden Praxis und zur Herkunft der Anfrage; lesen kann sie nur die Praxis.
       </p>
       <p>
-        <strong>Ohne Praxis-Schlüssel:</strong> Dann ist keine Verschlüsselung
-        möglich — gegen einen Schlüssel, den es nicht gibt, lässt sich nicht
-        verschlüsseln. Die Datei wird stattdessen auf einen <strong>reduzierten
-        Datensatz</strong> beschränkt: Herzschlagabstände, daraus berechnete
-        Kennwerte, Signalgüte, Sensorbezeichnung, Zeitpunkt und Dauer sowie der
-        frei gewählte Name des Tieres. <strong>Nicht enthalten sind Angaben zur
-        Person</strong> und keine Kennung des Endgeräts — insbesondere keine
-        Browserkennung. Wem sie sich zu erkennen gibt, entscheidet die
-        Besitzerin mit der Wahl des Übertragungswegs.
+        <strong>Ohne Praxis-Schlüssel:</strong> Dann verschlüsselt die Anwendung die Datei nicht, denn es fehlt der Schlüssel der Praxis, gegen den sie verschlüsseln könnte. Die Datei wird stattdessen auf einen <strong>reduzierten Datensatz</strong> beschränkt: Herzschlagabstände, daraus berechnete Kennwerte, Signalgüte, die Bezeichnung des Gurts (beim Polar H10 mit seiner Gerätenummer), Zeitpunkt und Dauer, die Angaben zum Messkontext, die die Besitzerin antippt, der Name des Tieres, den sie frei einträgt, Kennungen des Tieres und der Aufnahme (die der Aufnahme ist zufällig; die des Tieres ist ebenfalls zufällig, bleibt in diesem Browser für denselben Namen gleich, damit die Praxis Aufnahmen über die Zeit zuordnen kann; kommt die Messung auf Anfrage einer Praxis, ist es deren Kennung für das Tier) sowie technische Angaben zur Aufnahme (Format- und Programmversion, Übertragungsart, Unterbrechungen und Zeit im Hintergrund, Akkustand und Prüfstatus des Gurts, Zahl der Herzschläge, Tierart). <strong>Felder für Angaben zur Person gibt es darin nicht</strong> (über Gurtnummer und Tierkennung lassen sich aber mehrere Dateien einander zuordnen), ebenso keine Kennung des Telefons, Rechners oder Browsers. Was im Namensfeld steht, bestimmt die Besitzerin; bitte tragen Sie dort keine Namen oder Kontaktdaten von Personen ein. Wer die Datei erhält, kann sie lesen. Wem sie sich zu erkennen gibt, entscheidet die Besitzerin mit der Wahl des Übertragungswegs.
       </p>
       <p class="hinweis">
-        <em>Damit das keine bloße Zusage bleibt:</em> Eine automatische
-        Prüfstrecke (<code>t-dateiweg</code>) lässt die Veröffentlichung nicht
-        zu, wenn in diesem reduzierten Datensatz ein Feld oder ein Wert
-        auftaucht, der auf eine Person zeigt.
+        <em>Zur Absicherung:</em> Wir prüfen den reduzierten Datensatz mit einem automatischen Test (<code>t-dateiweg</code>) an Testaufnahmen. Er meldet einen Fehler, wenn ein Feldname auf Angaben zur Person hindeutet oder ein Wert wie eine Browserkennung, E-Mail-Adresse oder Telefonnummer aussieht. Was später in das Namensfeld eingetragen wird, prüft er nicht.
       </p>
 
       <p><strong>Praxis-Cockpit „CARLON Equine Visite":</strong></p>
       <ul>
-        <li>Alle Praxis- und Patientendaten liegen <strong>lokal im Browser der Praxis</strong> (IndexedDB) — für sie gibt es keine Vitalkultur-Datenbank (der Lizenzdienst kennt nur Lizenz-Kennungen, keine Patienten)</li>
+        <li>Alle Praxis- und Patientendaten liegen <strong>lokal im Browser der Praxis</strong> (IndexedDB) — für sie gibt es keine Vitalkultur-Datenbank. Der Lizenzdienst erhält diese Inhalte nicht; er verarbeitet nur die unten beschriebenen Bestell- und Lizenzdaten</li>
         <li>Der private Schlüssel der Praxis verlässt diesen Browser nicht; er ist auch für uns nicht wiederherstellbar</li>
         <li>Den Befund übermittelt die Praxis auf ihrem eigenen Weg — so wie sie Befunde sonst auch übermittelt. Wir stellen dafür <strong>keinen Übertragungsweg</strong> bereit und sind daran nicht beteiligt</li>
       </ul>
@@ -320,40 +310,38 @@
         <strong>Rollen nach Art.&nbsp;4 DSGVO:</strong> Für die Daten ihrer Kundinnen
         und Patienten ist die <strong>Tierarztpraxis Verantwortlicher</strong>.
         Vitalkultur stellt das Werkzeug bereit und hat auf die Inhalte
-        <strong>keinen Zugriff</strong>. Für die Übergabe einer Aufnahme durch
-        die Besitzerin an ihre eigene Tierärztin gilt zudem <strong>Art.&nbsp;2
-        Abs.&nbsp;2 lit.&nbsp;c DSGVO</strong>: Sie handelt dabei zu persönlichen Zwecken.
+        <strong>keinen Zugriff</strong>. Die Besitzerin übergibt eine Aufnahme auf einem selbst gewählten Weg; Vitalkultur stellt dafür keinen Übertragungsdienst bereit.
       </p>
 
       <p><strong>Lizenzdienst <code>lizenz.carlon.app</code>:</strong></p>
       <ul>
-        <li>Erhält den signierten Abo-Ausweis der Praxis und fragt bei Stripe, ob das Abonnement läuft (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO)</li>
-        <li>Legt einen <strong>gehashten</strong> Nutzungsstempel ab (<code>n:</code> + gekürzter SHA-256 der Stripe-Kundennummer, ohne Namen) zur Erkennung aktiver Nutzung — Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO; Löschung nach längstens 400 Tagen</li>
-        <li>Erhält von jedem freigeschalteten Gerät eine <strong>zufällige Gerätekennung</strong> (im Browser erzeugt, ohne Bezug zu Gerät oder Person) und legt sie nur <strong>gehasht</strong> mit dem Zeitpunkt der letzten Erneuerung ab (<code>g:</code> + gekürzter SHA-256), um die Gerätezahl der gebuchten Stufe einzuhalten (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO); ein Eintrag entfällt nach 30 Tagen ohne Erneuerung oder wenn die Praxis das Gerät selbst abmeldet, die Liste spätestens nach 400 Tagen</li>
-        <li>Sieht <strong>keine Gesundheits- oder Pferdedaten</strong></li>
+        <li><strong>Freischaltung und Erneuerung:</strong> Nach der Bestellung ruft der Dienst die Bestellung bei Stripe ab (Stripe-Kundennummer, gebuchte Stufe und Menge, Abostatus, Name des Betriebs, E-Mail-Adresse und Fingerabdruck des Zahlungsmittels) und stellt eine signierte Nutzungsberechtigung aus: einen Abo-Nachweis (Stripe-Kundennummer, Stufe, gebuchte Menge, Name des Betriebs aus der Bestellung) und eine kurz gültige Lizenz für das Gerät (Stufe, Name des Betriebs, Gerätekennung und, falls die Anwendung ihn mitsendet, der öffentliche Schlüssel, mit dem sie Berichte signiert). Bei jeder Erneuerung erhält der Dienst diese Nachweise und die Gerätekennung im Klartext und fragt bei Stripe, ob das Abonnement läuft. Rechtsgrundlage: Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO, soweit Sie selbst unser Vertragspartner sind (z.&nbsp;B. als Inhaberin oder Inhaber einer Einzelpraxis); andernfalls Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (berechtigtes Interesse, das Abonnement dieses Betriebs bereitzustellen)</li>
+        <li><strong>Gerätezahl:</strong> Der Browser erzeugt für jede Installation eine zufällige Kennung und legt sie im lokalen Speicher ab (<code>carlon-geraet</code>); sie enthält weder Namen noch Merkmale der Hardware. Der Dienst führt je Kunde eine Liste (<code>g:</code>), in der ein Prüfwert (SHA-256) jeder Gerätekennung mit dem Zeitpunkt der letzten Erneuerung steht, um die Gerätezahl der gebuchten Stufe einzuhalten (Rechtsgrundlage wie oben). Die Gerätekennung und die signierte Nutzungsberechtigung werden im Browser gespeichert und zur Gerätebindung und zur Prüfung der Lizenz, auch ohne Internetverbindung, ausgelesen; das ist für das gebuchte Abonnement unbedingt erforderlich (§&nbsp;25 Abs.&nbsp;2 Nr.&nbsp;2 TDDDG). Ein Gerät ohne Erneuerung seit 30 Tagen oder ein von der Praxis abgemeldetes Gerät zählt nicht mehr und wird beim nächsten Zugriff auf die Liste entfernt; die Liste wird 400 Tage nach ihrer letzten Änderung gelöscht. Nach einer Selbst-Abmeldung ist für diesen Kunden 7 Tage lang keine weitere möglich; dafür speichert der Dienst den Zeitpunkt der letzten Abmeldung (<code>gf:</code>); der Eintrag läuft nach 30 Tagen ab.</li>
+        <li><strong>Nutzungsstempel:</strong> Prüfwert der Stripe-Kundennummer (<code>n:</code>, gekürzter SHA-256, ohne Namen) mit dem ersten und letzten Tag, an dem sich mindestens eine Installation dieses Kunden beim Lizenzdienst gemeldet hat, und der Zahl solcher Tage (mehrere Meldungen eines Tages zählen einmal; Offline-Nutzung wird nicht erfasst), um zu erkennen, ob ein Abonnement in Gebrauch ist (Kundenbetreuung und Weiterentwicklung) — Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO; der Eintrag läuft 400 Tage nach seiner letzten Aktualisierung ab</li>
+        <li><strong>Testphase einmal je Kunde:</strong> Damit dieselbe Karte oder E-Mail-Adresse die kostenlose Testphase nicht wiederholt erhält, speichert der Dienst Prüfwerte (<code>tv:</code>, gekürzter SHA-256) des Karten-Fingerabdrucks und der E-Mail-Adresse zusammen mit der Stripe-Kundennummer und dem Datum; Löschung drei Jahre nach dem Anlegen. Wird eine Wiederholung erkannt, wird für 400 Tage ein Vermerk unter einem Prüfwert der Kundennummer gespeichert; das Abonnement wird dann erst mit der ersten Zahlung freigeschaltet — Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (berechtigtes Interesse, die einmalige Testphase durchzusetzen)</li>
+        <li>Sieht <strong>keine Gesundheits- oder Pferdedaten</strong></li>
       </ul>
 
-      <p><strong>Infrastruktur des Lizenzdienstes — Cloudflare:</strong></p>
+      <p><strong>Infrastruktur des Lizenzdienstes — Cloudflare:</strong></p>
       <p>
-        Der Lizenzdienst läuft auf <strong>Cloudflare Workers KV</strong>
-        (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA).
-        Cloudflare ist insoweit Empfänger im Sinne des Art.&nbsp;13 Abs.&nbsp;1 lit.&nbsp;e
-        DSGVO. <strong>Aufnahmen laufen nicht darüber</strong> — sie erreichen
-        weder Cloudflare noch uns.
+        Der Lizenzdienst läuft auf <strong>Cloudflare Workers</strong> mit dem Speicher Workers KV
+        (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA), die insoweit als unser
+        Auftragsverarbeiter tätig ist. Wie bei jedem Internetabruf verarbeitet Cloudflare dabei
+        IP-Adresse und Verbindungsdaten. Protokolle der einzelnen Aufrufe sind abgeschaltet; bei Fehlern können technische Fehlertexte (im Einzelfall mit Kennungen aus der Antwort von Stripe) sowie die Kennung eines Preises und die Stufe in den Workers Logs von Cloudflare erscheinen; sie werden dort nach der derzeitigen Standardeinstellung sieben Tage aufbewahrt. Gesundheits-, Pferde- und Messdaten erreichen den Dienst nicht. Während der Ausführung verarbeitet der Dienst kurzzeitig auch die unter „Freischaltung und Erneuerung“ genannten Daten; welche Daten der Lizenzdienst in Workers KV speichert, steht unten; diese Einträge enthalten keine IP-Adressen.
+        <strong>Aufnahmen laufen nicht darüber</strong> — sie erreichen weder Cloudflare noch uns.
       </p>
       <p>
-        <strong>Speicherort:</strong> Für Workers KV lässt sich nach der
-        Herstellerdokumentation <strong>keine Beschränkung auf die EU</strong>
-        festlegen — anders als bei anderen Cloudflare-Diensten gibt es keinen
-        Jurisdiktions-Schalter. Eine Übermittlung in ein Drittland ist deshalb
-        <strong>nicht auszuschließen</strong>. Grundlage sind die
-        EU-Standardvertragsklauseln gem. Durchführungsbeschluss (EU) 2021/914
-        (Art.&nbsp;46 Abs.&nbsp;2 lit.&nbsp;c DSGVO).
+        <strong>Speicherort:</strong> Der Speicher ist <strong>nicht auf die EU beschränkt</strong>;
+        eine Verarbeitung in den USA oder anderen Drittländern ist nicht auszuschließen.
+        Cloudflare, Inc. ist nach dem EU-US Data Privacy Framework zertifiziert
+        (Angemessenheitsbeschluss der EU-Kommission vom 10.07.2023, Art.&nbsp;45 DSGVO); für
+        Übermittlungen, die davon nicht erfasst sind, gelten die EU-Standardvertragsklauseln gem.
+        Durchführungsbeschluss (EU) 2021/914 im Datenverarbeitungszusatz von Cloudflare
+        (Art.&nbsp;46 Abs.&nbsp;2 lit.&nbsp;c DSGVO). Eine Kopie erhalten Sie über den Kontakt in Abschnitt&nbsp;1.
       </p>
       <p>
-        <em>Was dort liegt:</em> ausschließlich der gehashte Nutzungsstempel einer Praxis und die gehashten Gerätekennungen mit dem Zeitpunkt der letzten Erneuerung (beides oben beschrieben) — keine Gesundheitsdaten, keine
-        Pferdedaten, keine Namen. Cloudflare verschlüsselt die abgelegten Werte
-        zusätzlich selbst im Ruhezustand (AES-256-GCM); der Transport erfolgt
+        <em>Was wir dort ablegen:</em> In Workers KV speichert der Lizenzdienst ausschließlich die oben genannten Einträge — Prüfwerte, Zeitpunkte, die Zahl der Meldetage und bei den Testphasen-Einträgen die Stripe-Kundennummer; keine Namen, keine
+        Gesundheits- oder Pferdedaten. Cloudflare verschlüsselt die abgelegten Werte im Ruhezustand (AES-256-GCM); der Transport erfolgt
         über TLS.
       </p>
     </div>
@@ -563,8 +551,7 @@
       Belege, Rechnungen und Abo-Mails kommen von Link.
     </p>
     <p>
-      <strong>Verarbeitung durch Link und Stripe.</strong> Sobald Sie die Bestellseite öffnen, verarbeitet Stripe technische Daten und bei der Eingabe Bestelldaten, auch wenn Sie die Bestellung nicht abschließen. Für die Daten, die im Bestellvorgang erhoben werden, ist Stripe nach den eigenen Datenschutzhinweisen <strong>selbst
-      Verantwortlicher</strong>, unabhängig von uns: für Kaufabwicklung, Zahlung, Rechnung,
+      <strong>Verarbeitung durch Link und Stripe.</strong> Sobald Sie die Bestellseite öffnen, verarbeitet Stripe technische Daten und bei der Eingabe Bestelldaten, auch wenn Sie die Bestellung nicht abschließen. Die im Bestellvorgang erhobenen Daten verarbeitet die jeweils zuständige Gesellschaft der Stripe-Gruppe (Link bzw. Stripe) nach ihren eigenen Datenschutzhinweisen <strong>in eigener Verantwortung</strong>, unabhängig von uns: für Kaufabwicklung, Zahlung, Rechnung,
       Steuer, Support, Erstattungen und Streitfälle. Dort erhoben werden insbesondere Name bzw.
       Unternehmensname, E-Mail-Adresse, Rechnungsadresse, ggf. USt-IdNr., Zahlungsmittel,
       IP-Adresse sowie Geräte- und Browserdaten. Welche Stripe-Gesellschaft verantwortlich ist und
@@ -580,13 +567,13 @@
     <table>
       <thead><tr><th>Angabe</th><th>Wert</th></tr></thead>
       <tbody>
-        <tr><td>Datenkategorien</td><td>Name bzw. Unternehmensname, E-Mail-Adresse, Rechnungsadresse, ggf. USt-IdNr., Art und Marke des Zahlungsmittels mit den letzten vier Ziffern, Stripe-Kundennummer, gebuchte Stufe, Abo- und Zahlungsstatus, Rechnungs- und Steuerbeträge. Vollständige Karten- oder Kontonummern erhalten wir nicht.</td></tr>
-        <tr><td>Zwecke</td><td>Freischaltung und Prüfung des Abonnements (Lizenzdienst, siehe 3.4), Kundenbetreuung, Kündigung und Stufenwechsel, Buchhaltung und steuerliche Aufzeichnungen</td></tr>
-        <tr><td>Rechtsgrundlage</td><td>Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO (Vertrag, soweit Sie selbst Vertragspartner sind); bestellen Sie für einen Betrieb, Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (berechtigtes Interesse an der Abwicklung des Vertrags mit diesem Betrieb); Aufbewahrung Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. §&nbsp;147 AO</td></tr>
-        <tr><td>Empfänger</td><td>Stripe als Betreiber unseres Stripe-Kontos (insoweit auch als unser Auftragsverarbeiter); Cloudflare als Infrastruktur unseres Lizenzdienstes: Dort liegen keine Bestelldaten im Klartext, sondern nur der gehashte Nutzungsstempel und die gehashten Gerätekennungen (siehe 3.4); Finanzbehörden bei gesetzlicher Pflicht</td></tr>
-        <tr><td>Drittlandübermittlung</td><td>Soweit Stripe die Daten unseres Stripe-Kontos in den USA verarbeitet, stützt sich das auf die Zertifizierung von Stripe, LLC nach dem EU-US Data Privacy Framework (Angemessenheitsbeschluss der EU-Kommission vom 10.07.2023, Art.&nbsp;45 DSGVO) und ergänzend auf die EU-Standardvertragsklauseln im Datenverarbeitungsvertrag von Stripe (Art.&nbsp;46 Abs.&nbsp;2 lit.&nbsp;c DSGVO). Für Cloudflare gelten die in 3.4 genannten Standardvertragsklauseln. Eine Kopie der Garantien erhalten Sie über den Kontakt in Abschnitt&nbsp;1. Für die Verarbeitung in eigener Verantwortung von Link und Stripe gelten deren Hinweise.</td></tr>
-        <tr><td>Speicherdauer</td><td>Bestelldaten verarbeiten wir, solange sie für die Vertragsabwicklung erforderlich sind. Buchungsbelege bewahren wir acht Jahre ab Ende des Kalenderjahres ihrer Entstehung auf, empfangene und abgesandte Geschäftsbriefe sechs Jahre ab Ende des Kalenderjahres von Empfang oder Versand (§&nbsp;147 Abs.&nbsp;3 und 4 AO); gesetzliche Verlängerungen bleiben unberührt. Danach werden die Daten gelöscht. Für die Einträge des Lizenzdienstes gelten die Löschfristen in 3.4 (30 bzw. 400 Tage).</td></tr>
-        <tr><td>Pflicht zur Angabe</td><td>Die in der Kasse als erforderlich gekennzeichneten Angaben brauchen wir für den Vertragsschluss; ohne sie kann kein Abonnement abgeschlossen werden. Die USt-IdNr. ist freiwillig, kann aber für die steuerliche Behandlung erheblich sein.</td></tr>
+        <tr><td>Datenkategorien</td><td>Name bzw. Unternehmensname, E-Mail-Adresse, Rechnungsadresse, ggf. USt-IdNr., Art und Marke des Zahlungsmittels mit den letzten vier Ziffern, ein von Stripe gebildeter Fingerabdruck des Zahlungsmittels (keine Kartennummer; nur für die einmalige Testphase, siehe 3.4), Stripe-Kundennummer, gebuchte Stufe und Menge, Abo- und Zahlungsstatus, Rechnungs- und Steuerbeträge. Vollständige Karten- oder Kontonummern erhalten wir nicht.</td></tr>
+        <tr><td>Zwecke</td><td>Freischaltung und Prüfung des Abonnements (Lizenzdienst, siehe 3.4), Durchsetzung der einmaligen Testphase (siehe 3.4), Kundenbetreuung, Kündigung und Stufenwechsel, Buchhaltung und steuerliche Aufzeichnungen</td></tr>
+        <tr><td>Rechtsgrundlage</td><td>Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO, soweit Sie selbst unser Vertragspartner sind; handeln Sie für einen anderen Vertragspartner, Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (berechtigtes Interesse an der Abwicklung des Vertrags mit diesem Betrieb); Aufbewahrung Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;c DSGVO i.&nbsp;V.&nbsp;m. §&nbsp;147 AO; Prüfung der einmaligen Testphase Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO (siehe 3.4)</td></tr>
+        <tr><td>Empfänger</td><td>Stripe als Betreiber unseres Stripe-Kontos (insoweit auch als unser Auftragsverarbeiter); Cloudflare als Auftragsverarbeiter für unseren Lizenzdienst (welche Einträge dort liegen, steht in 3.4); Finanzbehörden bei gesetzlicher Pflicht</td></tr>
+        <tr><td>Drittlandübermittlung</td><td>Soweit Stripe die Daten unseres Stripe-Kontos in den USA verarbeitet, stützt sich das auf die Zertifizierung von Stripe, LLC nach dem EU-US Data Privacy Framework (Angemessenheitsbeschluss der EU-Kommission vom 10.07.2023, Art.&nbsp;45 DSGVO). Soweit eine Übermittlung davon nicht erfasst ist, gelten die EU-Standardvertragsklauseln im Data Transfers Addendum von Stripe (Art.&nbsp;46 Abs.&nbsp;2 lit.&nbsp;c DSGVO). Für Cloudflare siehe 3.4. Eine Kopie der Garantien erhalten Sie über den Kontakt in Abschnitt&nbsp;1. Für die Verarbeitung in eigener Verantwortung von Link und Stripe gelten deren Hinweise.</td></tr>
+        <tr><td>Speicherdauer</td><td>Bestelldaten verarbeiten wir, solange sie für die Vertragsabwicklung erforderlich sind. Buchungsbelege bewahren wir acht Jahre ab Ende des Kalenderjahres ihrer Entstehung auf, empfangene und abgesandte Geschäftsbriefe sechs Jahre ab Ende des Kalenderjahres von Empfang oder Versand (§&nbsp;147 Abs.&nbsp;3 und 4 AO); gesetzliche Verlängerungen bleiben unberührt. Danach werden die Daten gelöscht. Für die Einträge des Lizenzdienstes gelten die Löschfristen in 3.4.</td></tr>
+        <tr><td>Pflicht zur Angabe</td><td>Die in der Kasse als erforderlich gekennzeichneten Angaben sind für den Vertragsschluss nötig; ohne sie kann kein Abonnement abgeschlossen werden. Die USt-IdNr. ist freiwillig, kann aber für die steuerliche Behandlung erheblich sein.</td></tr>
       </tbody>
     </table>
     <p>

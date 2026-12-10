@@ -257,12 +257,13 @@
     <!-- ===== CARLON Equine Measuring Station + Visite (browser, SaaS) ===== -->
     <div class="legal-product">
       <h3>3.4 CARLON Equine Measuring Station &amp; CARLON Equine Visite</h3>
-      <p class="product-meta">Browser · owner measures → encrypted handover → practice assesses</p>
+      <p class="product-meta">Browser · owner measures → handover as a file → practice assesses</p>
 
       <p><strong>Measuring station (the horse owner's browser):</strong></p>
       <ul>
-        <li>RR intervals from the Polar H10 chest strap via Web Bluetooth — <strong>inside the browser only</strong>, never uploaded in clear text</li>
-        <li>Horse name and timestamp, entered by the owner</li>
+        <li>RR intervals from the Polar H10 chest strap via Web Bluetooth — <strong>inside the browser only</strong>, never uploaded to us</li>
+        <li>Horse name, entered by the owner, and time of the measurement</li>
+        <li>For each animal name entered, the measuring station keeps a random identifier in this browser’s local storage so that recordings of the same animal belong together; this is strictly necessary for the function requested (§&nbsp;25(2) no.&nbsp;2 TDDDG) and can be deleted in the browser settings</li>
         <li>No account, no sign-in, no analytics cookies</li>
       </ul>
 
@@ -280,28 +281,21 @@
         file is encrypted <strong>on the owner's device</strong> against the
         practice's public key (ECIES over P-256, HKDF-SHA-256, AES-GCM-256). The
         corresponding private key is created in the practice's browser and never
-        leaves it. In transit the file is therefore unreadable even to the
-        operator of the route chosen by the owner.
+        leaves it. In transit the file is therefore unreadable even to the operator of the route chosen by the owner. This version additionally contains the browser and operating system string (user agent) and details of the requesting practice and of the origin of the request; only the practice can read it.
       </p>
       <p>
-        <strong>Without a practice key:</strong> encryption is then impossible —
-        one cannot encrypt against a key that does not exist. Instead the file is
+        <strong>Without a practice key:</strong> the application then does not encrypt the file, as the practice key it could encrypt against is missing. Instead the file is
         limited to a <strong>reduced dataset</strong>: beat-to-beat intervals,
-        the metrics derived from them, signal quality, sensor designation, time
-        and duration, and the freely chosen name of the animal. It contains
-        <strong>no details about any person</strong> and no identifier of the
-        device — in particular no browser identifier. By choosing the route, the
+        the metrics derived from them, signal quality, the designation of the strap (for the Polar H10 including its device number), time and duration, the measurement context the owner taps, the name of the animal she enters freely, identifiers of the animal and of the recording (the recording identifier is random; the animal identifier is random too and stays the same in this browser for the same name, so that the practice can match recordings over time; if the measurement follows a practice request, it is that practice’s identifier for the animal), and technical details of the recording (format and program version, transport, interruptions and time in the background, battery level and check status of the strap, number of beats, species). It has <strong>no fields for details about any person</strong> (strap number and animal identifier can, however, link several files to one another) and no identifier of the owner’s phone, computer or browser. What goes into the name field is up to the owner; please do not enter names or contact details of people there. Whoever receives the file can read it. By choosing the route, the
         owner decides to whom she identifies herself.
       </p>
       <p class="hinweis">
-        <em>So that this is more than a promise:</em> an automated check
-        (<code>t-dateiweg</code>) blocks release if any field or value pointing
-        to a person appears in that reduced dataset.
+        <em>As a safeguard:</em> we check the reduced dataset with an automated test (<code>t-dateiweg</code>) on test recordings. It reports an error if a field name points to personal details or a value looks like a browser identifier, email address or telephone number. It does not check what is later entered in the name field.
       </p>
 
       <p><strong>Practice cockpit “CARLON Equine Visite”:</strong></p>
       <ul>
-        <li>All practice and patient data stay <strong>local in the practice's browser</strong> (IndexedDB) — there is no Vitalkultur database</li>
+        <li>All practice and patient data stay <strong>local in the practice's browser</strong> (IndexedDB) — there is no Vitalkultur database for them. The licence service does not receive this content; it only processes the order and licence data described below</li>
         <li>The practice's private key never leaves that browser; we cannot restore it either</li>
         <li>The practice sends its findings by its own usual route — just as it transmits findings otherwise. We provide <strong>no transmission path</strong> for this and take no part in it</li>
       </ul>
@@ -310,38 +304,37 @@
         <strong>Roles under Art.&nbsp;4 GDPR:</strong> for the data of its clients and
         patients the <strong>veterinary practice is the controller</strong>.
         Vitalkultur provides the tool and has <strong>no access</strong> to the
-        content. Where an owner hands a recording of her own horse to her own
-        vet, <strong>Art.&nbsp;2(2)(c) GDPR</strong> applies in addition: she is
-        acting for purely personal purposes.
+        content. The owner hands over a recording by a route of her own choosing; Vitalkultur provides no transmission service for this.
       </p>
 
       <p><strong>Licence service <code>lizenz.carlon.app</code>:</strong></p>
       <ul>
-        <li>Receives the practice's signed subscription certificate and asks Stripe whether the subscription is running (Art.&nbsp;6(1)(b) GDPR)</li>
-        <li>Stores a <strong>hashed</strong> usage marker (<code>n:</code> + truncated SHA-256 of the Stripe customer number, without any name) to detect active use — Art.&nbsp;6(1)(f) GDPR; deleted after 400 days at the latest</li>
-        <li>Receives a random device identifier from each activated device (generated in the browser, with no link to the device or a person) and stores it only in <strong>hashed</strong> form together with the time of the last renewal (<code>g:</code> + truncated SHA-256), in order to enforce the number of devices of the booked tier (Art.&nbsp;6(1)(b) GDPR); an entry is removed after 30 days without renewal or when the practice deregisters the device itself, and the list after 400 days at the latest</li>
-        <li>Sees <strong>no health or horse data</strong></li>
+        <li><strong>Activation and renewal:</strong> after the order, the service retrieves the order from Stripe (Stripe customer number, tier and quantity booked, subscription status, name of the business, email address and fingerprint of the payment method) and issues a signed entitlement: a subscription proof (Stripe customer number, tier, quantity booked, name of the business from the order) and a short-lived licence for the device (tier, name of the business, device identifier and, if the application sends it, the public key with which it signs reports). At each renewal the service receives these proofs and the device identifier in clear text and asks Stripe whether the subscription is running. Legal basis: Art.&nbsp;6(1)(b) GDPR where you are our contracting party yourself (e.g. as owner of a sole practice); otherwise Art.&nbsp;6(1)(f) GDPR (legitimate interest in providing that business’s subscription)</li>
+        <li><strong>Number of devices:</strong> the browser creates a random identifier for each installation and keeps it in local storage (<code>carlon-geraet</code>); it contains neither names nor hardware characteristics. The service keeps one list per customer (<code>g:</code>) holding a check value (SHA-256) of each device identifier with the time of the last renewal, in order to enforce the number of devices of the tier booked (legal basis as above). The device identifier and the signed entitlement are stored in the browser and read for device binding and for checking the licence, also offline; this is strictly necessary for the subscription booked (§&nbsp;25(2) no.&nbsp;2 TDDDG). A device without renewal for 30 days, or one the practice deregisters, no longer counts and is removed at the next access to the list; the list is deleted 400 days after its last change. After a self-deregistration, no further one is possible for this customer for 7 days; for this the service stores the time of the last deregistration (<code>gf:</code>); the entry expires after 30 days.</li>
+        <li><strong>Usage marker:</strong> a check value of the Stripe customer number (<code>n:</code>, truncated SHA-256, without any name) with the first and last day on which at least one installation of this customer contacted the licence service and the number of such days (several contacts on one day count once; offline use is not recorded), to see whether a subscription is in use (customer care and product development) — Art.&nbsp;6(1)(f) GDPR; the entry expires 400 days after its last update</li>
+        <li><strong>One trial per customer:</strong> so that the same card or email address does not receive the free trial repeatedly, the service stores check values (<code>tv:</code>, truncated SHA-256) of the card fingerprint and of the email address together with the Stripe customer number and the date; deleted three years after creation. If a repeat is detected, a marker is stored for 400 days under a check value of the customer number; the subscription is then activated only with the first payment — Art.&nbsp;6(1)(f) GDPR (legitimate interest in enforcing the one-time trial)</li>
+        <li>Sees <strong>no health or horse data</strong></li>
       </ul>
 
-      <p><strong>Infrastructure behind the licence service — Cloudflare:</strong></p>
+      <p><strong>Infrastructure behind the licence service — Cloudflare:</strong></p>
       <p>
-        The licence service runs on <strong>Cloudflare Workers KV</strong>
-        (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA).
-        Cloudflare is therefore a recipient within the meaning of
-        Art.&nbsp;13(1)(e) GDPR. <strong>Recordings do not travel through it</strong> —
+        The licence service runs on <strong>Cloudflare Workers</strong> with the Workers KV store
+        (Cloudflare, Inc., 101 Townsend St., San Francisco, CA 94107, USA), acting to that extent as
+        our processor. As with any internet request, Cloudflare processes IP address and connection
+        data. Logs of individual requests are switched off; in case of errors, technical error texts (occasionally with identifiers from Stripe’s response) as well as the identifier of a price and the tier may appear in Cloudflare’s Workers Logs, where they are kept for seven days under the current default setting. Health, horse and measurement data never reach the service. While running, the service briefly also processes the data listed under “Activation and renewal”; which data the licence service stores in Workers KV is set out below; these entries contain no IP addresses. <strong>Recordings do not travel through it</strong> —
         they reach neither Cloudflare nor us.
       </p>
       <p>
-        <strong>Storage location:</strong> according to the vendor's own
-        documentation, Workers KV <strong>cannot be confined to the EU</strong> —
-        unlike other Cloudflare services it offers no jurisdiction switch. A
-        transfer to a third country therefore <strong>cannot be ruled out</strong>.
-        It is based on the EU Standard Contractual Clauses pursuant to
-        Implementing Decision (EU) 2021/914 (Art.&nbsp;46(2)(c) GDPR).
+        <strong>Storage location:</strong> the store is <strong>not confined to the EU</strong>;
+        processing in the USA or other third countries cannot be ruled out. Cloudflare, Inc. is
+        certified under the EU-US Data Privacy Framework (Commission adequacy decision of
+        10 July 2023, Art.&nbsp;45 GDPR); for transfers not covered by it, the EU Standard Contractual
+        Clauses pursuant to Implementing Decision (EU) 2021/914 in Cloudflare’s data processing
+        addendum apply (Art.&nbsp;46(2)(c) GDPR). You can obtain a copy via the contact in section&nbsp;1.
       </p>
       <p>
-        <em>What is stored there:</em> nothing but the hashed usage marker of a practice and the hashed device identifiers with the time of their last renewal (both described above) — no health data, no horse data, no names.
-        Cloudflare additionally encrypts stored values at rest (AES-256-GCM);
+        <em>What we store there:</em> in Workers KV the licence service stores nothing but the entries listed above — check values, times, the number of contact days and, in the trial entries, the Stripe customer number; no names, no health or horse data.
+        Cloudflare encrypts stored values at rest (AES-256-GCM);
         transport runs over TLS.
       </p>
     </div>
@@ -536,8 +529,7 @@
       subscription emails come from Link.
     </p>
     <p>
-      <strong>Processing by Link and Stripe.</strong> As soon as you open the order page, Stripe processes technical data and, as you type, order data, even if you do not complete the order. For the data collected during the order,
-      Stripe states in its privacy notices that it is <strong>a controller in its own right</strong>,
+      <strong>Processing by Link and Stripe.</strong> As soon as you open the order page, Stripe processes technical data and, as you type, order data, even if you do not complete the order. The data collected during the order are processed by the competent company of the Stripe group (Link or Stripe) under its own privacy notices <strong>as a controller in its own right</strong>,
       independent of us: for purchase handling, payment, invoicing, tax, support, refunds and
       disputes. It collects in particular name or company name, email address, billing address,
       VAT ID where given, payment method, IP address and device and browser data. Which Stripe
@@ -553,13 +545,13 @@
     <table>
       <thead><tr><th>Item</th><th>Details</th></tr></thead>
       <tbody>
-        <tr><td>Data categories</td><td>Name or company name, email address, billing address, VAT ID where given, type and brand of the payment method with the last four digits, Stripe customer number, tier booked, subscription and payment status, invoice and tax amounts. We do not receive full card or account numbers.</td></tr>
-        <tr><td>Purposes</td><td>Activating and checking the subscription (licence service, see 3.4), customer support, cancellation and tier changes, bookkeeping and tax records</td></tr>
-        <tr><td>Legal basis</td><td>Art.&nbsp;6(1)(b) GDPR (contract, where you are the contracting party yourself); where you order for a business, Art.&nbsp;6(1)(f) GDPR (legitimate interest in performing the contract with that business); retention Art.&nbsp;6(1)(c) GDPR in conjunction with §&nbsp;147 of the German Fiscal Code (AO)</td></tr>
-        <tr><td>Recipients</td><td>Stripe as operator of our Stripe account (to that extent also as our processor); Cloudflare as infrastructure of our licence service: no order data in clear text are stored there, only the hashed usage marker and the hashed device identifiers (see 3.4); tax authorities where required by law</td></tr>
-        <tr><td>Transfers to third countries</td><td>Where Stripe processes the data of our Stripe account in the USA, this relies on the certification of Stripe, LLC under the EU-US Data Privacy Framework (Commission adequacy decision of 10 July 2023, Art.&nbsp;45 GDPR) and additionally on the EU standard contractual clauses in Stripe’s data processing agreement (Art.&nbsp;46(2)(c) GDPR). For Cloudflare the standard contractual clauses named in 3.4 apply. You can obtain a copy of the safeguards via the contact in section&nbsp;1. For processing under Link’s and Stripe’s own responsibility, their notices apply.</td></tr>
-        <tr><td>Storage period</td><td>We process order data as long as they are needed to perform the contract. We keep accounting vouchers for eight years from the end of the calendar year in which they arose, and business letters received or sent for six years from the end of the calendar year of receipt or dispatch (§&nbsp;147(3) and (4) AO); statutory extensions remain unaffected. The data are then deleted. The licence service entries follow the deletion periods in 3.4 (30 or 400 days).</td></tr>
-        <tr><td>Obligation to provide</td><td>We need the details marked as required at checkout to conclude the contract; without them no subscription can be taken out. The VAT ID is optional but may be relevant for the VAT treatment.</td></tr>
+        <tr><td>Data categories</td><td>Name or company name, email address, billing address, VAT ID where given, type and brand of the payment method with the last four digits, a fingerprint of the payment method formed by Stripe (not a card number; used only for the one-time trial, see 3.4), Stripe customer number, tier and quantity booked, subscription and payment status, invoice and tax amounts. We do not receive full card or account numbers.</td></tr>
+        <tr><td>Purposes</td><td>Activating and checking the subscription (licence service, see 3.4), enforcing the one-time trial (see 3.4), customer support, cancellation and tier changes, bookkeeping and tax records</td></tr>
+        <tr><td>Legal basis</td><td>Art.&nbsp;6(1)(b) GDPR where you are our contracting party yourself; where you act for another contracting party, Art.&nbsp;6(1)(f) GDPR (legitimate interest in performing the contract with that business); retention Art.&nbsp;6(1)(c) GDPR in conjunction with §&nbsp;147 of the German Fiscal Code (AO); checking the one-time trial Art.&nbsp;6(1)(f) GDPR (see 3.4)</td></tr>
+        <tr><td>Recipients</td><td>Stripe as operator of our Stripe account (to that extent also as our processor); Cloudflare as processor for our licence service (the entries stored there are listed in 3.4); tax authorities where required by law</td></tr>
+        <tr><td>Transfers to third countries</td><td>Where Stripe processes the data of our Stripe account in the USA, this relies on the certification of Stripe, LLC under the EU-US Data Privacy Framework (Commission adequacy decision of 10 July 2023, Art.&nbsp;45 GDPR). Where a transfer is not covered by it, the EU standard contractual clauses in Stripe’s Data Transfers Addendum apply (Art.&nbsp;46(2)(c) GDPR). For Cloudflare see 3.4. You can obtain a copy of the safeguards via the contact in section&nbsp;1. For processing under Link’s and Stripe’s own responsibility, their notices apply.</td></tr>
+        <tr><td>Storage period</td><td>We process order data as long as they are needed to perform the contract. We keep accounting vouchers for eight years from the end of the calendar year in which they arose, and business letters received or sent for six years from the end of the calendar year of receipt or dispatch (§&nbsp;147(3) and (4) AO); statutory extensions remain unaffected. The data are then deleted. The licence service entries follow the deletion periods in 3.4.</td></tr>
+        <tr><td>Obligation to provide</td><td>The details marked as required at checkout are needed to conclude the contract; without them no subscription can be taken out. The VAT ID is optional but may be relevant for the VAT treatment.</td></tr>
       </tbody>
     </table>
     <p>
