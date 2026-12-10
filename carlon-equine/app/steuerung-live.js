@@ -80,16 +80,23 @@
     const warte = ms => new Promise(r => setTimeout(r, ms));
     /* 22.11.2026 (Prüfstand): Verbinden scheitert gelegentlich beim ersten Versuch (Stick frisch gestartet, macOS hält alte Verbindung).
        Darum bis zu 5 Versuche mit Zeitlimit, und nach jeder Trennung (Reichweite, Stromausfall am Gateway) von selbst neu verbinden. */
-    const verbinde = async () => { for (let v = 1; v <= 5 && !aus; v++) { try {
+    /* 10.12.2026 (Jan: „extrem robust, idiotensicher“; Prüfkreis STROM=lang): Nach 5 Versuchen gab verbinde() still auf, ein
+       Gateway mit Stromausfall kam nie wieder. Jetzt: nach 5 Versuchen „aufgegeben“ melden (die Aufnahme zeigt „Steuerung neu
+       verbinden“) und trotzdem alle 15 s weiter versuchen, bis die Aufnahme endet. Nur EIN Versuchslauf zugleich, denn
+       disconnect() im Fehlerfall löst selbst gattserverdisconnected aus. */
+    let laeuft = false;
+    const verbinde = async () => { if (laeuft) return; laeuft = true; try { for (let v = 1; !aus; v++) { try {
         const srv = await Promise.race([geraet.gatt.connect(), warte(10000).then(() => { throw new Error('Zeitüberschreitung beim Verbinden'); })]);
         const d = await srv.getPrimaryService(dienst), k = await d.getCharacteristic(kenn);
         k.addEventListener('characteristicvaluechanged', e => { if (!aus) onText(dec.decode(e.target.value)); }); await k.startNotifications(); return;
-      } catch (e) { onFehler && onFehler((e.message || String(e)) + ' · Versuch ' + v); try { geraet.gatt.disconnect(); } catch (_) {} await warte(1000 * v); } } };
+      } catch (e) { if (aus) return; onFehler && onFehler((e.message || String(e)) + ' · Versuch ' + v, v === 5 ? 'aufgegeben' : undefined);
+        try { geraet.gatt.disconnect(); } catch (_) {} await warte(v < 5 ? 1000 * v : 15000); } } } finally { laeuft = false; } };
     (async () => { try {
       geraet = await navigator.bluetooth.requestDevice({ filters: [{ services: [dienst] }], optionalServices: [dienst] });
-      geraet.addEventListener('gattserverdisconnected', () => { if (!aus) { onFehler && onFehler('Gateway getrennt, verbinde neu'); verbinde(); } });
+      geraet.addEventListener('gattserverdisconnected', () => { if (!aus && !laeuft) { onFehler && onFehler('Gateway getrennt, verbinde neu'); verbinde(); } });
       await verbinde();
-    } catch (e) { onFehler && onFehler(e.message || String(e), !geraet); } })();   /* 2. Argument: die Auswahl selbst scheiterte, kein Gerät */
+    } catch (e) { onFehler && onFehler(e.message || String(e), geraet ? undefined : 'auswahl'); } })();
+    /* 2. Argument von onFehler: 'auswahl' = die Geräteauswahl selbst scheiterte (kein Gerät), 'aufgegeben' = 5 Versuche vorbei */
     return () => { aus = true; try { geraet && geraet.gatt.connected && geraet.gatt.disconnect(); } catch (_) {} };
   }
   /* Siemens S7-1200 (ab V4.5) / S7-1500 Web API, Webserver-Funktionshandbuch: POST /api/jsonrpc, Api.Login → result.token,
@@ -193,21 +200,31 @@
        („User cancelled the requestDevice() chooser“), es kam nie ein Steuerungswert, und R._live blieb gesetzt, also kein neuer Versuch.
        Darum: beim Start nur vormerken (R._liveTipp), die Aufnahme zeigt „Steuerung verbinden“; scheitert die Auswahl, kommt der Knopf wieder. */
     aufnahme(R, tipp) { const p = this.profil(R.art); if (!p || R._live) return; let letzte = 0;
-      if (p.art === 'ble' && !tipp) { R._liveTipp = true; return; }
-      R._liveTipp = false; R._liveFehler = null;
+      if (p.art === 'ble' && !tipp) { R._liveTipp = true; R._liveFehler = null; R._liveNeu = false; R._liveZeit = 0; try { R.zeichnen(); } catch (_) {} return; }   /* neue Sitzung: keine Meldung der vorigen, Knopf sofort zeigen */
+      R._liveTipp = false; R._liveFehler = null; R._liveNeu = false;
       const auto = L.automat({ haltSec: p.haltSec || 30, setze: w => { const G = RehaKern.GERAETE[R.art]; let geaendert = false;
           for (const [f, v] of Object.entries(w)) if ((G.felder || []).includes(f) && R.akt[f] !== v) { R.akt[f] = v; geaendert = true; }
-          R._liveZeit = Date.now(); if (geaendert && Date.now() - letzte > 500) { letzte = Date.now(); R.zeichnen(); } },
+          if (geaendert && Date.now() - letzte > 500) { letzte = Date.now(); R.zeichnen(); } },
         stufe: () => { if (p.auto !== false && R.start) R.stufe(); }, ende: () => { if (p.auto !== false && R.start) R.ende(); },
         abweichung: () => { const z = R.log[R.log.length - 1]; if (p.auto !== false && R.start && z && z.device !== 'keines' && z.endSec == null) { z.endSec = R.t(); try { R.entwurf(); } catch (_) {} } },
         zurueck: () => { const z = R.log[R.log.length - 1]; if (z && z.endSec != null) { delete z.endSec; try { R.entwurf(); } catch (_) {} } } });
       /* Viele Steuerungen melden nur Änderungen (LOGO! MQTT: Delta + Herzschlag). Darum letzte Werte merken und jede Sekunde
          prüfen, ob sie lange genug stehen – nicht nur beim Eintreffen einer Nachricht. */
-      let stand = null; const takt = setInterval(() => { if (stand) auto(Object.assign({}, stand), Date.now()); }, 1000);
-      const stop = L.verbinden(p, w => { if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, (f, ohneGeraet) => { R._liveFehler = f;
-        if (ohneGeraet && R._live) { try { R._live(); } catch (_) {} R._live = null; R._liveTipp = true; try { R.zeichnen(); } catch (_) {} } });
+      /* 10.12.2026: Die Anzeige „live / stumm“ hing nur am Neuzeichnen bei neuen Werten, eine verstummte Steuerung sah weiter live aus.
+         Ursache: der Sekundentakt rief setze() mit den alten Werten und erneuerte so _liveZeit ohne jede Meldung. Jetzt setzt
+         nur eine echte Meldung _liveZeit, und der Sekundentakt zeichnet neu, sobald der Zustand wechselt. Steht die Steuerung still, werden alte Werte NICHT als
+         stehend gewertet (sonst entstünde aus einem Funkloch eine Stufe). */
+      let stand = null, zustand = ''; const takt = setInterval(() => { const frisch = R._liveZeit && Date.now() - R._liveZeit < 5000;
+        if (stand && (frisch || p.art !== 'ble')) auto(Object.assign({}, stand), Date.now());   /* Netz-Quellen mit Delta + seltenem Herzschlag (LOGO! MQTT) weiter wie bisher */
+        const z = (frisch ? 'f' : 's') + (R._liveNeu ? 'n' : ''); if (z !== zustand) { zustand = z; try { R.zeichnen(); } catch (_) {} } }, 1000);
+      const stop = L.verbinden(p, w => { R._liveZeit = Date.now(); R._liveNeu = false; R._liveFehler = null; if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, (f, art) => { R._liveFehler = f;
+        if (art === 'aufgegeben') { R._liveNeu = true; try { R.zeichnen(); } catch (_) {} }
+        if (art === 'auswahl' && R._live) { try { R._live(); } catch (_) {} R._live = null; R._liveTipp = true; try { R.zeichnen(); } catch (_) {} } });
       R._live = () => { clearInterval(takt); stop(); }; },
-    aufnahmeEnde(R) { if (R._live) { try { R._live(); } catch (_) {} R._live = null; } }
+    /* Sitzungsende löscht den ganzen Live-Zustand: sonst zeigte die nächste Sitzung beim ersten Zeichnen noch „Live“ (Prüfkreis ZWEI=1) */
+    aufnahmeEnde(R) { if (R._live) { try { R._live(); } catch (_) {} R._live = null; } R._liveNeu = false; R._liveZeit = 0; R._liveFehler = null; },
+    /* „Steuerung neu verbinden“: laufende Versuche beenden und eine frische Geräteauswahl im selben Tipp öffnen */
+    neu(R) { this.aufnahmeEnde(R); this.aufnahme(R, true); }
   };
   window.SteuerLiveUI = ui;
 })();
