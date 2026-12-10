@@ -89,7 +89,7 @@
       geraet = await navigator.bluetooth.requestDevice({ filters: [{ services: [dienst] }], optionalServices: [dienst] });
       geraet.addEventListener('gattserverdisconnected', () => { if (!aus) { onFehler && onFehler('Gateway getrennt, verbinde neu'); verbinde(); } });
       await verbinde();
-    } catch (e) { onFehler && onFehler(e.message || String(e)); } })();
+    } catch (e) { onFehler && onFehler(e.message || String(e), !geraet); } })();   /* 2. Argument: die Auswahl selbst scheiterte, kein Gerät */
     return () => { aus = true; try { geraet && geraet.gatt.connected && geraet.gatt.disconnect(); } catch (_) {} };
   }
   /* Siemens S7-1200 (ab V4.5) / S7-1500 Web API, Webserver-Funktionshandbuch: POST /api/jsonrpc, Api.Login → result.token,
@@ -188,7 +188,13 @@
       Toast.show(en() ? 'Live values saved for this equipment' : 'Live-Werte für dieses Gerät gespeichert', 'ok'); },
     loeschen() { const s = Object.assign({}, State.settings.steuerLive); delete s[this.art]; State.settings.steuerLive = s; State.saveSettings(); this.schliessen(); },
     /* in der Aufnahme: mit gespeichertem Profil verbinden und Einstellungen/Stufen selbst setzen */
-    aufnahme(R) { const p = this.profil(R.art); if (!p || R._live) return; let letzte = 0;
+    /* BLUETOOTH BRAUCHT EIGENEN TIPP (10.12.2026, Prüfkreis steuer-ble-reha): Chrome erlaubt aus einem Tipp nur EINE Geräteauswahl.
+       Beim Reha-Start öffnete starten() die des Gateways und gleich danach die des H10; Chrome brach die des Gateways ab
+       („User cancelled the requestDevice() chooser“), es kam nie ein Steuerungswert, und R._live blieb gesetzt, also kein neuer Versuch.
+       Darum: beim Start nur vormerken (R._liveTipp), die Aufnahme zeigt „Steuerung verbinden“; scheitert die Auswahl, kommt der Knopf wieder. */
+    aufnahme(R, tipp) { const p = this.profil(R.art); if (!p || R._live) return; let letzte = 0;
+      if (p.art === 'ble' && !tipp) { R._liveTipp = true; return; }
+      R._liveTipp = false; R._liveFehler = null;
       const auto = L.automat({ haltSec: p.haltSec || 30, setze: w => { const G = RehaKern.GERAETE[R.art]; let geaendert = false;
           for (const [f, v] of Object.entries(w)) if ((G.felder || []).includes(f) && R.akt[f] !== v) { R.akt[f] = v; geaendert = true; }
           R._liveZeit = Date.now(); if (geaendert && Date.now() - letzte > 500) { letzte = Date.now(); R.zeichnen(); } },
@@ -198,7 +204,8 @@
       /* Viele Steuerungen melden nur Änderungen (LOGO! MQTT: Delta + Herzschlag). Darum letzte Werte merken und jede Sekunde
          prüfen, ob sie lange genug stehen – nicht nur beim Eintreffen einer Nachricht. */
       let stand = null; const takt = setInterval(() => { if (stand) auto(Object.assign({}, stand), Date.now()); }, 1000);
-      const stop = L.verbinden(p, w => { if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, f => { R._liveFehler = f; });
+      const stop = L.verbinden(p, w => { if (Object.keys(w).length) { stand = Object.assign({}, stand, w); auto(Object.assign({}, stand), Date.now()); } }, (f, ohneGeraet) => { R._liveFehler = f;
+        if (ohneGeraet && R._live) { try { R._live(); } catch (_) {} R._live = null; R._liveTipp = true; try { R.zeichnen(); } catch (_) {} } });
       R._live = () => { clearInterval(takt); stop(); }; },
     aufnahmeEnde(R) { if (R._live) { try { R._live(); } catch (_) {} R._live = null; } }
   };
