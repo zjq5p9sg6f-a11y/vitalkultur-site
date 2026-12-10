@@ -3104,7 +3104,7 @@ const Reha={
   sitzungen(hid){ /* immer zeitlich aufsteigend (23.11.): Ablage kann neueste zuerst liefern → neueste Sitzung wurde „Einheit 1 von 8“ ohne Vergleich */
     const L=State.recsFor(hid).filter(r=>r.reha&&r.reha.log&&r.reha.log.length&&Array.isArray(r.rr)&&r.rr.length>30).sort((a,b)=>new Date(a.startedAt)-new Date(b.startedAt));
     const k=L.map(r=>r.id+':'+r.rr.length+':'+r.reha.log.length+':'+(r.reha.log[r.reha.log.length-1]||{}).startSec).join('|'), c=this._sz[hid];
-    if(c&&c.k===k) return [...c.v]; const v=L.map(r=>({rec:r, a:this.kennwerte(r).a}));   /* B-EQ-48 (2): dieselbe Rechnung wie Bericht und KPI (korrigierte Reihe, Rohzeit); vorher Rohreihe → 9 von 12 Stufen-HF anders */ this._sz[hid]={k,v}; return [...v]; },   /* Kopie: ein .sort() beim Aufrufer verdreht sonst den Zwischenspeicher */
+    if(c&&c.k===k&&c.v.length===L.length&&c.v.every((x,i)=>x.rec===L[i])) return [...c.v];   /* nur mit denselben Akten-Objekten: ersetzte Einträge (Rat R9 Astra A8) sonst veraltet */ const v=L.map(r=>({rec:r, a:this.kennwerte(r).a}));   /* B-EQ-48 (2): dieselbe Rechnung wie Bericht und KPI (korrigierte Reihe, Rohzeit); vorher Rohreihe → 9 von 12 Stufen-HF anders */ this._sz[hid]={k,v}; return [...v]; },   /* Kopie: ein .sort() beim Aufrufer verdreht sonst den Zwischenspeicher */
   geraet(s){ const d=(s.a.stufen.find(x=>x.device!=='keines')||{}).device||'keines'; const G=RehaKern.GERAETE[d]||{}; return (typeof Sprache!=='undefined'&&Sprache.cur==='en')?G.en:G.de; },
   mmss(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); },
   z(v,d=0){ return v==null||!isFinite(v)?'–':(d?fmt1(v):fmt0(v)); },
@@ -3683,18 +3683,31 @@ const BeweisAkte={
   _lauf:{},
   neu(rid,input){ const d=input&&input.files&&input.files[0]; if(!d) return; input.value='';
     const moment={jetzt:new Date(),dateiZeit:d.lastModified||null,uhrSprung:Beweisfoto.uhrSprungSek()};
-    return this.reihe(rid,()=>this._speichern(rid,d,moment)).catch(()=>false); },
+    let lief=false;   /* Sperrfehler vor dem Rückruf (Rat R9 Astra A10): Feld ist schon geleert, also Foto lesen und als offen behalten */
+    return this.reihe(rid,()=>{ lief=true; return this._speichern(rid,d,moment); }).catch(async e=>{ if(lief) return false; let bytes;
+      try{ bytes=await Beweisfoto.verkleinern(d); }catch(e2){ Toast.show((this.en()?'Photo could not be read: ':'Foto nicht lesbar: ')+((e2&&e2.message)||e2),'warn'); return false; }
+      return this._sperrFehler(rid,[{bytes,...moment}],{},e); }); },
   /* EIN Schreibweg je Akte (Rat R8, Runde 9 strukturell): Warteschlange dieser Seite UND navigator.locks je Akten-ID über alle Fenster und
      Tabs derselben Herkunft. Alle Schreiber der Akte laufen hier durch: Foto anhängen, Nachlese, Gurt geleert, Abschluss (anlegen),
      Neuauswertung, Steuerungsprotokoll. Innerhalb von reihe nie erneut reihe für dieselbe Akte aufrufen (wartet auf sich selbst). */
   sperre(rid,fn){ const L=typeof navigator!=='undefined'&&navigator.locks; return L&&L.request?L.request('carlon-akte:'+rid,()=>fn()):Promise.resolve().then(fn); },
   reihe(rid,fn){ const vorher=this._lauf[rid]||Promise.resolve(); const p=vorher.catch(()=>{}).then(()=>this.sperre(rid,fn)); this._lauf[rid]=p.catch(()=>false); return p; },
   /* Nur die genannten Felder auf die aktuelle DB-Fassung legen; fehlt die Akte, nichts anlegen (Rat R8 Fable V1) */
-  felderSchreiben(rid,felder){ const F={}; for(const k in felder) if(felder[k]!==undefined) F[k]=felder[k];
-    return this.reihe(rid,()=>DB.aendern('recordings',rid,cur=>cur?Object.assign({},cur,F):null)); },
+  /* Rat R9 Fable N3, Astra A5: abgeleitete Felder (Neuauswertung, Kennzahlen) nur mit Grundlage schreiben: rrSig der Reihe, aus der sie
+     gerechnet wurden, wird im Rückruf mit der DB-Fassung verglichen; weicht sie ab, wird nichts geschrieben (false). Ohne Grundlage
+     werden Unterobjekte (z. B. clinical) feldweise auf die DB-Fassung gelegt, fremde Unterfelder bleiben. */
+  rrSig(x){ const a=(x&&Array.isArray(x.rr))?x.rr:[]; let h=0; for(const v of a) h=(Math.imul(h,31)+Math.round((+v||0)*100))|0; return a.length+':'+h; },
+  felderSchreiben(rid,felder,opt={}){ const F={}; for(const k in felder) if(felder[k]!==undefined) F[k]=felder[k];
+    const obj=v=>!!v&&typeof v==='object'&&!Array.isArray(v), grund=opt.grundlage!==undefined;
+    return this.reihe(rid,async()=>!!(await DB.aendern('recordings',rid,cur=>{ if(!cur) return null; if(grund&&this.rrSig(cur)!==opt.grundlage) return null;
+      const neu=Object.assign({},cur); for(const k in F) neu[k]=(!grund&&obj(F[k])&&obj(cur[k]))?Object.assign({},cur[k],F[k]):F[k]; return neu; }))); },
   /* Abschluss: nur anlegen, wenn unter der ID noch keine Akte liegt; sonst Vorbestand unverändert lassen (Rat R8 Astra A8, Fable V2) */
   anlegen(rec){ return this.reihe(rec.id,async()=>!!(await DB.aendern('recordings',rec.id,cur=>cur?null:rec))); },
-  anhaengen(rid,puffer,opt={}){ return this.reihe(rid,()=>this._anhaengen(rid,puffer,opt)); },
+  anhaengen(rid,puffer,opt={}){ return this.reihe(rid,()=>this._anhaengen(rid,puffer,opt)).catch(e=>this._sperrFehler(rid,puffer,opt,e)); },
+  /* Sperre nicht erhalten oder unerwarteter Abbruch (Rat R9 Astra A10): Puffer bleibt wiederholbar (ohne Doppel), sichtbarer Hinweis */
+  _sperrFehler(rid,puffer,opt={},e){ const en=this.en(); if(opt.behalten!==false){ const O=this.offen[rid]||[]; this.offen[rid]=O.concat((puffer||[]).filter(b=>!O.includes(b))); }
+    const t=(en?'Photo NOT saved: record locked or busy (':'Foto NICHT gespeichert: Akte gesperrt oder belegt (')+((e&&e.message)||e)+(en?') · kept while this page is open, tap “save again” in the record':') · bleibt erhalten, solange die Seite offen ist, in der Akte „erneut speichern“ tippen');
+    if(opt.leise) opt.meldung={t,k:'warn'}; else Toast.show(t,'warn'); return false; },
   /* Nicht gespeicherte Fotos bleiben erhalten, bis ein Versuch gelingt (Rat R3 A1); beim Wiederholen legt nur offenSpeichern zurück, sonst doppelt (Rat R4 N1) */
   offen:{},
   async offenSpeichern(rid){ const P=this.offen[rid]; if(!P||!P.length) return true; delete this.offen[rid]; let ok=false; try{ ok=await this.anhaengen(rid,P,{behalten:false}); }catch(_){ ok=false; } if(!ok) this.offen[rid]=P.concat(this.offen[rid]||[]); return ok; },
@@ -3706,12 +3719,16 @@ const BeweisAkte={
      Felder bleiben, wie ein anderes Fenster sie geschrieben hat. Jeder Puffereintrag trägt eine feste Kennung (tok): Landete ein Versuch
      unbestätigt doch in der Datenbank, hängt der nächste ihn nicht doppelt an. Zustand im Speicher erst nach bestätigtem Zurücklesen. */
   async _anhaengen(rid,puffer,opt={}){ const en=this.en(); if(!puffer||!puffer.length) return false;
-    const behalte=(msg,kopf)=>{ if(opt.behalten!==false) this.offen[rid]=(this.offen[rid]||[]).concat(puffer); Toast.show((kopf||(en?'Photo NOT saved: ':'Foto NICHT gespeichert: '))+msg+(en?' · kept while this page is open, tap “save again” in the record':' · bleibt erhalten, solange die Seite offen ist, in der Akte „erneut speichern“ tippen'),'warn'); return false; };
+    const zeige=(t,k)=>{ if(opt.leise) opt.meldung={t,k}; else Toast.show(t,k); };   /* leise: der Aufrufer fasst alles in EINE Meldung (Rat R9 Fable N1) */
+    const behalte=(msg,kopf)=>{ if(opt.behalten!==false) this.offen[rid]=(this.offen[rid]||[]).concat(puffer); zeige((kopf||(en?'Photo NOT saved: ':'Foto NICHT gespeichert: '))+msg+(en?' · kept while this page is open, tap “save again” in the record':' · bleibt erhalten, solange die Seite offen ist, in der Akte „erneut speichern“ tippen'),'warn'); return false; };
     const listeOk=L=>L===undefined||(Array.isArray(L)&&L.every(f=>f&&typeof f==='object'));   /* null ist kein Altbestand (Rat R8 Astra A7) */
     const r=(State.recordings||[]).find(x=>x.id===rid);
     if(!r||!listeOk(r.beweisfotos)) return behalte(en?'session record not found or photo list unreadable':'Akte der Einheit nicht gefunden oder Fotoliste nicht lesbar');
-    for(const b of puffer) if(!b.tok) b.tok=(root=>root.crypto&&root.crypto.randomUUID?root.crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))(window);
-    const sig=L=>(L||[]).map(f=>f.id+'|'+f.siegel).join(',');
+    /* Jede Kennung steht für genau ein Bild (Rat R9 Astra A6): gleiche Kennung mit anderen Bytes im selben Puffer bekommt eine neue */
+    const neueKennung=()=>(root=>root.crypto&&root.crypto.randomUUID?root.crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))(window);
+    { const gesehen=new Map(); const gleicheBytes=(x,y)=>x===y||(x&&y&&x.length===y.length&&x.every((v,i)=>v===y[i]));
+      for(const b of puffer){ if(!b.tok) b.tok=neueKennung(); else if(gesehen.has(b.tok)&&!gleicheBytes(gesehen.get(b.tok),b.bytes)) b.tok=neueKennung(); if(!gesehen.has(b.tok)) gesehen.set(b.tok,b.bytes); } }
+    const sig=L=>JSON.stringify(L||[]);   /* jedes Feld jedes Fotos, auch Bilddaten (Rat R9 Astra A7) */
     let F=null, neue=[], start=null, z=null;
     for(let versuch=0;versuch<3&&!z;versuch++){
       let d; try{ d=await DB.get('recordings',rid); }catch(_){ return behalte(en?'record not readable, nothing written':'Akte nicht lesbar, nichts geschrieben'); }
@@ -3737,14 +3754,19 @@ const BeweisAkte={
     let y=null;
     try{ y=await DB.get('recordings',rid); const Y=(y&&Array.isArray(y.beweisfotos))?y.beweisfotos:[];
       if(!y||(y.startTapAt||y.startedAt)!==start||Y.length<F.length||!F.every((f,i)=>Y[i]&&this.gleich(Y[i],f))) throw new Error(en?'stored photos differ':'gespeicherte Fotos weichen ab');
+      /* hinter dem eigenen Präfix nur gültige Nachfolger: Objekt, Nummer fortlaufend, Vorgänger = Siegel davor (Rat R9 Astra A9) */
+      for(let i=F.length;i<Y.length;i++){ const g=Y[i], v=Y[i-1]; if(!g||typeof g!=='object'||g.nr!==i+1||!v||g.vorgaenger!==v.siegel) throw new Error(en?'invalid entry after the saved photos':'ungültiger Eintrag hinter den gespeicherten Fotos'); }
     }catch(e){ return behalte((e&&e.message)||String(e),en?'Saving not confirmed: ':'Speichern nicht bestätigt: '); }
-    Object.assign(r,y);   /* Speicherstand = Datenbank; die Prüfung unten läuft gegen die aktuelle Akte (Rat R8 Astra A3) */
-    try{ if(!neue.length) Toast.show(en?'Photos were already saved':'Fotos waren bereits gespeichert','ok');
-      else { const P=[]; for(const f of neue) P.push(await this.pruefe(r,f)); const schlecht=P.find(p=>p.status!=='unverändert'), auff=P.find(p=>p.zeit==='auffällig'||p.vorgeschichte);
-      if(schlecht) Toast.show((en?'Saved, but the check failed: ':'Gespeichert, aber Prüfung fehlgeschlagen: ')+schlecht.gruende.join(', '),'warn');
-      else if(auff) Toast.show((en?'Photo sealed. Note: ':'Foto versiegelt. Hinweis: ')+auff.gruende.join(', '),'warn');
-      else Toast.show(neue.length>1?(en?neue.length+' evidence photos sealed':neue.length+' Beweisfotos versiegelt'):(en?'Evidence photo sealed with time stamp':'Beweisfoto mit Zeitstempel versiegelt'),'ok'); }
-      if(!opt.still){ if(typeof render==='function') render(); else { const el=document.getElementById('rehaAkte'); const h=State.horses.find(x=>x.id===r.horseId); if(el&&h) el.outerHTML=Reha.panel(h); } }
+    /* Speicherstand = Datenbank (Rat R9 Astra A8): den AKTUELLEN Eintrag dieser ID suchen (nicht r, das inzwischen ersetzt sein kann),
+       Felder, die die Datenbank nicht mehr hat, entfernen, dann die DB-Fassung übernehmen. Das Objekt bleibt dasselbe (Ansichten halten es). */
+    let ra=(State.recordings||[]).find(x=>x.id===rid);
+    if(ra){ for(const k of Object.keys(ra)) if(!(k in y)) delete ra[k]; Object.assign(ra,y); } else { (State.recordings=State.recordings||[]).push(y); ra=y; }
+    try{ if(!neue.length) zeige(en?'Photos were already saved':'Fotos waren bereits gespeichert','ok');
+      else { const P=[]; for(const f of neue) P.push(await this.pruefe(ra,f)); const schlecht=P.find(p=>p.status!=='unverändert'), auff=P.find(p=>p.zeit==='auffällig'||p.vorgeschichte);
+      if(schlecht) zeige((en?'Saved, but the check failed: ':'Gespeichert, aber Prüfung fehlgeschlagen: ')+schlecht.gruende.join(', '),'warn');
+      else if(auff) zeige((en?'Photo sealed. Note: ':'Foto versiegelt. Hinweis: ')+auff.gruende.join(', '),'warn');
+      else zeige(neue.length>1?(en?neue.length+' evidence photos sealed':neue.length+' Beweisfotos versiegelt'):(en?'Evidence photo sealed with time stamp':'Beweisfoto mit Zeitstempel versiegelt'),'ok'); }
+      if(!opt.still){ if(typeof render==='function') render(); else { const el=document.getElementById('rehaAkte'); const h=State.horses.find(x=>x.id===ra.horseId); if(el&&h) el.outerHTML=Reha.panel(h); } }
     }catch(_){ }
     return true; },
   /* Feldweiser Vergleich über ALLE Schlüssel beider Objekte, unabhängig von der Reihenfolge (Rat R5 A1: verfahren) */
@@ -3920,7 +3942,7 @@ const RehaLive={
     return (id&&typeof BeweisAkte!=='undefined')?BeweisAkte.reihe(id,()=>this._fundSichern(e)):this._fundSichern(e); },
   async _fundSichern(e){ if(!e||!e.rr||e.rr.length<10) return true;
     const k=(e.ordner||'').replace(/\//g,''), info=H10Speicher.kennungLesen(k)||H10Speicher.kennungLesen(e.kennung||'');
-    let ent=null; try{ ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
+    let ent=null; try{ if(!e._ohneEntwurf) ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
     const gleich=async(store,id,rr)=>{ const z=await DB.get(store,id); const a=store==='recordings'?z&&z.rr:z&&z.liste&&(z.liste.find(x=>x.ordner===e.ordner)||{}).rr; return !!a&&a.length===rr.length&&a.every((x,i)=>x===rr[i]); };
     if(ent&&State.horses.some(h=>h.id===ent.hid)){ const off=ent.spStartMs?(ent.spStartMs-ent.startMs)/1000:0;
       const log=(ent.log||[]).map(m=>{ const o=Object.assign({},m); o.startSec=Math.max(0,Math.round(((m.wandSec!=null?m.wandSec:m.startSec)-off)*10)/10); delete o.wandSec; return o; });
@@ -3934,6 +3956,7 @@ const RehaLive={
            nichts angelegt und der Entwurf bleibt. Kürzer als die live angekommenen Schläge nach dem Speicherstart: nichts ersetzen. */
         let erg='';
         const neu2=await DB.aendern('recordings',id,cur=>{ if(!cur){ erg='weg'; return null; } if(/gurtspeicher/.test(cur.rrQuelle||'')){ erg='schon'; return null; }
+          if(cur.speicher&&cur.speicher.kennung&&cur.speicher.kennung!==k){ erg='fremd'; return null; }   /* Akte gehört zu einer anderen Gurtaufnahme (Eigenbefund R10) */
           const lr=Array.isArray(cur.rr)?cur.rr:[]; let t=0, vor=0; while(vor<lr.length&&t+lr[vor]<=off*1000){ t+=lr[vor]; vor++; }
           if(e.rr.length<lr.length-vor){ erg='kurz'; return null; }
           const sp=Object.assign({kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,nachgelesen:true},cur.speicher&&cur.speicher.geloescht===true?{geloescht:true}:{});
@@ -3942,6 +3965,7 @@ const RehaLive={
           try{ if(typeof Neuauswertung!=='undefined'){ neu.neuauswertung=Neuauswertung._rechnen(neu,Neuauswertung.version()); Neuauswertung._uebernehmen(neu); } }catch(_){ }
           erg='ok'; return neu; });
         if(erg==='schon') return true;
+        if(erg==='fremd') return this._fundSichern(Object.assign({},e,{_ohneEntwurf:true}));   /* nichts ersetzen, Aufnahme in die Gurtfunde */
         if(erg==='weg'){ Toast.show(this.en()?'The session record was deleted in the meantime. Nothing was recreated; the recording stays in the strap.':'Die Akte dieser Sitzung wurde inzwischen gelöscht. Nichts neu angelegt, die Aufnahme bleibt im Gurt.','warn'); return false; }
         if(erg!=='ok'||!neu2||!(await gleich('recordings',id,neu2.rr))) return false;
         const ix=State.recordings.findIndex(r=>r.id===id); if(ix>=0) State.recordings[ix]=neu2; this.entwurfWeg(k);
@@ -4250,11 +4274,26 @@ const RehaLive={
   /* Gurt geleert: nur speicher.geloescht setzen, atomar und in der Foto-Warteschlange (Eigenbefund vor R6, Rat R7 A4) */
   geleertSpeichern(rec){ const tu=()=>DB.aendern('recordings',rec.id,cur=>cur?Object.assign({},cur,{speicher:Object.assign({},cur.speicher||{},{geloescht:true})}):null);   /* nur das eigene Feld, Fotos bleiben wie in der Datenbank (Rat R7 A4) */
     return typeof BeweisAkte!=='undefined'?BeweisAkte.reihe(rec.id,tu):tu(); },
-  async fotosUebernehmen(recId){ this._fotoZiel=recId; try{ for(let i=0;i<50;i++){ const a=this._fotoArbeit||Promise.resolve(); await a; if((this._fotoArbeit||Promise.resolve())===a||!this._fotoArbeit) break; } } finally { this._fotoZiel=null; }
+  async fotosUebernehmen(recId,opt){ this._fotoZiel=recId; try{ for(let i=0;i<50;i++){ const a=this._fotoArbeit||Promise.resolve(); await a; if((this._fotoArbeit||Promise.resolve())===a||!this._fotoArbeit) break; } } finally { this._fotoZiel=null; }
     /* ab hier gehen später eintreffende Fotos dieser Einheit direkt an die gespeicherte Akte (Rat R4 N3) */
     this._fotoNach=recId; this._fotoNachEinheit=this.start;
-    const pf=this.fotos||[]; if(!pf.length) return true; this.fotos=[];
-    return BeweisAkte.anhaengen(recId,pf,{still:true}); },
+    const pf=this.fotos||[]; if(opt) opt.anzahl=pf.length; if(!pf.length) return true; this.fotos=[];
+    return BeweisAkte.anhaengen(recId,pf,Object.assign({still:true},opt||{})); },
+  /* Zweiter Abschluss desselben Entwurfs (Rat R9 Fable N1/N2, Opus A1, Astra A2–A4): unter der ID liegt schon eine Akte. Sie bleibt
+     unverändert; die DB-Fassung kommt in den Speicherstand, angetippte Fotos werden ihr angehängt. Keine Gurtübernahme, nichts im Gurt
+     gelöscht, Entwurf bleibt (die Nachlese ersetzt eine Akte mit anderer Kennung nicht). Genau EINE Meldung, die sagt, was geschah. */
+  async _zweiterAbschluss(rec,ausSpeicher){ const en=this.en(), id=rec.id, hid=this.h.id; let vor=null;
+    try{ vor=await DB.get('recordings',id); }catch(_){ }
+    if(vor){ const ix=State.recordings.findIndex(x=>x.id===id); if(ix>=0) State.recordings[ix]=vor; else State.recordings.push(vor); }
+    const opt={still:true,leise:true}; let ok=true; try{ ok=await this.fotosUebernehmen(id,opt); }catch(_){ ok=false; }
+    const n=opt.anzahl||0;
+    const foto=!n?'':ok?(en?` ${n===1?'The photo was':n+' photos were'} added to it.`:` ${n===1?'Das Foto wurde':n+' Fotos wurden'} ihr angehängt.`)
+      :(en?' Photo NOT saved: ':' Foto NICHT gespeichert: ')+String((opt.meldung&&opt.meldung.t)||'').replace(/^(Foto NICHT gespeichert|Photo NOT saved|Speichern nicht bestätigt|Saving not confirmed): /,'');
+    const gurt=this.sp?(en?' The new recording was not taken over; it stays in the strap.':' Die neue Aufnahme wurde nicht übernommen und bleibt im Gurt.'):(en?' The new recording was not taken over.':' Die neue Aufnahme wurde nicht übernommen.');
+    this.phase=''; this.schliessen();
+    Toast.show((en?'A record for this session already exists; it stays unchanged.':'Für diese Sitzung liegt schon eine Akte vor; sie bleibt unverändert.')+gurt+foto,'warn');
+    try{ Views.openHorse(hid); }catch(_){ }
+    return false; },
   async fertig(){ try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahmeEnde(this); }catch(_){ }
     if(this.phase==='ernte') return;
     const live=this.rr.slice(); if(!this.start||(live.length<30&&!(this.sp&&this.sp.laeuft))){ Toast.show('Noch zu wenige Schläge für eine Sitzung','warn'); return; }
@@ -4275,7 +4314,8 @@ const RehaLive={
     /* Unvollständig (weniger Schläge als live angekommen) → nicht übernehmen, Datei bleibt im Gurt */
     /* Vergleich nur mit den live angekommenen Schlägen NACH dem Speicherstart (der Speicher beginnt einige Sekunden später) */
     const liveNach=this.sp?live.length-(this.sp.liveIdx||0):live.length;
-    if(mem&&mem.rr.length<liveNach-2){ grund=`Gurtdatei unvollständig (${mem.rr.length} statt mindestens ${liveNach} Schläge)`; mem=null; ziel=null; }
+    let kurz=false;   /* keine Toleranz, gleiche Regel wie die Nachlese (Rat R9 Fable N4, Astra A1); gelesen und zu kurz: auch keine Nachlese-Zusage */
+    if(mem&&mem.rr.length<liveNach){ grund=this.en()?`strap file incomplete (${mem.rr.length} instead of at least ${liveNach} beats), stays in the strap`:`Gurtdatei unvollständig (${mem.rr.length} statt mindestens ${liveNach} Schläge), bleibt im Gurt`; mem=null; ziel=null; kurz=true; }
     const ausSpeicher=!!(mem&&mem.rr.length>=30);
     /* 20.11.: Speicher erst spät gestartet (erneuter Versuch) → Live-Schläge bis zum Speicherstart VORN anfügen, sonst ginge z. B. die Ruhe-Referenz verloren */
     const vorn=ausSpeicher&&(this.sp.liveIdx||0)>15?live.slice(0,this.sp.liveIdx).map(x=>Math.round(x*100)/100):null;
@@ -4284,7 +4324,7 @@ const RehaLive={
     /* NACHLESE (02.12.2026): Lief der Gurtspeicher, war beim Fertig aber nicht lesbar (Funkloch), bleibt die Aufnahme im Gurt. Die
        Sitzung wird live gespeichert, Entwurf und Kennung bleiben, und beim nächsten Verbinden dieses Gurts ersetzt fundSichern()
        die Live-Reihe durch die vollständige Gurtreihe (Stufen über die Wandzeit umgerechnet). Erst dann wird im Gurt gelöscht. */
-    const nachlesen=!ausSpeicher&&!!(this.sp&&this.sp.laeuft&&this.kennung);
+    const nachlesen=!ausSpeicher&&!kurz&&!!(this.sp&&this.sp.laeuft&&this.kennung);
     const log=this.log.map(m=>{ const o=Object.assign({},m); if(ausSpeicher&&m.wandSec!=null) o.startSec=Math.max(0,Math.round((m.wandSec-off)*10)/10); if(!nachlesen) delete o.wandSec; return o; });
     const startIso=new Date(ausSpeicher&&!vorn?this.sp.startMs:this.start.getTime()).toISOString();
     const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
@@ -4298,16 +4338,16 @@ const RehaLive={
     /* Rat R8 Astra A8, Fable V2: liegt unter dieser ID schon eine Akte (zweiter Abschluss desselben Entwurfs), bleibt sie unverändert;
        angetippte Fotos werden ihr angehängt, nichts überschrieben, kein Doppel im Zustand */
     const angelegt=await BeweisAkte.anlegen(rec);
-    if(angelegt){ if(!State.recordings.some(x=>x.id===rec.id)) State.recordings.push(rec); }
-    else Toast.show(this.en()?'A record for this session already exists; it stays unchanged.':'Für diese Sitzung liegt schon eine Akte vor; sie bleibt unverändert.','warn');
+    if(!angelegt) return this._zweiterAbschluss(rec,ausSpeicher);
+    if(!State.recordings.some(x=>x.id===rec.id)) State.recordings.push(rec);
     if(typeof BeweisAkte!=='undefined'){ try{ await this.fotosUebernehmen(rec.id); }catch(_){ } }
     /* Löschen im Gurt NUR, wenn die gespeicherte Reihe aus der Datenbank bitgleich zurückkommt */
     let geloescht=false;
-    if(ausSpeicher&&ziel){ try{ const z=await DB.get('recordings',id); if(z&&z.rr.length===rr.length&&z.rr.every((x,i)=>x===rr[i])){ await this.sp.client.loeschen(ziel.ordner); geloescht=true; this.sp.client.sitzungZu(); rec.speicher.geloescht=true; await this.geleertSpeichern(rec); } }catch(_){ } }
+    if(ausSpeicher&&ziel){ try{ const z=await DB.get('recordings',id); if(z&&z.speicher&&z.speicher.kennung===this.kennung&&z.rr.length===rr.length&&z.rr.every((x,i)=>x===rr[i])){ await this.sp.client.loeschen(ziel.ordner); geloescht=true; this.sp.client.sitzungZu(); rec.speicher.geloescht=true; await this.geleertSpeichern(rec); } }catch(_){ } }
     if(!nachlesen&&angelegt) this.entwurfWeg(this.kennung); const hid=this.h.id, fehlend=ausSpeicher?Math.max(0,mem.rr.length-liveNach):0; this.phase=''; this.schliessen();
     Toast.show(ausSpeicher?`Reha-Sitzung gespeichert · vollständig aus dem Gurtspeicher (${fmt0(mem.rr.length)} Schläge${fehlend?', davon '+fmt0(fehlend)+' im Funkloch nur dort':''})${geloescht?' · Gurt geleert':' · Aufnahme bleibt im Gurt'}`
       :(nachlesen?(this.en()?'Session saved (live). The complete recording stays in the strap and is added automatically the next time this strap connects.':'Reha-Sitzung gespeichert (live). Die vollständige Aufnahme bleibt im Gurt und wird beim nächsten Verbinden dieses Gurts automatisch ergänzt.')
-        :(this.sp?'Reha-Sitzung gespeichert (live). Gurtspeicher: '+(grund||'nicht verfügbar'):'Reha-Sitzung gespeichert · in der Akte')),ausSpeicher?'ok':'warn');
+        :(this.sp?(this.en()?'Session saved (live). Strap memory: '+(grund||'not available'):'Reha-Sitzung gespeichert (live). Gurtspeicher: '+(grund||'nicht verfügbar')):(this.en()?'Session saved · in the record':'Reha-Sitzung gespeichert · in der Akte'))),ausSpeicher?'ok':'warn');
     try{ Views.openHorse(hid); }catch(_){ }
     /* Ergebnis gleich zeigen (Usability 20.11.2026): Kennzahlen der Einheit und der Bericht mit einem Tipp, statt ihn in der Tabelle zu suchen */
     const _name=(this.h&&this.h.name)||'';
@@ -5220,7 +5260,7 @@ const Neuauswertung={
     const schritt=()=>{ const t=performance.now(); while(rest.length&&performance.now()-t<12){ const r=rest.shift(); r.neuauswertung=this._rechnen(r,ver); this._uebernehmen(r); geaendert.push(r); }
       if(rest.length) return setTimeout(schritt,0);
       // gespeichert wird nur der Rechenstand (Rohserie und Importwerte bleiben unverändert)
-      (async()=>{ for(const r of geaendert){ try{ await (typeof BeweisAkte!=='undefined'?BeweisAkte.felderSchreiben(r.id,{neuauswertung:r.neuauswertung,metrics:r.metrics,metricsImport:r.metricsImport}):DB.put('recordings',r)); }catch(e){} }   /* Rat R8 Fable V1 */
+      (async()=>{ for(const r of geaendert){ try{ await (typeof BeweisAkte!=='undefined'?BeweisAkte.felderSchreiben(r.id,{neuauswertung:r.neuauswertung,metrics:r.metrics,metricsImport:r.metricsImport},{grundlage:BeweisAkte.rrSig(r)}):DB.put('recordings',r)); }catch(e){} }   /* Grundlage: Rat R9 Fable N3 */   /* Rat R8 Fable V1 */
         try{ if(typeof Baseline!=='undefined') Baseline.triageAuffrischen(); if(geaendert.length>juengste.size&&typeof Nav!=='undefined'&&Nav.refresh) Nav.refresh(); }catch(e){} })(); };
     if(offen.length) setTimeout(schritt,0);
     return this.letzter;
