@@ -140,14 +140,24 @@
 
   /** Sammlungsprüfung einer Sitzung: genau ein Anfang, kein Foto mit zwei Nachfolgern, Nummern eindeutig.
       Ergebnis: { [fotoId]: [Gründe] } nur für auffällige Fotos. */
+  /* Sammlungsbefunde je LISTENPLATZ (Rat R8 Fable V3): ein Foto ohne id geht nicht unter aus['undefined'] verloren; ein fehlender
+     Vorgänger (z. B. erstes Foto entfernt) ist am betroffenen Platz benannt. Ergebnis: Array parallel zu fotos. */
+  function ketteJe(fotos) {
+    const A = fotos || [], aus = A.map(() => []), L = [];
+    A.forEach((f, i) => { if (f && f.siegel) L.push([f, i]); });
+    const wurzeln = L.filter(([f]) => !f.vorgaenger);
+    if (wurzeln.length > 1) wurzeln.forEach(([, i]) => aus[i].push('Kette: mehrere Anfänge in derselben Sitzung'));   /* alle, unabhängig von der Reihenfolge (Rat R7 A5) */
+    const nach = {}; for (const [f, i] of L) if (f.vorgaenger) (nach[f.vorgaenger] = nach[f.vorgaenger] || []).push(i);
+    for (const k in nach) if (nach[k].length > 1) nach[k].forEach(i => aus[i].push('Kette: verzweigt, zwei Fotos mit demselben Vorgänger'));
+    const nr = {}; for (const [f, i] of L) (nr[f.nr] = nr[f.nr] || []).push(i); for (const k in nr) if (nr[k].length > 1) nr[k].forEach(i => aus[i].push('Kette: Nummer doppelt'));
+    const siegel = new Set(L.map(([f]) => f.siegel));
+    for (const [f, i] of L) if (f.vorgaenger && !siegel.has(f.vorgaenger)) aus[i].push('Kette: Anfang fehlt oder Vorgänger fehlt in der Sitzung (früheres Foto entfernt)');
+    return aus;
+  }
+  /* Wie ketteJe, nach id geschlüsselt (ältere Aufrufer und Prüfer) */
   function kette(fotos) {
-    const L = (fotos || []).filter(f => f && f.siegel), aus = {};
-    const add = (f, g) => { (aus[f.id] = aus[f.id] || []).push(g); };
-    const wurzeln = L.filter(f => !f.vorgaenger);
-    if (wurzeln.length > 1) wurzeln.forEach(f => add(f, 'Kette: mehrere Anfänge in derselben Sitzung'));   /* alle, unabhängig von der Reihenfolge (Rat R7 A5) */
-    const nach = {}; for (const f of L) if (f.vorgaenger) (nach[f.vorgaenger] = nach[f.vorgaenger] || []).push(f);
-    for (const k in nach) if (nach[k].length > 1) nach[k].forEach(f => add(f, 'Kette: verzweigt, zwei Fotos mit demselben Vorgänger'));
-    const nr = {}; for (const f of L) (nr[f.nr] = nr[f.nr] || []).push(f); for (const k in nr) if (nr[k].length > 1) nr[k].forEach(f => add(f, 'Kette: Nummer doppelt'));
+    const A = fotos || [], je = ketteJe(A), aus = {};
+    A.forEach((f, i) => { if (je[i].length) (aus[f.id] = aus[f.id] || []).push(...je[i]); });
     return aus;
   }
 
@@ -164,6 +174,6 @@
     return 'data:' + mime + ';base64,' + (typeof btoa === 'function' ? btoa(s) : Buffer.from(bytes).toString('base64'));
   }
 
-  root.Beweisfoto = { VERFAHREN, GRENZE, GRENZE_EN, FRISCH_SEK, UHRSPRUNG_SEK, kanon, versiegeln, pruefen, pruefenDaten, kette, uhrSprungSek, verkleinern, alsDataUrl, bytesAusDataUrl, sha256 };
+  root.Beweisfoto = { VERFAHREN, GRENZE, GRENZE_EN, FRISCH_SEK, UHRSPRUNG_SEK, kanon, versiegeln, pruefen, pruefenDaten, kette, ketteJe, uhrSprungSek, verkleinern, alsDataUrl, bytesAusDataUrl, sha256 };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.Beweisfoto;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -259,14 +259,14 @@
       if (!rec.reha.logHand) rec.reha.logHand = rec.reha.log;
       rec.reha.log = r.log; rec.reha.steuerung = { datei: this.datei, zeilen: this.p.daten.length, versatzSec: +this.versatz || 0, am: new Date().toISOString() };
     try { if (typeof Neuauswertung !== 'undefined') { rec.neuauswertung = Neuauswertung._rechnen(rec, Neuauswertung.version()); Neuauswertung._uebernehmen(rec); } } catch (_) {}
-      await DB.put('recordings', rec);
+      await (typeof BeweisAkte !== 'undefined' ? BeweisAkte.felderSchreiben(rec.id, { reha: rec.reha, neuauswertung: rec.neuauswertung, metrics: rec.metrics, metricsImport: rec.metricsImport }) : DB.put('recordings', rec));   /* Rat R8 Fable V1: nur eigene Felder */
       State.settings.steuerProfile = Object.assign({}, State.settings.steuerProfile, { [art]: { kopf: this.p.kopf.join('|'), map: this.map, versatz: +this.versatz || 0 } }); State.saveSettings();
       UI.closeModal(); Toast.show(en() ? `${r.log.length} stages taken from the controller log` : `${r.log.length} Stufen aus dem Steuerungsprotokoll übernommen`, 'ok'); try { Nav.refresh(); } catch (_) {}
     },
     async zurueck(rid) { const rec = State.recordings.find(r => r.id === rid); if (!rec || !rec.reha || !rec.reha.logHand) return;
       rec.reha.log = rec.reha.logHand; delete rec.reha.logHand; delete rec.reha.steuerung;
     try { if (typeof Neuauswertung !== 'undefined') { rec.neuauswertung = Neuauswertung._rechnen(rec, Neuauswertung.version()); Neuauswertung._uebernehmen(rec); } } catch (_) {}
-      await DB.put('recordings', rec);
+      await (typeof BeweisAkte !== 'undefined' ? BeweisAkte.felderSchreiben(rec.id, { reha: rec.reha, neuauswertung: rec.neuauswertung, metrics: rec.metrics, metricsImport: rec.metricsImport }) : DB.put('recordings', rec));
       Toast.show(en() ? 'Manual stages restored' : 'Handeingabe wiederhergestellt', 'ok'); try { Nav.refresh(); } catch (_) {} }
   };
   window.SteuerUI = ui;
