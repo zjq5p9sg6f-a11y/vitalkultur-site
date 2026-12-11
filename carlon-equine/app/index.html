@@ -4341,8 +4341,10 @@ const State = {
     return false; },
   async _lizenzNachladen(){ if(typeof License!=='undefined'){ try{ await License.loadFromSettings(); }catch(_){ } try{ Nav.render(); }catch(_){ } } },
   async saveSettings(still){ const lauf=async()=>{ await this.lizenzAbgleich(true,still,true); const g=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); this._licGesehen=g; };
-    /* Runde 24/25: jeder Aufruf reiht sich in die Sperre ein (Lesen, Abgleich, Schreiben über alle Tabs nacheinander); unter der Sperre wird nichts nachgeladen, also kein Wiedereintritt. Frist 15 s statt still hängen. */
-    try{ if(typeof navigator!=='undefined'&&navigator.locks){ const o=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(15000)}:{}; await navigator.locks.request('carlon-settings',o,lauf); } else await lauf(); }
+    /* Runde 24/25: jeder Aufruf reiht sich in die Sperre ein (Lesen, Abgleich, Schreiben über alle Tabs nacheinander); unter der Sperre wird nichts nachgeladen, also kein Wiedereintritt.
+       Frist für das WARTEN auf die Sperre (15 s), danach Fehler an den Aufrufer. Ein schon laufender Halter wird nicht abgebrochen (IndexedDB-Schreiben läuft zu Ende).
+       Ohne Web Locks (sehr alte Browser, Safari-Sperrmodus) wie früher ohne Tab-Reihenfolge. */
+    try{ if(typeof navigator!=='undefined'&&navigator.locks){ let o={}; try{ const c=new AbortController(); setTimeout(()=>c.abort(),this._sperrFrist||15000); o={signal:c.signal}; }catch(_){ } await navigator.locks.request('carlon-settings',o,lauf); } else await lauf(); }
     finally{ if(this._nachLaden){ this._nachLaden=false; await this._lizenzNachladen(); } } }, /* Runde 22 B1: gesehen erst nach erfolgreichem Schreiben */
   recsFor(hid){return this.recordings.filter(r=>r.horseId===hid).sort((a,b)=>new Date(a.startedAt)-new Date(b.startedAt));},
   latestFor(hid){const r=this.recsFor(hid);return r[r.length-1];},
@@ -13404,7 +13406,7 @@ const License={
   async deactivate(){
     const altL=State.license, altS=State.settings.license;
     State.license={tier:'demo'};State.settings.license=null;
-    try{ await State.saveSettings(true); }catch(_){ if(State.settings.license===null){ State.license=altL; State.settings.license=altS; } /* Runde 25: hat der Abgleich ein Abo übernommen, bleibt es (passt zu _licGesehen) */ try{ Toast.show('Die Lizenz konnte nicht entfernt werden. Bitte noch einmal versuchen.','warn'); }catch(_){ } try{ Nav.render(); }catch(_){ } return false; } /* Runde 24: bei Speicherfehler alles zurück */
+    try{ await State.saveSettings(true); }catch(_){ const uebernommen=State.settings.license!==null; if(!uebernommen){ State.license=altL; State.settings.license=altS; } /* Runde 25: hat der Abgleich ein Abo übernommen, bleibt es (passt zu _licGesehen) */ try{ Toast.show(uebernommen?'Die Lizenz wurde nicht entfernt, weil auf diesem Gerät inzwischen ein Abo hinterlegt ist':'Die Lizenz konnte nicht entfernt werden. Bitte noch einmal versuchen.','warn'); }catch(_){ } /* Runde 26: bei Abo nicht zum Wiederholen auffordern */ try{ Nav.render(); }catch(_){ } return false; } /* Runde 24: bei Speicherfehler alles zurück */
     try{ Nav.render(); }catch(_){ }
     if(State.settings.license){ try{ Toast.show('Die Lizenz wurde nicht entfernt, weil auf diesem Gerät inzwischen ein Abo hinterlegt ist','warn'); }catch(_){ } return false; } /* Runde 23: Nachprüfung */
     return true;
