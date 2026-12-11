@@ -3683,7 +3683,7 @@ const RehaLive={
       /* 11.12.2026 (echter H10 18121430 am Menschen, Probe mit CoreBluetooth): ein H10 wirbt zeitweise NICHT mit dem Herzdienst
          (Werbung 0x0770/0x2000 statt 180D/FEEE) und fehlte im Browser-Dialog 250 Abfragen lang, obwohl er sendete.
          Deshalb zusätzlich über den Namen finden; der Herzdienst steht in optionalServices und wird nach dem Verbinden geprüft. */
-      const dev=await navigator.bluetooth.requestDevice({filters:frei?[{services:['heart_rate']},{namePrefix:'Polar H10'},{namePrefix:'Polar Verity'},{namePrefix:'Polar OH1'}]:[{name:h.gurt}],optionalServices:dienste}); this.dev=dev; try{ Diagnose.notiz('gurt-gewaehlt',{name:dev.name,art:this.art,frei}); }catch(_){ }
+      const dev=await GurtFilter.waehlen(frei?null:h.gurt,dienste); this.dev=dev; try{ Diagnose.notiz('gurt-gewaehlt',{name:dev.name,art:this.art,frei}); }catch(_){ }
       dev.addEventListener&&dev.addEventListener('gattserverdisconnected',()=>this.wiederverbinden());
       /* 11.12.2026 (echter H10 18121430): Chrome meldete beim ersten Verbinden nach 1 s NetworkError, derselbe Gurt verband sich
          per CoreBluetooth sofort und lieferte HF. Ein einzelner Fehlversuch beendete die Aufnahme. Jetzt bis zu 4 Versuche
@@ -3699,7 +3699,8 @@ const RehaLive={
       try{ navigator.storage&&navigator.storage.persist&&navigator.storage.persist(); }catch(_){ }
       this._takt=setInterval(()=>{ this.kopf(); if(this.start&&(this._tk=(this._tk||0)+1)%2===0) this.hrvZeichnen(); },1000); this.zeichnen();
       if(typeof H10Speicher==='undefined') this.beginnen(); else this.speicherStarten();
-    }catch(e){ if(h.gurt&&!(opt&&opt.frei)&&e&&e.name==='NotFoundError'){ this.gurtWahl=true; this.zeichnen(); return; }
+    }catch(e){ try{ Diagnose.notiz('gurt-start-fehler',{name:e&&e.name,msg:String(e&&e.message||e).slice(0,160)}); }catch(_){ }
+      if(h.gurt&&!(opt&&opt.frei)&&e&&e.name==='NotFoundError'){ this.gurtWahl=true; this.zeichnen(); return; }
       /* 02.12.2026: verständlich statt roher Browsermeldung („Must be handling a user gesture …“, „User cancelled …“) */
       const en=this.en(), n=e&&e.name, txt=n==='NotFoundError'?(en?'No strap selected. Moisten the strap, put it on the horse, then try again.':'Kein Gurt gewählt. Gurt anfeuchten, am Pferd anlegen und erneut starten.')
         :n==='SecurityError'||n==='NotAllowedError'?(en?'The browser did not open the strap dialog. Please tap “Start rehab session” again.':'Der Browser hat den Gurt-Dialog nicht geöffnet. Bitte „Reha-Einheit starten“ noch einmal antippen.')
@@ -3735,7 +3736,7 @@ const RehaLive={
   async neuWaehlen(){ const en=this.en(); try{ const dienste=['heart_rate','battery_service']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
       /* hängenden Versuch zuerst abbrechen: solange Chrome noch verbindet, steht der Gurt nicht im Gerätedialog */
       if(this._connP){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
-      const name=this.dev&&this.dev.name; const d=await navigator.bluetooth.requestDevice({filters:name?[{name}]:[{services:['heart_rate']},{namePrefix:'Polar H10'}],optionalServices:dienste});
+      const name=this.dev&&this.dev.name; const d=await GurtFilter.waehlen(name||null,dienste);
       if(d!==this.dev){ d.addEventListener&&d.addEventListener('gattserverdisconnected',()=>this.wiederverbinden()); this.dev=d; } this._connP=null; this._wartetTipp=false;
       if(!this._wv) this.wiederverbinden(); }
     catch(e){ Toast.show(e&&e.name==='NotFoundError'?(en?'No strap selected. Moisten the strap and try again.':'Kein Gurt gewählt. Gurt anfeuchten und erneut versuchen.'):(en?'Strap not found: ':'Gurt nicht gefunden: ')+(e&&e.message||e),'warn'); } },
@@ -4202,6 +4203,19 @@ const RehaLive={
 };
 
 /* Kennungen verworfener Aufnahmen, deren Löschen im Gurt noch aussteht (Gurt war beim Verwerfen nicht erreichbar) */
+/* Gerätefilter für den Gurt (11.12.2026, Probe am echten H10): Chrome am Mac listet einen gekoppelten Gurt zweimal, einmal aus der
+   macOS-Kopplungsliste (klassisch, ohne Werbedaten, Verbinden scheitert mit „Unsupported device.“) und einmal aus der Funkwerbung.
+   Jeder Filter verlangt deshalb Werbedaten: Pulsdienst ODER Polar-Herstellerkennung 0x006B. Kennt ein Browser manufacturerData
+   nicht (TypeError), gilt der alte Filter. */
+const GurtFilter = {
+  POLAR: 0x006B,
+  fuer(name){ const m=[{companyIdentifier:this.POLAR}];
+    if(name) return [{name,services:['heart_rate']},{name,manufacturerData:m}];
+    return [{services:['heart_rate']},{namePrefix:'Polar H10',manufacturerData:m},{namePrefix:'Polar Verity',manufacturerData:m},{namePrefix:'Polar OH1',manufacturerData:m}]; },
+  alt(name){ return name?[{name}]:[{services:['heart_rate']},{namePrefix:'Polar H10'},{namePrefix:'Polar Verity'},{namePrefix:'Polar OH1'}]; },
+  async waehlen(name,dienste){ try{ return await navigator.bluetooth.requestDevice({filters:this.fuer(name),optionalServices:dienste}); }
+    catch(e){ if(e&&e.name==='TypeError'){ try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ } return navigator.bluetooth.requestDevice({filters:this.alt(name),optionalServices:dienste}); } throw e; } }
+};
 const Verworfen = {
   _l(){ try{ return JSON.parse(localStorage.getItem('vk.verworfen')||'[]'); }catch(_){ return []; } },
   _s(l){ try{ localStorage.setItem('vk.verworfen',JSON.stringify(l.slice(-50))); }catch(_){ } },
