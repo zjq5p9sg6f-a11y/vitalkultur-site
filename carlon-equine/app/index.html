@@ -4327,18 +4327,19 @@ const State = {
      geändert (z. B. Freischalt-Link im neuen Tab) und dieser Tab nicht, übernimmt er sie, statt sie mit seinem alten Stand zu überschreiben. */
   /* Runde 22: Abo = Abo-Ausweis MIT Lizenz oder laufender fremder Anbieter. Ausweis ohne Lizenz (nie gezahlt) zählt nicht. */
   _abo(x){ return !!x&&((!!x.sub&&!!x.key)||(!!x.provider&&x.provider!=='offline'&&!!x.tier&&x.tier!=='demo')); },
-  async lizenzAbgleich(){
-    try{ const alt=await DB.get('settings','app'), da=(alt&&alt.data&&alt.data.license)||null, j=x=>JSON.stringify(x||null);
+  async lizenzAbgleich(streng){
+    let alt; try{ alt=await DB.get('settings','app'); }catch(f){ if(streng) throw f; return false; } /* Runde 23: Lesefehler am Schreibpunkt bricht das Speichern ab */
+    try{ const da=(alt&&alt.data&&alt.data.license)||null, j=x=>JSON.stringify(x||null);
       if(this._licGesehen!==undefined&&j(da)!==this._licGesehen){
         const eigen=j(this.settings.license)!==this._licGesehen;
         /* Runde 22: Abo-Schutz am Schreibpunkt. Hat ein anderer Tab ein Abo gespeichert, gewinnt es, auch wenn dieser Tab selbst etwas gesetzt hat. */
-        if(!eigen||(this._abo(da)&&!this._abo(this.settings.license))){
+        if(!eigen||(this._abo(da)&&!this._abo(this.settings.license)&&!this._abo(JSON.parse(this._licGesehen)))){ /* Runde 23: kannte dieser Tab das Abo schon, gilt seine bewusste Änderung */
           this.settings.license=da; this._licGesehen=j(da);
           if(eigen){ try{ Toast.show('Auf diesem Gerät ist inzwischen ein Abo hinterlegt, es bleibt bestehen','info'); }catch(_){ } }
           if(typeof License!=='undefined'){ try{ await License.loadFromSettings(); }catch(_){ } try{ Nav.render(); }catch(_){ } }
           return true; } } }catch(_){ }
     return false; },
-  async saveSettings(){ await this.lizenzAbgleich(); const g=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); this._licGesehen=g; }, /* Runde 22 B1: gesehen erst nach erfolgreichem Schreiben */
+  async saveSettings(){ await this.lizenzAbgleich(true); const g=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); this._licGesehen=g; }, /* Runde 22 B1: gesehen erst nach erfolgreichem Schreiben */
   recsFor(hid){return this.recordings.filter(r=>r.horseId===hid).sort((a,b)=>new Date(a.startedAt)-new Date(b.startedAt));},
   latestFor(hid){const r=this.recsFor(hid);return r[r.length-1];},
   consultsFor(hid){return this.consults.filter(c=>c.horseId===hid).sort((a,b)=>new Date(b.date)-new Date(a.date));},
@@ -5981,7 +5982,7 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
     for(const [q,min] of [[State.horses,2],[State.settings,3],[State.owners,3],[State.kunden,3]]){ try{ if(Array.isArray(q)) q.forEach(x=>gehe(x,1,min,'')); else gehe(q,0,3,''); }catch(_){ } }
     this._tel=[...tel].sort((a,b)=>b.length-a.length); this._telVoll=[...voll]; /* Runde 12: Zahlengleichheit nur mit ganzen Nummern, nicht mit Teilgruppen */ /* Runde 20: längste zuerst, sonst trifft eine Teilgruppe vor der ganzen Nummer */
     return [...m].sort((a,b)=>b.length-a.length); },
-  schwaerzen(o){ const N=this.namen(), TS0='[\\s\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TSP='[\\s.\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TEL=(this._tel||[]).flatMap(d=>{ const D=d.split('').join(TS0), DP=d.split('').join(TSP), V='(?:(?:\\+|00)?49'+TS0+')?'; return ['(?<![0-9])'+V+'(?:0'+TS0+')+'+D+'(?![0-9])','\\+'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9]|[0-9][.,])00'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9]|[0-9][.,])'+V+D+'(?![0-9]|[.,][0-9])']; }); /* Runde 16/17/18/20: Nachkommastellen sind keine Nummer, mit führender 0, + oder 00 (jede Landesvorwahl) ist es immer eine */ /* Runde 15: ganze Ziffernfolge, kein Punkt (Dezimalwert), Vorwahl 0 oder 49 davor erlaubt */ /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
+  schwaerzen(o){ const N=this.namen(), TS0='[\\s\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TSP='[\\s.\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TEL=(this._tel||[]).flatMap(d=>{ const D=d.split('').join(TS0), DP=d.split('').join(TSP), V='(?:(?:\\+|00)?49'+TS0+')?'; return ['(?<![0-9])'+V+'(?:0'+TS0+')+'+DP+'(?![0-9])','\\+'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9])00'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9]|[0-9][.,])'+V+D+'(?![0-9]|[.,][0-9])']; }); /* Runde 16/17/18/20: Nachkommastellen sind keine Nummer, mit führender 0, + oder 00 (jede Landesvorwahl) ist es immer eine */ /* Runde 15: ganze Ziffernfolge, kein Punkt (Dezimalwert), Vorwahl 0 oder 49 davor erlaubt */ /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
     const esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[\\s\\u00a0]+'), langN=N.filter(n=>n.length>=5).map(esc), lang=langN.concat(TEL), kurz=N.filter(n=>n.length<5).map(esc);
     const TK={test:k=>this.telK(k)}, TS=new Set(this._telVoll||[]), KT=/kontakt|contact|besitzer|owner|halter|tierarzt|praxis|klinik|kunde/i, W=(x,tel,R,F,pk)=>Array.isArray(x)?x.map(y=>W(y,tel,R,F,pk)):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,W(v,tel||TK.test(k)||(/^(nummer|number|nr|nummern|numbers)$/i.test(k)&&KT.test(pk||'')),R,F,k)])):Number.isInteger(x)&&((tel&&Math.abs(x)>=100)||TS.has(String(Math.abs(x))))?'[Nummer]':typeof x==='string'?(t=>tel?t.replace(/\+?\d[\d\s\-\/.()\u00a0\u2010-\u2015]*\d/g,z=>z.replace(/\D/g,'').length>=3?'[Nummer]':z):t)(R?x.normalize('NFC').replace(R,F||'[Name]'):x):x; /* Runde 8/9: nur ganze Wortteile (nicht rrMittel), nur Ganzzahlen, auch in Listen */
     if(!N.length&&!TEL.length) return W(JSON.parse(JSON.stringify(o)),false,null,null); /* Runde 11: unter Telefonschlüsseln jede Ziffernfolge ab 6 Stellen, auch ohne Stammdaten */
@@ -13192,7 +13193,7 @@ const License={
      Der Schlüssel steht im Anker, erreicht nie einen Server und wird sofort aus der Adresszeile entfernt.
      Eine laufende bezahlte Lizenz anderer Art wird nie still überschrieben. */
   /* Runde 22: eine Abo-Regel für Link, Knopf und Schreibpunkt: Ausweis mit Lizenz oder laufender fremder Anbieter */
-  _istAbo(s,l){ const t=x=>!!x&&((!!x.sub&&!!(x.key||l.key))||(!!x.provider&&x.provider!=='offline'&&!!x.tier&&x.tier!=='demo')); return t(s)||t(l); },
+  _istAbo(s,l){ const t=x=>!!x&&((!!x.sub&&!!x.key)||(!!x.provider&&x.provider!=='offline'&&!!x.tier&&x.tier!=='demo')); return t(s)||t(l); },
   async schluesselAusLink(){
     const m=/(?:^#|&)lizenz=([^&]+)/.exec(location.hash||''); if(!m) return null;
     history.replaceState(null,'',location.pathname+location.search);
@@ -13398,6 +13399,8 @@ const License={
   },
   async deactivate(){
     State.license={tier:'demo'};State.settings.license=null;await State.saveSettings();Nav.render();
+    if(State.settings.license){ try{ Toast.show('Die Lizenz wurde nicht entfernt, weil auf diesem Gerät inzwischen ein Abo hinterlegt ist','warn'); }catch(_){ } return false; } /* Runde 23: Nachprüfung */
+    return true;
   },
   async loadFromSettings(){
     const l=State.settings.license;
