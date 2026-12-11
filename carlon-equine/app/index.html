@@ -2274,7 +2274,7 @@ header.k7 #tierPill,header.k7 .post-pill{display:none}
 <script src="bestand-kern.js?v=2"></script>
 <script src="symbole.js?v=20261204e"></script>
 <script src="steuerung.js?v=5"></script>
-<script src="steuerung-live.js?v=8"></script>
+<script src="steuerung-live.js?v=9"></script>
 <script src="vorfuehrung.js?v=4"></script>
 <script src="bericht-pdf.js?v=3"></script>
 <script>/* 21.11.2026 Muttersprachler-Review: „water treadmill“ ist der übliche englische Fachbegriff. Nur Anzeige in Visite; reha-kern.js (gemeinsam mit Equine) bleibt unverändert, Equine-Session informiert. */
@@ -3637,6 +3637,15 @@ const Reha={
    Vollbild am Gerät: H10 per Web Bluetooth (Herzfrequenz-Dienst, RR in 1/1024 s), große Live-Herzfrequenz, Stufen per
    großem Tipp oder per Sprache („Stufe“, „Ende“, „Fertig“, „Tempo plus“), Bildschirm bleibt wach. Fertig = die Aufnahme
    liegt sofort in der Akte (kein Dateiweg). Gespeichert werden Rohreihe und Rohmarken; Auswertung bei jeder Ansicht neu. */
+/* NAHT (11.12.2026): Der H10 quittiert START, sein Speicher beginnt aber manchmal erst Sekunden später. Die Live-Schläge dieser
+   Sekunden fehlen dann in der Gurtdatei. Die Naht wird aus den Daten gelesen, nicht vermutet: k = Zahl der Live-Schläge vor dem
+   ersten Gurtschlag, gefunden als Lage, an der die ersten W Gurtschläge auf ±3 ms mit der Live-Reihe übereinstimmen. Nur eine
+   eindeutige Lage zählt (≥ 80 % Treffer, keine zweite Lage über 50 %), sonst null und der bisherige Weg gilt. */
+function rehaNaht(live,mem,ab){ if(!live||!mem) return null; const W=Math.min(20,mem.length); if(W<8) return null;
+  let best=-1, bestK=null, zweit=0; const bis=Math.min(live.length-W,(ab||0)+240);
+  for(let k=Math.max(0,ab||0);k<=bis;k++){ let n=0; for(let i=0;i<W;i++) if(Math.abs(live[k+i]-mem[i])<=3) n++;
+    if(n>best){ zweit=Math.max(zweit,best); best=n; bestK=k; } else if(n>zweit) zweit=n; }
+  return best>=0.8*W&&zweit<=0.5*W?bestK:null; }
 const RehaLive={
   aktiv:false,
   START:{aquatrainer:{waterHeight:'carpus',waterTempC:18,speedKmh:4,reverse:false},laufband:{speedKmh:6,inclinePercent:0,reverse:false},
@@ -3671,7 +3680,7 @@ const RehaLive={
          „Anderen Gurt wählen“ zeigt alle. Die Kennung im Gurtspeicher enthält das Pferd, ein vertauschter Gurt wird beim
          Auslesen trotzdem richtig zugeordnet. */
       const frei=!!(opt&&opt.frei)||!h.gurt;
-      const dev=await navigator.bluetooth.requestDevice({filters:frei?[{services:['heart_rate']}]:[{name:h.gurt}],optionalServices:dienste}); this.dev=dev;
+      const dev=await navigator.bluetooth.requestDevice({filters:frei?[{services:['heart_rate']}]:[{name:h.gurt}],optionalServices:dienste}); this.dev=dev; try{ Diagnose.notiz('gurt-gewaehlt',{name:dev.name,art:this.art,frei}); }catch(_){ }
       dev.addEventListener&&dev.addEventListener('gattserverdisconnected',()=>this.wiederverbinden());
       await this.verbinden();
       /* START-TOR (20.11.2026, Jan: „erst starten, wenn interne Speicheraufnahme UND Live sichergestellt sind, idiotensicher“):
@@ -3729,7 +3738,7 @@ const RehaLive={
      Dialog nach 40 s sofort; Neuladen löste es). Darum: nur 24 s selbst versuchen, dann den offenen Versuch abbrechen und auf einen Tipp
      „Gurt wieder verbinden“ warten (frischer Gerätedialog, dieselbe Sitzung läuft weiter). Der Gurt zeichnet die ganze Zeit im Speicher. */
   FENSTER_MS:24000,
-  async wiederverbinden(){ if(!this.aktiv||this._wv) return; this._wv=true; this._wartetTipp=false;
+  async wiederverbinden(){ try{ if(this.aktiv) Diagnose.notiz('gurt-getrennt',{schlaege:(this.rr||[]).length,laufend:!!this._wv}); }catch(_){ } if(!this.aktiv||this._wv) return; this._wv=true; this._wartetTipp=false;
     const l0=this.luecken[this.luecken.length-1]; if(!l0||l0.bisSec!=null) this.luecken.push({abSec:this.tw(),nachSchlag:this.rr.length}); this.kopf();
     const t0=Date.now();
     try{ for(let i=0;this.aktiv;i++){ this._wvN=i; if(i===4) this.kopf(); await new Promise(r=>setTimeout(r,i<3?1500:3000));
@@ -3759,19 +3768,30 @@ const RehaLive={
   async speicherStarten(){
     if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp;
     try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
-    const versuch=async()=>{
+    const versuch=async(gekoppelt)=>{
       try{ await sp.client.sitzungAuf(); }catch(_){ }
       const st=await sp.client.status(); if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); }
       const alt=await sp.client.aufnahmen();
-      for(const a of alt){ this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); const e=await sp.client.ernte(a,n=>{ this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); });
+      for(const a of alt){ this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
+        try{ e=await sp.client.ernte(a,n=>{ this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); }); }
+        catch(f){
+          /* 11.12.2026 (Weber-Termin 08.12.; Jan 09.12.: „retten versuchen, sonst löschen und starten, ohne Rückfrage, eine Zeile“):
+             Ab H10-Firmware 4 liest nur das Gerät, das die Aufnahme gestartet hat (Polar SDK #778), alle anderen bekommen 106.
+             Nach der Kopplung ist 106 beim Lesen also eine fremde Aufnahme, kein Kopplungsfehler. Lässt sie sich löschen, war
+             die Kopplung in Ordnung: löschen, eigene Aufnahme starten, eine Zeile. Wirft auch das Löschen 106, ist der Gurt
+             wirklich nicht gekoppelt (alter Weg). Andere Fehler (103 usw.) werden nie mit Löschen beantwortet. */
+          if(!(gekoppelt&&f&&f.code===106)) throw f;
+          await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
+          const z=this.en()?'Old strap recording not saved (started by another device), strap is recording':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet), Gurt läuft';
+          sp.altText=z; try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); Toast.show(z,'warn'); }catch(_){ } continue; }
         if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
-      await sp.client.start(this.kennung); sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
+      await sp.client.start(this.kennung); try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length}); }catch(_){ } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
-    catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
-    this.spText=''; this.kopf(); if(!this.start) this.beginnen(); },
-  spAus(e){ if(this.sp){ this.sp.laeuft=false; this.sp.fehler=String((e&&e.message)||e); } try{ console.warn('[Gurtspeicher]',e); }catch(_){ }
+    catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(true); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
+    this.spText=sp.altText||''; this.kopf(); if(!this.start) this.beginnen(); },
+  spAus(e){ try{ Diagnose.notiz('gurtspeicher-fehler',{code:e&&e.code||null,msg:String((e&&e.message)||e).slice(0,200),versuch:(this._spN||0)+1,live:!!this.start}); }catch(_){ } if(this.sp){ this.sp.laeuft=false; this.sp.fehler=String((e&&e.message)||e); } try{ console.warn('[Gurtspeicher]',e); }catch(_){ }
     /* 20.11.2026 (Jan: „interne Aufnahme und Live müssen immer zu 100 % laufen, idiotensicher“): nicht aufgeben, solange live läuft.
        Bis zu 6 neue Versuche (15, 30, 45 … s), Hinweis mit Zähler; Kopplung (106) braucht den Menschen und wird nicht wiederholt. */
     if(this.aktiv&&!(e&&e.code===106)&&(this._spN=(this._spN||0)+1)<=6){ const n=this._spN, sek=15*n;
@@ -4101,11 +4121,13 @@ const RehaLive={
     }
     /* Unvollständig (weniger Schläge als live angekommen) → nicht übernehmen, Datei bleibt im Gurt */
     /* Vergleich nur mit den live angekommenen Schlägen NACH dem Speicherstart (der Speicher beginnt einige Sekunden später) */
-    const liveNach=this.sp?live.length-(this.sp.liveIdx||0):live.length;
+    const nahtK=mem&&this.sp?rehaNaht(live,mem.rr,this.sp.liveIdx||0):null;
+    const liveNach=this.sp?live.length-Math.max(this.sp.liveIdx||0,nahtK||0):live.length;
     if(mem&&mem.rr.length<liveNach-2){ grund=`Gurtdatei unvollständig (${mem.rr.length} statt mindestens ${liveNach} Schläge)`; mem=null; ziel=null; }
     const ausSpeicher=!!(mem&&mem.rr.length>=30);
     /* 20.11.: Speicher erst spät gestartet (erneuter Versuch) → Live-Schläge bis zum Speicherstart VORN anfügen, sonst ginge z. B. die Ruhe-Referenz verloren */
-    const vorn=ausSpeicher&&(this.sp.liveIdx||0)>15?live.slice(0,this.sp.liveIdx).map(x=>Math.round(x*100)/100):null;
+    const vornN=ausSpeicher?(nahtK>0?nahtK:((this.sp.liveIdx||0)>15?this.sp.liveIdx:0)):0;
+    const vorn=vornN>0?live.slice(0,vornN).map(x=>Math.round(x*100)/100):null;
     const off=ausSpeicher&&!vorn?(this.sp.startMs-this.start.getTime())/1000:0;
     const rr=ausSpeicher?(vorn?vorn.concat(mem.rr):mem.rr.slice()):live.map(x=>Math.round(x*100)/100);
     /* NACHLESE (02.12.2026): Lief der Gurtspeicher, war beim Fertig aber nicht lesbar (Funkloch), bleibt die Aufnahme im Gurt. Die
@@ -4116,7 +4138,7 @@ const RehaLive={
     const startIso=new Date(ausSpeicher&&!vorn?this.sp.startMs:this.start.getTime()).toISOString();
     const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
     const _modell=((State.settings.rehaModelle||{})[this.art]||'').trim();   /* 20.11.: Hersteller und Modell zum Zeitpunkt der Aufnahme festhalten */
-    const rec={id,horseId:this.h.id,startedAt:startIso,durationSec:dauer,beatCount:rr.length,rr,reha:_modell?{log,modell:_modell}:{log},metrics:{},
+    const rec={id,horseId:this.h.id,startedAt:startIso,durationSec:dauer,beatCount:rr.length,rr,reha:Object.assign({log},_modell?{modell:_modell}:{},vorn?{nahtIdx:vorn.length,nahtSec:Math.round(vorn.reduce((a,b)=>a+b,0)/100)/10}:{}),metrics:{},
       rrQuelle:ausSpeicher?(vorn?'live+gurtspeicher':'gurtspeicher'):'live',
       live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:l.bisSec!=null?Math.max(0,Math.round((l.bisSec-off)*10)/10):null,nachSchlag:l.nachSchlag}))},
       speicher:ausSpeicher?{kennung:this.kennung,schlaege:mem.rr.length,verworfen:mem.verworfen,bytes:mem.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,...(vorn?{abSchlag:vorn.length,vornLive:vorn.length}:{})}:(this.sp?{fehler:grund||'nicht gelaufen',...(nachlesen?{kennung:this.kennung,nachlesen:true,spStartMs:this.sp.startMs||null}:{})}:null),
@@ -5808,9 +5830,58 @@ const IC={
 const HORSE_ICON='<svg viewBox="0 0 285.547791 298.138939"><g transform="translate(-23.624810,321.780026) scale(0.100000,-0.100000)" fill="currentColor" stroke="none"><path d="M2032 3195 c-16 -13 -53 -59 -83 -102 -29 -43 -84 -118 -121 -166 -127 -166 -163 -286 -123 -406 21 -65 31 -59 38 27 6 78 34 163 74 230 28 47 28 47 34 -43 6 -83 20 -145 34 -145 16 0 35 77 35 138 0 125 70 339 93 282 41 -105 6 -267 -88 -400 -82 -117 -50 -121 66 -9 107 103 130 188 105 391 -9 69 -16 149 -16 177 0 58 -6 61 -48 26z"/> <path d="M2410 3108 c-19 -34 -70 -97 -113 -140 -87 -86 -87 -88 -21 -113 52 -20 64 -12 115 65 27 41 35 13 16 -58 -18 -67 -18 -67 4 -85 62 -50 113 200 70 346 -18 61 -29 59 -71 -15z"/> <path d="M1388 2948 c69 -112 285 -177 336 -102 36 53 35 54 -42 54 -78 0 -209 30 -259 60 -48 28 -58 25 -35 -12z"/> <path d="M2144 2846 c-18 -46 -1 -69 64 -86 75 -21 161 -77 202 -133 38 -51 39 -69 3 -35 -90 82 -163 127 -163 101 1 -87 170 -261 315 -323 60 -26 124 -86 146 -138 32 -73 52 -26 28 63 -8 30 -32 60 -94 120 -69 67 -85 89 -100 135 -43 137 -136 228 -287 279 -87 30 -108 33 -114 17z"/> <path d="M1240 2826 c-85 -22 -136 -47 -253 -124 -142 -94 -225 -118 -315 -93 -52 15 -40 -14 21 -49 82 -47 167 -43 341 15 121 41 149 46 295 58 221 19 233 36 50 73 -55 11 -103 14 -143 10 -72 -7 -65 7 12 23 70 15 129 14 237 -4 115 -19 150 -19 170 1 59 59 -262 129 -415 90z"/> <path d="M2134 2706 c31 -124 -32 -286 -111 -286 -3 0 3 10 14 23 28 30 50 75 58 120 12 64 -14 119 -30 65 -16 -53 -71 -120 -145 -177 -129 -100 -200 -201 -200 -286 0 -36 11 -30 45 23 37 57 98 96 194 122 125 35 202 84 237 152 19 37 25 35 67 -12 41 -44 81 -118 92 -168 13 -59 30 -30 29 49 0 94 -10 112 -132 268 -101 129 -130 156 -118 107z"/> <path d="M1620 2673 c-363 -134 -601 -462 -576 -792 13 -172 40 -202 49 -54 18 314 184 571 462 718 86 45 83 41 91 93 6 41 3 46 -26 35z"/> <path d="M1185 2575 c-304 -35 -459 -132 -600 -375 -96 -168 -169 -226 -295 -237 -125 -12 -12 -66 138 -66 86 0 92 -1 80 -17 -245 -331 -274 -614 -93 -922 69 -119 84 -119 60 -1 -9 44 -15 104 -13 134 3 54 3 54 30 -20 80 -215 177 -317 418 -441 109 -56 181 -101 217 -134 63 -57 77 -53 43 11 -40 75 -113 138 -244 211 -278 154 -406 376 -410 709 0 68 -5 123 -9 123 -13 0 -67 -129 -90 -214 -39 -144 -47 -26 -11 154 36 180 92 257 380 530 84 79 147 170 130 187 -4 4 -21 -7 -39 -24 -66 -62 -273 -183 -314 -183 -19 0 -16 14 8 36 12 10 52 64 88 119 130 198 237 273 476 334 112 29 195 68 195 91 0 12 -1 12 -145 -5z"/> <path d="M1040 2414 c-122 -32 -210 -93 -287 -197 -63 -86 -53 -94 35 -28 42 32 138 93 212 135 189 108 200 133 40 90z"/> <path d="M2430 2403 c0 -23 31 -74 82 -134 38 -45 40 -51 42 -122 4 -96 29 -150 179 -384 329 -512 303 -449 248 -608 -80 -233 -161 -250 -336 -70 -83 85 -127 116 -142 101 -4 -3 3 -16 14 -29 11 -12 44 -58 73 -102 29 -44 66 -92 84 -107 31 -27 31 -27 6 -27 -75 0 -134 42 -154 109 -34 114 -90 162 -326 280 -104 52 -107 57 -66 99 19 20 42 56 51 80 27 78 13 125 -19 62 -58 -110 -210 -150 -333 -87 -156 78 -230 242 -220 479 6 133 1 151 -26 90 -94 -218 -58 -446 91 -585 58 -53 58 -53 34 -108 -38 -85 -40 -186 -7 -345 49 -246 43 -428 -22 -593 -30 -76 -26 -98 9 -51 113 147 156 389 112 631 -37 203 -18 369 42 360 10 -1 53 -6 94 -11 62 -7 84 -15 129 -45 30 -20 104 -61 165 -90 165 -79 191 -101 215 -184 41 -135 170 -191 322 -136 24 8 69 20 99 26 112 21 129 40 188 219 61 185 54 210 -153 524 -206 312 -239 377 -236 469 1 37 -3 83 -9 102 -18 55 -230 227 -230 187z"/> <path d="M1041 2240 c-125 -157 -183 -454 -129 -647 25 -90 -2 -60 -39 42 -32 90 -36 294 -7 370 24 61 -99 -51 -149 -135 -108 -185 -59 -492 107 -669 17 -18 100 -94 184 -168 192 -169 226 -214 272 -356 30 -94 23 -112 -20 -46 -51 79 -158 187 -251 255 -241 174 -331 291 -380 499 -12 50 -24 96 -25 103 -11 39 -24 -11 -24 -87 0 -239 69 -352 353 -573 272 -212 366 -354 367 -553 0 -67 21 -47 57 56 97 268 -7 533 -312 794 -220 188 -294 318 -295 519 0 67 10 65 28 -8 40 -157 188 -319 381 -415 83 -42 86 -34 14 43 -201 214 -243 540 -118 914 42 124 40 131 -14 62z"/> <path d="M2108 2254 c-43 -23 -34 -29 45 -30 83 -1 122 -17 161 -66 30 -39 42 -32 27 15 -28 83 -151 126 -233 81z"/> <path d="M2120 2169 c-29 -13 -57 -19 -77 -15 -54 8 -27 -34 30 -48 15 -3 27 -12 27 -20 0 -46 90 -83 140 -56 15 8 26 4 55 -21 48 -43 52 -33 20 53 -47 124 -98 151 -195 107z"/> <path d="M1521 2118 c-201 -300 -223 -566 -81 -968 50 -142 90 -295 90 -345 0 -14 5 -25 10 -25 6 0 10 37 10 93 -1 95 -9 137 -75 392 -26 99 -38 171 -42 248 -6 114 -1 134 17 65 21 -81 155 -275 176 -255 4 4 -11 42 -33 85 -124 232 -138 504 -37 705 45 90 23 93 -35 5z"/> <path d="M2407 2074 c-50 -50 125 -323 277 -432 58 -42 59 -27 2 36 -24 27 -65 81 -91 118 -27 38 -67 93 -89 122 -22 30 -52 78 -66 108 -14 30 -29 52 -33 48z"/> <path d="M2070 2042 c0 -65 111 -116 168 -76 37 26 28 43 -17 31 -46 -13 -94 4 -118 40 -18 27 -33 30 -33 5z"/> <path d="M2057 1898 c142 -184 184 -249 196 -299 6 -23 13 -27 62 -33 73 -8 143 -45 207 -106 50 -48 68 -59 68 -42 0 59 -178 222 -242 222 -20 0 -37 15 -77 69 -53 72 -189 201 -211 201 -8 0 -9 -4 -3 -12z"/> <path d="M2200 1445 c-16 -20 -10 -27 86 -95 133 -95 144 -79 22 34 -88 82 -90 83 -108 61z"/> <path d="M2791 1372 c-121 -60 -86 -339 34 -284 30 14 32 28 4 42 -73 40 -59 210 17 210 39 0 43 12 12 34 -28 20 -26 20 -67 -2z"/> <path d="M2824 1285 c-4 -9 5 -32 18 -53 14 -20 31 -55 38 -76 17 -53 50 -20 50 51 0 68 -86 131 -106 78z"/></g></svg>';
 
 /* ---------- Toast ---------- */
+/* ═══ PRÜFPROTOKOLL (11.12.2026, Jan: „Prüfprotokoll, das ein Kunde erstellen und uns zusenden kann, closed loop“) ═══
+   Ein Tipp in den Praxis-Einstellungen erzeugt eine Datei mit allem Technischen: Browser, Bluetooth/USB, Gurte, Steuerungsprofil
+   mit Rohzeilen, Ablauf der letzten Aufnahmen, Meldungen und Fehler. KEINE Namen von Pferden, Besitzern oder Praxis: Pferde
+   erscheinen als „Pferd 1, 2 …“. Die Datei trägt eine SHA-256-Prüfsumme; CARLON wertet sie mit visite-pruefprotokoll.py aus. */
+window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
+  laden(){ try{ const d=JSON.parse(localStorage.getItem(this.K)||'{}'); this.ring=d.ring||[]; this.zeilen=d.zeilen||[]; }catch(_){ } },
+  notiz(art,d){ const e={t:new Date().toISOString(),art,d:d===undefined?null:d};
+    if(art==='steuerung-zeile'){ this.zeilen.push(e); if(this.zeilen.length>80) this.zeilen.splice(0,this.zeilen.length-80); }
+    else { this.ring.push(e); if(this.ring.length>400) this.ring.splice(0,this.ring.length-400); }
+    clearTimeout(this._t); this._t=setTimeout(()=>{ try{ localStorage.setItem(this.K,JSON.stringify({ring:this.ring,zeilen:this.zeilen})); }catch(_){ } },1500); },
+  async protokoll(){ const N=navigator, o={format:'carlon-visite-pruefprotokoll/1',erstellt:new Date().toISOString(),zeitzone:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(_){ return null; } })()};
+    const sicher=async f=>{ try{ return await f(); }catch(e){ return 'Fehler: '+((e&&e.message)||e); } };
+    o.visite={adresse:location.origin+location.pathname,sprache:(typeof Sprache!=='undefined'&&Sprache.cur)||null,
+      stand:await sicher(async()=>(await caches.keys()).filter(k=>/carlon/.test(k))),
+      skripte:[...document.scripts].map(x=>x.getAttribute('src')).filter(Boolean),
+      lizenz:await sicher(()=>typeof License!=='undefined'?(License.isPaid()?'bezahlt':'frei/Demo'):null),
+      installiert:matchMedia('(display-mode: standalone)').matches, serviceWorker:!!(N.serviceWorker&&N.serviceWorker.controller)};
+    o.umgebung={userAgent:N.userAgent, marken:N.userAgentData?N.userAgentData.brands:null, plattform:N.userAgentData?N.userAgentData.platform:N.platform,
+      sprache:N.language, online:N.onLine, sichererKontext:isSecureContext, bildschirm:screen.width+'×'+screen.height+' @'+devicePixelRatio,
+      speicher:await sicher(async()=>{ const e=N.storage&&await N.storage.estimate(); return e?{belegtMB:Math.round(e.usage/1e6),freiMB:Math.round((e.quota-e.usage)/1e6),dauerhaft:N.storage.persisted?await N.storage.persisted():null}:null; })};
+    o.bluetooth={vorhanden:!!N.bluetooth, bereit:await sicher(async()=>N.bluetooth&&N.bluetooth.getAvailability?await N.bluetooth.getAvailability():null),
+      bekannteGeraete:await sicher(async()=>N.bluetooth&&N.bluetooth.getDevices?(await N.bluetooth.getDevices()).map(d=>d.name):'nicht abfragbar')};
+    o.usb={webSerial:!!N.serial, freigegebenePorts:await sicher(async()=>N.serial?(await N.serial.getPorts()).map(p=>{ const i=p.getInfo?p.getInfo():{}; return {vid:i.usbVendorId!=null?'0x'+i.usbVendorId.toString(16):null,pid:i.usbProductId!=null?'0x'+i.usbProductId.toString(16):null,offen:!!p.readable}; }):null)};
+    o.steuerung=await sicher(()=>{ const s=(State.settings&&State.settings.steuerLive)||{}; return Object.fromEntries(Object.entries(s).map(([k,v])=>[k,{art:v.art,baud:v.baud||null,usb:v.usb||null,map:v.map||{},haltSec:v.haltSec||null,auto:v.auto!==false,name:v.name||null}])); });
+    o.steuerungRohzeilen=this.zeilen.slice(-80);
+    const pf={}, pn=id=>pf[id]||(pf[id]='Pferd '+(Object.keys(pf).length+1));
+    o.aufnahmen=await sicher(()=>(State.recordings||[]).filter(r=>!r._seed).sort((a,b)=>String(a.startedAt).localeCompare(String(b.startedAt))).slice(-15).map(r=>({
+      art:String(r.id||'').split('_')[0], pferd:pn(r.horseId), beginn:r.startedAt, dauerSec:r.durationSec, schlaege:(r.rr||[]).length, quelle:r.rrQuelle||null,
+      rrMinMax:(r.rr&&r.rr.length)?[Math.round(Math.min(...r.rr)),Math.round(Math.max(...r.rr))]:null,
+      live:r.live?{schlaege:r.live.schlaege,luecken:(r.live.luecken||[]).length,lueckenSec:(r.live.luecken||[]).slice(0,20)}:null,
+      speicher:r.speicher?Object.fromEntries(Object.entries(r.speicher).filter(([k])=>!/name|besitzer/i.test(k))):null,
+      reha:r.reha?{stufen:(r.reha.log||[]).map(m=>({device:m.device||null,startSec:m.startSec,endSec:m.endSec??null,werte:Object.fromEntries(Object.entries(m).filter(([k,v])=>typeof v==='number'&&!/Sec$/.test(k)))})),nahtIdx:r.reha.nahtIdx??null,nahtSec:r.reha.nahtSec??null,modell:r.reha.modell||null}:null,
+      sensor:r.source&&r.source.sensor||null, weg:r.source&&r.source.weg||null})));
+    o.entwuerfe=await sicher(()=>Object.values(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}')).map(e=>({pferd:pn(e.hid),startMs:e.startMs,spStartMs:e.spStartMs,stand:e.stand,stufen:(e.log||[]).length})));
+    o.gurtfunde=await sicher(async()=>{ const f=await DB.get('settings','gurtFunde'); return f&&f.liste?f.liste.map(x=>({ordner:x.ordner,schlaege:(x.rr||[]).length,gefunden:x.gefunden})):[]; });
+    o.laufendeAufnahme=await sicher(()=>typeof RehaLive!=='undefined'&&RehaLive.aktiv?{art:RehaLive.art,phase:RehaLive.phase||null,schlaege:(RehaLive.rr||[]).length,gurt:RehaLive.dev&&RehaLive.dev.name||null,verbunden:!!(RehaLive.dev&&RehaLive.dev.gatt&&RehaLive.dev.gatt.connected),speicher:RehaLive.sp?{laeuft:RehaLive.sp.laeuft,fehler:RehaLive.sp.fehler||null,altVerloren:RehaLive.sp.altVerloren||0}:null,spText:RehaLive.spText||''}:null);
+    o.ereignisse=this.ring.slice(-400);
+    const roh=JSON.stringify(o); o.pruefsumme=await sicher(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(roh)))).map(b=>b.toString(16).padStart(2,'0')).join(''));
+    return o; },
+  async herunterladen(){ const en=typeof Sprache!=='undefined'&&Sprache.cur==='en';
+    try{ const o=await this.protokoll(), z=new Date(), n=`CARLON-Visite-Pruefprotokoll-${z.toISOString().slice(0,16).replace(/[:T]/g,'-')}.json`;
+      const b=new Blob([JSON.stringify(o,null,1)],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=n; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },2000);
+      this.notiz('pruefprotokoll',{datei:n});
+      Toast.show(en?`Diagnostic report saved (${n}). Please send it to CARLON by e-mail. It contains no horse, owner or practice names.`:`Prüfprotokoll gespeichert (${n}). Bitte per E-Mail an CARLON senden. Es enthält keine Namen von Pferden, Besitzern oder Praxis.`,'ok');
+      return n; }
+    catch(e){ Toast.show((en?'Diagnostic report failed: ':'Prüfprotokoll fehlgeschlagen: ')+((e&&e.message)||e),'warn'); return null; } } };
+Diagnose.laden();
+window.addEventListener('error',e=>Diagnose.notiz('fehler',{msg:String(e.message||'').slice(0,300),ort:(e.filename||'').split('/').pop()+':'+(e.lineno||0)}));
+window.addEventListener('unhandledrejection',e=>Diagnose.notiz('fehler',{msg:String((e.reason&&(e.reason.message||e.reason))||'').slice(0,300),art:'promise'}));
 const Toast={
   _acts:{},
-  show(msg,type='info',action=null){
+  show(msg,type='info',action=null){ try{ Diagnose.notiz('hinweis',{typ:type,text:String(msg).slice(0,300)}); }catch(_){ }
     const ic={ok:IC.check,info:IC.info,warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>'}[type];
     let actHtml='';
     if(action&&action.fn){ const aid='ta'+Math.abs(hashStr(msg+performance.now())).toString(36); this._acts[aid]=action.fn;
@@ -10971,6 +11042,7 @@ const UI={
     this.modal(`<div class="modal-head"><button class="closex" onclick="UI.closeModal()">${IC.x}</button><h3>Praxis-Einstellungen</h3></div>
     <div class="modal-body">
       <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost" id="sAbo" onclick="UI.closeModal();License.isPaid()?UI.licenseInfo():UI.upgrade()">${Sprache.cur==='en'?'Subscription and licence':'Abo und Lizenz'}</button><span style="font-size:12.5px;color:var(--text-dim)">${Sprache.cur==='en'?'Invoices, payment method, tier change and cancellation':'Rechnungen, Zahlungsart, Stufenwechsel und Kündigung'}</span></div>
+      <div class="field" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost" id="sDiag" onclick="Diagnose.herunterladen()">${Sprache.cur==='en'?'Create diagnostic report':'Prüfprotokoll erstellen'}</button><span style="font-size:12.5px;color:var(--text-dim)">${Sprache.cur==='en'?'If something does not work: one file with browser, strap, controller and the last recordings, without names. Send it to CARLON by e-mail.':'Wenn etwas nicht klappt: eine Datei mit Browser, Gurt, Steuerung und den letzten Aufnahmen, ohne Namen. Per E-Mail an CARLON senden.'}</span></div>
       <div class="field"><label>Name der Praxis, Klinik oder des Reha-Zentrums</label><input id="sName" value="${esc(s.clinicName&&s.clinicName!=='Meine Pferdepraxis'?s.clinicName:'')}" placeholder="z. B. Reha-Zentrum Sonnental oder Pferdepraxis Berg"></div>
       <div class="field"><label>Verantwortliche Tierärztin oder verantwortlicher Tierarzt</label><input id="sVet" value="${esc(s.vetName||'')}"></div>
       ${Nav.bereicheFeld()}

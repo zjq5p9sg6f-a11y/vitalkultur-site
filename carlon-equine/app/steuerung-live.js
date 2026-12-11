@@ -180,7 +180,11 @@
       /* Gespeichertes Netz-Profil im Browser: klar melden statt still scheitern (CSP/Mixed Content, 24.11.2026). */
       if (NETZ_GESPERRT && profil.art !== 'ble' && profil.art !== 'serial') { onFehler && onFehler(g.document && g.document.documentElement.lang === 'en'
           ? 'In the browser only the Bluetooth gateway works.' : 'Im Browser funktioniert nur das Bluetooth-Gateway.'); return () => {}; }
-      return QUELLEN[profil.art](profil, (text, k) => { if (k) kopf = k; const f = flach(text, kopf); onRoh && onRoh(f); onWerte(werte(f, profil.map), f); }, onFehler); } };
+      /* 11.12.2026 Prüfprotokoll: Rohzeilen und Fehler der Steuerung landen im Ringspeicher (Diagnose), damit ein Kunde sie mitschicken kann */
+      const D = (a, d) => { try { g.Diagnose && g.Diagnose.notiz(a, d); } catch (_) {} };
+      D('steuerung-start', { art: profil.art, baud: profil.baud || null, felder: Object.keys(profil.map || {}) });
+      return QUELLEN[profil.art](profil, (text, k) => { if (k) kopf = k; D('steuerung-zeile', String(text).slice(0, 300)); const f = flach(text, kopf); onRoh && onRoh(f); onWerte(werte(f, profil.map), f); },
+        (f, art) => { D('steuerung-fehler', { f: String(f).slice(0, 300), art: art || null }); onFehler && onFehler(f, art); }); } };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ── Einrichten und Einbindung in die Reha-Aufnahme ── */
