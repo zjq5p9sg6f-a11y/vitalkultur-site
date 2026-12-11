@@ -3779,10 +3779,10 @@ const RehaLive={
     try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ if(weg()) return; this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
     if(weg()){ try{ sp.client.trennen(); }catch(_){ } return; } /* Zweitleser Runde 7: Sitzung während init() geschlossen oder ersetzt */
     const versuch=async(gekoppelt)=>{
-      try{ await sp.client.sitzungAuf(); }catch(_){ }
-      const st=await sp.client.status(); if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); }
-      const alt=await sp.client.aufnahmen();
-      for(const a of alt){ const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
+      try{ await sp.client.sitzungAuf(); }catch(_){ } if(weg()) return;
+      const st=await sp.client.status(); if(weg()) return; if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); }
+      const alt=await sp.client.aufnahmen(); if(weg()) return; /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
+      for(const a of alt){ if(weg()) return; const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
         this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
         try{ e=await sp.client.ernte(a,n=>{ this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); }); }
         catch(f){
@@ -3797,10 +3797,10 @@ const RehaLive={
           try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); }catch(_){ }
           let vermerkt=false; try{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); vermerkt=true; }catch(_){ }
           if(!vermerkt) throw f; /* Zweitleser Runde 5: ohne dauerhaften Vermerk nicht löschen, dann nur live */
-          await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
+          if(weg()) return; await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
           sp.fremdKurz=this.en()?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)';
           sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); continue; }
-        if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
+        if(await RehaLive.fundSichern(e)&&!weg()){ await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
       if(weg()) return; const kS=this.kennung; const stv={}; sp.startSt=stv; sp.startP=sp.client.start(kS).then(r=>{ stv.ok=true; return r; },f=>{ stv.fehl=true; throw f; }); await sp.startP; if(weg()){ Verworfen.merken(kS); try{ await sp.client.stopp(); }catch(_){ } return; } /* Zweitleser Runde 3: verwerfen() wartet sp.startP ab und stoppt und löscht selbst */ try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; sp._fremdGemeldet=true; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
@@ -5937,10 +5937,10 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
   /* Zweitleser Runde 3+4 (11.12.2026): ohne Groß-/Kleinschreibung, Unicode-NFC, Personennamen auch in Teilen (Leerraum, Bindestrich,
      ohne „von“, „der“ …), verschachtelt und in Listen, Tiefe 8. Namen ab 5 Zeichen als Teilstring (trifft „Bellas“, „Bella2026“),
      kürzere nur als Wort mit Endung. 2 Zeichen nur bei Pferdenamen, reine Zahlen nie. Lieber zu viel schwärzen als zu wenig. */
-  namen(){ const m=new Set(), tel=new Set(), STOP=new Set(['von','van','vom','der','den','des','dem','die','und','the','and','prof','frau','herr','gmbh','mbh','kg','ohg','gbr','team','praxis','klinik','stall','hof','gestüt']), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|mobil\w*|fax\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*|kontakt\w*|vet\w*|firma\w*|company\w*|ansprech\w*|handy\w*|rufnummer\w*|festnetz\w*|\w*(?:tel|phone|mobil|fax|handy|nummer)(?:\w{0,3}))$/i, T=/tel|phone|mobil|fax|handy|rufnummer|festnetz|nummer|number/i, Z=/[\s\-\u00a0\u2010-\u2015\u2212\/]+/;
+  namen(){ const m=new Set(), tel=new Set(), STOP=new Set(['von','van','vom','der','den','des','dem','die','und','the','and','prof','frau','herr','gmbh','mbh','kg','ohg','gbr','team','praxis','klinik','stall','hof','gestüt']), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|mobil\w*|fax\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*|kontakt\w*|vet\w*|firma\w*|company\w*|ansprech\w*|handy\w*|rufnummer\w*|festnetz\w*|\w*(?:tel|phone|mobil|fax|handy|nummer)(?:\w{0,3}))$/i, T={test:k=>String(k).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().split(/[\s_.\-]+/).some(t=>/^(tel|telefon\w*|phone\w*|mobil\w*|fax|handy\w*|festnetz\w*|rufnummer|\w*nummer|number)$/.test(t))}, Z=/[\s\-\u00a0\u2010-\u2015\u2212\/]+/;
     /* Zweitleser Runde 5: jeder Namenswert auch in Teilen (Leerraum, auch geschützt, alle Bindestriche), Telefonnummern als Ziffernfolge */
     const rein=d=>{ d=String(d).replace(/\D/g,'').replace(/^(?:00)?49|^0+/,''); if(d.length>=6) tel.add(d); };
-    const nimm=(v,min,k)=>{ let w=String(v).normalize('NFC').replace(/[\s\u00a0]+/g,' ').trim(); if(T.test(k)){ rein(w); return; }
+    const nimm=(v,min,k)=>{ let w=String(v).normalize('NFC').replace(/[\s\u00a0]+/g,' ').trim(); if(T.test(k)){ rein(w); if(!/\p{L}{3}/u.test(w)) return; w=w.replace(/[\d+()\/\-.\s]{6,}/g,' ').trim(); } /* Runde 8: Buchstaben im Telefonfeld weiter als Name */
       w=w.replace(/\+?\d[\d\s\-\/.()\u00a0\u2010-\u2015]{4,}\d/g,z=>{ if(z.replace(/\D/g,'').length>=6){ rein(z); return ' '; } return z; }).replace(/\s+/g,' ').trim(); /* Nummer im Mischwert: als Telefon, Rest als Name */
       if(w.length<min||/^[\d\s:.,\/+-]*$/.test(w)) return; m.add(w);
       w.split(Z).forEach(z=>{ const y=z.replace(/[.,;:()]+$/,'').replace(/^[(]+/,''); if(y.length>=3&&!/^\d+$/.test(y)&&!STOP.has(y.toLowerCase())) m.add(y); }); };
@@ -5951,12 +5951,12 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
     return [...m].sort((a,b)=>b.length-a.length); },
   schwaerzen(o){ const N=this.namen(), TEL=(this._tel||[]).map(d=>d.split('').join('[^0-9A-Za-z]{0,3}')); /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
     const esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[\\s\\u00a0]+'), lang=N.filter(n=>n.length>=5).map(esc).concat(TEL), kurz=N.filter(n=>n.length<5).map(esc);
-    const TK=/tel|phone|mobil|fax|handy|rufnummer|festnetz|nummer|number/i; /* Zweitleser Runde 7: auch klein und zusammengesetzt (contact_phone, kontakt.nummer) */
-    if(!N.length&&!TEL.length) return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)&&String(Math.abs(v)).length>=6?'[Nummer]':v);
+    const TK={test:k=>String(k).replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().split(/[\s_.\-]+/).some(t=>/^(tel|telefon\w*|phone\w*|mobil\w*|fax|handy\w*|festnetz\w*|rufnummer|\w*nummer|number)$/.test(t))}; /* Zweitleser Runde 8: nur ganze Wortteile (nicht rrMittel), nur Ganzzahlen */
+    if(!N.length&&!TEL.length) return JSON.parse(JSON.stringify(o),(k,v)=>Number.isInteger(v)&&Math.abs(v)>=1e5&&TK.test(k)?'[Nummer]':v);
     let R, F=null; try{ R=new RegExp([lang.length?'(?:'+lang.join('|')+')':'',kurz.length?"(?<!\\p{L})(?:"+kurz.join('|')+")(?:'?s|es|en|n)?(?!\\p{L})":''].filter(Boolean).join('|'),'giu'); }
     catch(_){ /* alte Engines ohne Lookbehind/\p: Grenze als Gruppe, lange Namen als Teilstring */
       R=new RegExp([kurz.length?"(^|[^A-Za-zÀ-ÖØ-öø-ž])((?:"+kurz.join('|')+")(?:'?s|es|en|n)?)(?![A-Za-zÀ-ÖØ-öø-ž])":'',lang.length?'(?:'+lang.join('|')+')':''].filter(Boolean).join('|'),'gi'); F=(t,p1)=>(p1!==undefined?p1:'')+'[Name]'; }
-    return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)&&String(Math.abs(v)).length>=6?'[Nummer]':typeof v==='string'?v.normalize('NFC').replace(R,F||'[Name]'):v); },
+    return JSON.parse(JSON.stringify(o),(k,v)=>Number.isInteger(v)&&Math.abs(v)>=1e5&&TK.test(k)?'[Nummer]':typeof v==='string'?v.normalize('NFC').replace(R,F||'[Name]'):v); },
   async protokoll(){ const N=navigator, o={format:'carlon-visite-pruefprotokoll/1',erstellt:new Date().toISOString(),zeitzone:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(_){ return null; } })()};
     const sicher=async f=>{ try{ return await f(); }catch(e){ return 'Fehler: '+((e&&e.message)||e); } };
     o.visite={adresse:location.origin+location.pathname,sprache:(typeof Sprache!=='undefined'&&Sprache.cur)||null,
