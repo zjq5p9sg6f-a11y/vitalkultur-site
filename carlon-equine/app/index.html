@@ -3675,7 +3675,7 @@ const RehaLive={
     this._letzt=letzt; Object.assign(this,{h,art,akt,rr:[],log:[],luecken:[],start:null,dev:null,hrNow:null,lastBeat:0,aktiv:true,wakelock:null,sp:null,spText:'',phase:''});
     this.zeichnen(); try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahme(this); }catch(_){ }   /* 22.11.: Live-Werte aus der Steuerung, falls für dieses Gerät eingerichtet */
     try{
-      const dienste=['heart_rate','battery_service']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
+      const dienste=['heart_rate','battery_service','device_information']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
       /* GURT JE PFERD (20.11.2026, größere Reha-Betriebe): der zuletzt an diesem Pferd benutzte Gurt steht allein im Dialog;
          „Anderen Gurt wählen“ zeigt alle. Die Kennung im Gurtspeicher enthält das Pferd, ein vertauschter Gurt wird beim
          Auslesen trotzdem richtig zugeordnet. */
@@ -3726,14 +3726,14 @@ const RehaLive={
     const g=await this._frist(this._connP,frist); this._g=g;
     const svc=await this._frist(g.getPrimaryService('heart_rate'),8000); const c=await this._frist(svc.getCharacteristic('heart_rate_measurement'),8000);
     if(this._char&&this._charH){ try{ this._char.removeEventListener('characteristicvaluechanged',this._charH); }catch(_){ } }
-    this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); await this._frist(c.startNotifications(),8000); this._char=c;
+    this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); await this._frist(c.startNotifications(),8000); this._char=c; try{ GurtFilter.steckbrief(this.dev,g); }catch(_){ }
     /* Gurtspeicher-Kanal hängt an der Verbindung: nach jedem Wiederverbinden neu aufbauen (die Aufnahme im Gurt läuft weiter) */
     if(this.sp&&this.sp.client){ try{ this.sp.client.trennen(); }catch(_){ } try{ this.sp.client=await this._frist(new H10Speicher.Client(g).init(),10000); }catch(_){ this.sp.client=null; } } },
   /* GURT NEU WÄHLEN (02.12.2026, Prüfkreis Abriss mit Mithörer): Chrome am Mac verbindet einen Gurt, der eine Weile stumm war,
      von selbst NICHT wieder („Bluetooth Device is no longer in range“), obwohl er längst wieder wirbt; watchAdvertisements und
      getDevices fehlen ohne Versuchsschalter. Ein Tipp öffnet den Gerätedialog (nur dieser Gurt), danach läuft die Schleife oben
      mit dem frischen Gerät weiter. Die Aufnahme im Gurtspeicher lief die ganze Zeit. */
-  async neuWaehlen(){ const en=this.en(); try{ const dienste=['heart_rate','battery_service']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
+  async neuWaehlen(){ const en=this.en(); try{ const dienste=['heart_rate','battery_service','device_information']; if(typeof H10Speicher!=='undefined') dienste.push(H10Speicher.UUID.dienst);
       /* hängenden Versuch zuerst abbrechen: solange Chrome noch verbindet, steht der Gurt nicht im Gerätedialog */
       if(this._connP){ try{ this.dev.gatt.disconnect(); }catch(_){ } this._connP=null; }
       const name=this.dev&&this.dev.name; const d=await GurtFilter.waehlen(name||null,dienste);
@@ -4213,8 +4213,21 @@ const GurtFilter = {
     if(name) return [{name,services:['heart_rate']},{name,manufacturerData:m}];
     return [{services:['heart_rate']},{namePrefix:'Polar H10',manufacturerData:m},{namePrefix:'Polar Verity',manufacturerData:m},{namePrefix:'Polar OH1',manufacturerData:m}]; },
   alt(name){ return name?[{name}]:[{services:['heart_rate']},{namePrefix:'Polar H10'},{namePrefix:'Polar Verity'},{namePrefix:'Polar OH1'}]; },
-  async waehlen(name,dienste){ try{ return await navigator.bluetooth.requestDevice({filters:this.fuer(name),optionalServices:dienste}); }
-    catch(e){ if(e&&e.name==='TypeError'){ try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ } return navigator.bluetooth.requestDevice({filters:this.alt(name),optionalServices:dienste}); } throw e; } }
+  /* Protokoll: Dauer des Dialogs, benutzter Filter, Ergebnis. Ein Abbruch unter 800 ms kann kein Mensch gewesen sein
+     (Prüfstand 11.12.: Chrome schloss den Dialog 2 von 7 Mal nach 0,15 bis 2 s von selbst). */
+  _notiz(t0,filter,ergebnis,name){ try{ const ms=Date.now()-t0; Diagnose.notiz('gurt-dialog',{ms,filter,ergebnis,name:name||null,menschMoeglich:ergebnis!=='NotFoundError'||ms>=800}); }catch(_){ } },
+  async waehlen(name,dienste){ const t0=Date.now(); let filter='werbedaten';
+    try{ let d; try{ d=await navigator.bluetooth.requestDevice({filters:this.fuer(name),optionalServices:dienste}); }
+      catch(e){ if(!(e&&e.name==='TypeError')) throw e; filter='alt'; try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ }
+        d=await navigator.bluetooth.requestDevice({filters:this.alt(name),optionalServices:dienste}); }
+      this._notiz(t0,filter,'gewaehlt',d&&d.name); return d; }
+    catch(e){ this._notiz(t0,filter,(e&&e.name)||'fehler'); throw e; } },
+  /* Gurtsteckbrief nach dem Verbinden (einmal je Gerät und Seite, 2 s versetzt, nie blockierend): Firmware, Modell, Akku */
+  _info:new WeakSet(),
+  steckbrief(dev,g){ if(!dev||this._info.has(dev)) return; this._info.add(dev);
+    setTimeout(async()=>{ const o={name:dev.name||null}; const lies=async(s,c,art)=>{ try{ const v=await (await (await g.getPrimaryService(s)).getCharacteristic(c)).readValue(); o[art]=art==='akku'?v.getUint8(0):new TextDecoder().decode(v).replace(/\0+$/,''); }catch(e){ o[art+'Fehler']=(e&&e.name)||'fehler'; } };
+      await lies('device_information','firmware_revision_string','firmware'); await lies('device_information','model_number_string','modell'); await lies('device_information','hardware_revision_string','hardware'); await lies('battery_service','battery_level','akku');
+      try{ Diagnose.notiz('gurt-info',o); }catch(_){ } },2000); }
 };
 const Verworfen = {
   _l(){ try{ return JSON.parse(localStorage.getItem('vk.verworfen')||'[]'); }catch(_){ return []; } },
