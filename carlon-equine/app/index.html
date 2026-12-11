@@ -3776,7 +3776,8 @@ const RehaLive={
      2 eigene Aufnahme starten (Kennung CV-…)   3 am Ende stoppen, auslesen, Speicher = Hauptreihe */
   async speicherStarten(){
     if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp; const weg=()=>sp.verworfen||sp.zu||this.sp!==sp||!this.aktiv; /* Zweitleser Runde 6: alte Abläufe wirken nie in eine geschlossene oder neue Sitzung */
-    try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
+    try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ if(weg()) return; this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
+    if(weg()){ try{ sp.client.trennen(); }catch(_){ } return; } /* Zweitleser Runde 7: Sitzung während init() geschlossen oder ersetzt */
     const versuch=async(gekoppelt)=>{
       try{ await sp.client.sitzungAuf(); }catch(_){ }
       const st=await sp.client.status(); if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); }
@@ -5936,7 +5937,7 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
   /* Zweitleser Runde 3+4 (11.12.2026): ohne Groß-/Kleinschreibung, Unicode-NFC, Personennamen auch in Teilen (Leerraum, Bindestrich,
      ohne „von“, „der“ …), verschachtelt und in Listen, Tiefe 8. Namen ab 5 Zeichen als Teilstring (trifft „Bellas“, „Bella2026“),
      kürzere nur als Wort mit Endung. 2 Zeichen nur bei Pferdenamen, reine Zahlen nie. Lieber zu viel schwärzen als zu wenig. */
-  namen(){ const m=new Set(), tel=new Set(), STOP=new Set(['von','van','vom','der','den','des','dem','die','und','the','and','prof','frau','herr','gmbh','mbh','kg','ohg','gbr','team','praxis','klinik','stall','hof','gestüt']), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|mobil\w*|fax\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*|kontakt\w*|vet\w*|firma\w*|company\w*|ansprech\w*|handy\w*|rufnummer\w*|festnetz\w*|\w*(?:tel|phone|mobil|fax|handy|nummer)(?:\w{0,3}))$/i, T=/^(tel|phone|mobil|fax|handy|rufnummer|festnetz|nummer)|(Tel|Phone|Mobil|Fax|Handy|Rufnummer|Festnetz|Nummer)/, Z=/[\s\-\u00a0\u2010-\u2015\u2212\/]+/;
+  namen(){ const m=new Set(), tel=new Set(), STOP=new Set(['von','van','vom','der','den','des','dem','die','und','the','and','prof','frau','herr','gmbh','mbh','kg','ohg','gbr','team','praxis','klinik','stall','hof','gestüt']), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|mobil\w*|fax\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*|kontakt\w*|vet\w*|firma\w*|company\w*|ansprech\w*|handy\w*|rufnummer\w*|festnetz\w*|\w*(?:tel|phone|mobil|fax|handy|nummer)(?:\w{0,3}))$/i, T=/tel|phone|mobil|fax|handy|rufnummer|festnetz|nummer|number/i, Z=/[\s\-\u00a0\u2010-\u2015\u2212\/]+/;
     /* Zweitleser Runde 5: jeder Namenswert auch in Teilen (Leerraum, auch geschützt, alle Bindestriche), Telefonnummern als Ziffernfolge */
     const rein=d=>{ d=String(d).replace(/\D/g,'').replace(/^(?:00)?49|^0+/,''); if(d.length>=6) tel.add(d); };
     const nimm=(v,min,k)=>{ let w=String(v).normalize('NFC').replace(/[\s\u00a0]+/g,' ').trim(); if(T.test(k)){ rein(w); return; }
@@ -5950,12 +5951,12 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
     return [...m].sort((a,b)=>b.length-a.length); },
   schwaerzen(o){ const N=this.namen(), TEL=(this._tel||[]).map(d=>d.split('').join('[^0-9A-Za-z]{0,3}')); /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
     const esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[\\s\\u00a0]+'), lang=N.filter(n=>n.length>=5).map(esc).concat(TEL), kurz=N.filter(n=>n.length<5).map(esc);
-    const TK=/^(tel|phone|mobil|fax|handy|rufnummer|festnetz)|(Tel|Phone|Mobil|Fax|Handy|Rufnummer|Festnetz|Nummer)/;
-    if(!N.length&&!TEL.length) return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)?'[Nummer]':v);
+    const TK=/tel|phone|mobil|fax|handy|rufnummer|festnetz|nummer|number/i; /* Zweitleser Runde 7: auch klein und zusammengesetzt (contact_phone, kontakt.nummer) */
+    if(!N.length&&!TEL.length) return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)&&String(Math.abs(v)).length>=6?'[Nummer]':v);
     let R, F=null; try{ R=new RegExp([lang.length?'(?:'+lang.join('|')+')':'',kurz.length?"(?<!\\p{L})(?:"+kurz.join('|')+")(?:'?s|es|en|n)?(?!\\p{L})":''].filter(Boolean).join('|'),'giu'); }
     catch(_){ /* alte Engines ohne Lookbehind/\p: Grenze als Gruppe, lange Namen als Teilstring */
       R=new RegExp([kurz.length?"(^|[^A-Za-zÀ-ÖØ-öø-ž])((?:"+kurz.join('|')+")(?:'?s|es|en|n)?)(?![A-Za-zÀ-ÖØ-öø-ž])":'',lang.length?'(?:'+lang.join('|')+')':''].filter(Boolean).join('|'),'gi'); F=(t,p1)=>(p1!==undefined?p1:'')+'[Name]'; }
-    return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)?'[Nummer]':typeof v==='string'?v.normalize('NFC').replace(R,F||'[Name]'):v); },
+    return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='number'&&TK.test(k)&&String(Math.abs(v)).length>=6?'[Nummer]':typeof v==='string'?v.normalize('NFC').replace(R,F||'[Name]'):v); },
   async protokoll(){ const N=navigator, o={format:'carlon-visite-pruefprotokoll/1',erstellt:new Date().toISOString(),zeitzone:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(_){ return null; } })()};
     const sicher=async f=>{ try{ return await f(); }catch(e){ return 'Fehler: '+((e&&e.message)||e); } };
     o.visite={adresse:location.origin+location.pathname,sprache:(typeof Sprache!=='undefined'&&Sprache.cur)||null,
