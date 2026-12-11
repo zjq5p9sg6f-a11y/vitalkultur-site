@@ -887,23 +887,21 @@ h2.sech svg{width:17px;height:17px;color:var(--cyan);flex:none}
 .rdy-badge{display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:104px;padding:12px 16px;border-radius:var(--r-m);border:1px solid var(--border-subtle)}
 .rdy-badge b{font-family:var(--font-brand);font-size:22px;font-weight:600;line-height:1}
 .rdy-badge span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim);margin-top:4px}
-.rdy-badge.ready{background:rgba(63,224,164,.09);border-color:rgba(63,224,164,.32)} .rdy-badge.ready b{color:var(--good)}
-.rdy-badge.moderate{background:rgba(255,181,71,.09);border-color:rgba(255,181,71,.32)} .rdy-badge.moderate b{color:var(--amber)}
-.rdy-badge.recover{background:rgba(255,82,99,.09);border-color:rgba(255,82,99,.32)} .rdy-badge.recover b{color:var(--red)}
+.rdy-badge.ready,.rdy-badge.moderate,.rdy-badge.recover{background:rgba(255,255,255,.04);border-color:var(--border-subtle)} .rdy-badge.ready b,.rdy-badge.moderate b,.rdy-badge.recover b{color:var(--text)}
 .rdy-nums{display:flex;gap:20px;flex:1}
 .rdy-nums b{font-family:var(--font-brand);font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
 .rdy-nums small{display:block;font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim);margin-top:3px}
 .rdy-band{margin-bottom:14px}
 .rb-track{position:relative;height:12px;border-radius:6px;overflow:hidden;background:var(--bg-elev)}
 .rb-zone{position:absolute;top:0;height:100%}
-.rb-zone.red{background:rgba(255,82,99,.34)} .rb-zone.amber{background:rgba(255,181,71,.34)} .rb-zone.green{background:rgba(63,224,164,.32)} .rb-zone.hoch{background:rgba(120,200,255,.16)}
+/* Rat R4/K4: Bandmethode beim Pferd nicht validiert, darum Graustufen statt Ampel; das Normband ist am hellsten */ .rb-zone.red{background:rgba(255,255,255,.05)} .rb-zone.amber{background:rgba(255,255,255,.11)} .rb-zone.green{background:rgba(255,255,255,.24)} .rb-zone.hoch{background:rgba(120,200,255,.16)}
 .rb-mean{position:absolute;top:-2px;height:16px;width:1px;background:var(--text-dim);opacity:.6}
 .rb-today{position:absolute;top:-3px;height:18px;width:3px;border-radius:2px;background:var(--text-primary);box-shadow:0 0 0 2px var(--bg-surface),0 0 8px rgba(255,255,255,.4);transform:translateX(-1px)}
 .rb-legend{position:relative;height:28px;margin-top:7px}
 .rb-l{position:absolute;top:0;transform:translateX(-50%);max-width:30%;text-align:center;line-height:1.2;font-size:10px;letter-spacing:.03em;color:var(--text-dim)}
 .rb-l.hoch{color:var(--text-secondary)}
-.rb-l.red{color:var(--red)} .rb-l.amber{color:var(--amber)} .rb-l.green{color:var(--good)}
-.rdy-rec{font-size:13.5px;line-height:1.5;color:var(--text-secondary);padding:11px 14px;background:var(--bg-deep);border:1px solid var(--border-faint);border-left:3px solid var(--good);border-radius:var(--r-m);margin-bottom:12px}
+.rb-l.red,.rb-l.amber{color:var(--text-dim)} .rb-l.green{color:var(--text-secondary)}
+.rdy-rec{font-size:13.5px;line-height:1.5;color:var(--text-secondary);padding:11px 14px;background:var(--bg-deep);border:1px solid var(--border-faint);border-left:3px solid var(--border-subtle);border-radius:var(--r-m);margin-bottom:12px}
 .rdy-foot{display:flex;gap:8px;align-items:flex-start;font-size:11.5px;line-height:1.5;color:var(--text-dim)}
 .rdy-foot svg{width:15px;height:15px;flex-shrink:0;margin-top:1px}
 .rdy-foot b{color:var(--text-secondary)}
@@ -915,10 +913,10 @@ h2.sech svg{width:17px;height:17px;color:var(--cyan);flex:none}
 .cnd-head{margin-bottom:14px}
 .cnd-head h2{display:flex;align-items:center;gap:8px;font-size:16px}
 .cnd-verdict{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-m);border:1px solid var(--border-subtle);margin-bottom:16px}
-.cnd-verdict.up{background:rgba(63,224,164,.08);border-color:rgba(63,224,164,.3)}
-.cnd-verdict.down{background:rgba(255,82,99,.08);border-color:rgba(255,82,99,.3)}
+/* Rat R4: beim Pferd ist keine Richtung als gut oder schlecht validiert, darum ohne Wertungsfarbe */
+.cnd-verdict.up,.cnd-verdict.down{background:var(--surface-2,rgba(255,255,255,.03));border-color:var(--border-subtle)}
 .cnd-arrow{font-size:22px;line-height:1}
-.cnd-verdict.up .cnd-arrow{color:var(--good)} .cnd-verdict.down .cnd-arrow{color:var(--red)} .cnd-verdict.flat .cnd-arrow{color:var(--text-dim)}
+.cnd-verdict.up .cnd-arrow,.cnd-verdict.down .cnd-arrow{color:var(--text)} .cnd-verdict.flat .cnd-arrow{color:var(--text-dim)}
 .cnd-verdict b{font-family:var(--font-brand);font-size:17px;font-weight:600;display:block}
 .cnd-verdict>div span{font-size:11.5px;color:var(--text-dim)}
 .cnd-charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -2440,6 +2438,11 @@ const Teilen = {
   /* Beim Start: gespeicherten Ordner wiederherstellen. Ohne Nachfrage nur,
      wenn der Browser die Erlaubnis noch hält — sonst bleibt es beim lokalen
      Betrieb, sichtbar gemacht über `letzterFehler`. */
+  /* Rat R3: Für „Alle Daten löschen“ bei verbundenem Ordner: Verweis entfernen und Abgleich abschalten. Der Ordner selbst bleibt. */
+  /* Rat R4 A1: Nach einem Neuladen ist aktiv oft false, der Verweis liegt aber noch gespeichert und verbindet später wieder. */
+  async verbunden(){ if(this.aktiv) return true; try{ const s=await DB.get('settings','klinikOrdner'); return !!(s&&s.handle); }catch(_){ return true; } },
+  /* Rat R4 A1: true nur, wenn der Verweis nachweislich entfernt ist; sonst darf nichts gelöscht werden. */
+  async trennen(){ this.handle=null; this.aktiv=false; try{ await DB.del('settings','klinikOrdner'); const s=await DB.get('settings','klinikOrdner'); return !s; }catch(_){ return false; } },
   async wiederaufnehmen(){
     if(!this.erlaubt()||!this.moeglich()) return false;
     try{
@@ -2531,7 +2534,8 @@ const Teilen = {
           const id=satz.obj.id||satz.obj.key; const sStand=satz.stand||satz.obj.stand||''; if(offen.has(satz.store+'/'+id)) continue;
           const eigen=await DB.get(satz.store,id);
           if(this._stand) this._stand[name]=sStand;
-          if(satz.geloescht){ if(eigen && (eigen.stand||'') <= sStand){ await DB.del(satz.store,id,{vonOrdner:true}); neu++; } continue; }
+          if(satz.geloescht){ if(eigen && (eigen.stand||'') <= sStand){ await DB.del(satz.store,id,{vonOrdner:true,stand:sStand}); neu++; }
+            else if(!eigen&&typeof Backup!=='undefined'){ try{ await Backup.merkeGeloescht([{store:satz.store,id,stand:sStand}]); }catch(_){ } } continue; }
           /* Konflikt: hier UND dort seit dem letzten Abgleich geändert – die jüngere Fassung gilt, die andere bleibt
              aufgehoben (Teamkonflikte in den Einstellungen), statt still zu verschwinden. */
           const zul=this._zuletztLesen();
@@ -2685,10 +2689,10 @@ const Eingang = {
         kandidaten.push(f); schluessel[name]=key;
       }
       /* Abgleich- und Sicherungsdateien anderer Geräte: zusammenführen statt als Messung lesen. */
-      let abgl=0; const nurMessung=[];
+      let abgl=0, abglWeg=0; const nurMessung=[];
       for(const f of kandidaten){ if(!/^carlon-(abgleich|sicherung|clinic-backup)/i.test(f.name)){ nurMessung.push(f); continue; }
-        try{ const d=JSON.parse(await f.text()); if(d&&d.app==='carlon-clinic'&&Array.isArray(d.horses)){ const r=await Backup.zusammenfuehren(d); abgl+=r.neu; } }catch(_){ } }
-      if(abgl){ await State.load(); try{ Nav.refresh(); }catch(_){ } if(laut) Toast.show(`Abgleich übernommen · ${abgl} ${abgl===1?'Eintrag':'Einträge'} neuer als hier`,'ok'); }
+        try{ const d=JSON.parse(await f.text()); if(d&&d.app==='carlon-clinic'&&Array.isArray(d.horses)){ const r=await Backup.zusammenfuehren(d); abgl+=r.neu; abglWeg+=(r.geloescht||0); } }catch(_){ } }
+      if(abgl||abglWeg){ await State.load(); try{ Nav.refresh(); }catch(_){ } if(laut) Toast.show(`Abgleich übernommen · ${[abgl?abgl+' '+(abgl===1?'Eintrag':'Einträge')+' neuer als hier':'',abglWeg?abglWeg+' auf einem anderen Gerät gelöscht':''].filter(Boolean).join(' · ')}`,'ok'); }
       kandidaten.length=0; kandidaten.push(...nurMessung);
       if(kandidaten.length){
         const {parsed,skipped}=await Importer.scan(kandidaten);
@@ -3514,7 +3518,9 @@ const Reha={
     const praxis=esc(st.clinicName||'Ihre Einrichtung'), zusatz=esc([st.clinicAddr,st.clinicWeb].filter(Boolean).join(' · ')), dauer=Math.round(o.dauer);
     const logo=st.logo?`<img src="${st.logo}" style="width:74px;height:58px;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff">`:'';
     const kopf=t=>this._kopf(t,esc(h.name),`${Report._dt(r.startedAt)} · <b>${(z=>`Aufzeichnung ${Math.round(z.aufzSec/60)} min · Ruhe ${Math.round(z.ruheSec/60)} min · am Gerät ${Math.round(z.geraetSec/60)} min · Erholung ${Math.round(z.erholSec/60)} min`)(this.zeiten(r,a))} · ${fmt0(rr.length)} Schläge · Einheit ${ix+1} von ${S.length}</b>${r.reha&&r.reha.modell?' · Gerät: '+esc(r.reha.modell):''}`)+this.stamm(h,r);
-    const fuss=(n,m)=>`<div class="rh-fuss"><div>Verlaufsbeobachtung mit CARLON Equine Visite (Polar H10, RR-Intervalle 1 ms). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div><div class="rh-beleg" style="font-size:8.5px;opacity:.75;font-family:ui-monospace,Menlo,monospace">${this.belegFuss(r.id,sha)}</div></div>`;
+    /* Rat R2 (A1211-145230-3a08): Die Genauigkeit des H10 gegen EKG ist für Ruhe und Bodenarbeit belegt (Kapteijn 2022), im Wasser nicht. */
+    const imWasser=(a.stufen||[]).some(x=>x.device==='aquatrainer'||x.device==='wasser');
+    const fuss=(n,m)=>`<div class="rh-fuss"><div>Verlaufsbeobachtung mit CARLON Equine Visite (Polar H10, RR-Intervalle mit 1 ms Auflösung; veröffentlichter Vergleich mit Referenz-EKG nur für Ruhe und Bodenarbeit, nicht für diese Messkette${imWasser?'; Messungen im Wasser waren in diesem Vergleich nicht enthalten':''}). Kein Medizinprodukt. Die Software stellt keine Diagnose; Befund und Beurteilung stammen von der Tierärztin oder dem Tierarzt.</div><div class="rh-fz"><span>Erstellt von ${praxis} · <b style="color:var(--acc);letter-spacing:.12em">CARLON EQUINE VISITE</b></span><span>${n} / ${m}</span><span>vitalkultur.com/carlon-equine-visite</span></div><div class="rh-beleg" style="font-size:8.5px;opacity:.75;font-family:ui-monospace,Menlo,monospace">${this.belegFuss(r.id,sha)}</div></div>`;
     const kpi=(l,w,e,f,u)=>`<div class="rh-kpi"><span>${l}</span><b style="color:${f||'var(--ink)'}">${w}</b> <em>${e||''}</em>${u?`<div class="rh-ku">${u}</div>`:''}</div>`;
     let abb=0; const fig=t=>`<div class="rh-fig"><b>Abbildung ${++abb}.</b> ${t}</div>`;
     const trRM=this.reihenTrend(K.map(k=>({x:k.rec.startedAt,y:k.ruheRM}))), gRM=trRM&&trRM.n>=6?trRM.mdc:null, gHF=this.grenzeHF(hid,r.startedAt), ruheQ=ruheSec?o.anteil(0,ruheSec):null, ruheOk=ruheQ!=null&&ruheQ<5, tVgl=this.tauVergleich(vor,o), dR=this._d(hfRv,hfR,gHF.wert,'bpm'), dRe=this._d(hfRe,hfR,gHF.wert,'bpm'), dT=tVgl?this._d(vor.tauE,o.tauE,R.tau,'s'):null, dM=gRM!=null?this._d(vor&&vor.ruheRM,o.ruheRM,gRM,'ms',false,1):this._d(vor&&vor.ruheRM,o.ruheRM,R.rmssd,'ms',true,1);
@@ -3523,22 +3529,23 @@ const Reha={
     const ar=o.ersetztPct, stufeQ=ar==null?'ausgewertet':ar<1?'sehr gut':ar<3?'gut':ar<10?'eingeschränkt':'nicht belastbar';
     const quelle=r._seed?'Demo, synthetische Daten':/gurtspeicher/.test(r.rrQuelle||'')?`Gurtspeicher, gegengelesen${r.live&&(r.live.luecken||[]).length?', '+r.live.luecken.length+' Funklücke(n) gefüllt':''}`:(r.live&&r.live.luecken&&r.live.luecken.length?`live, ${r.live.luecken.length} Funklücke(n)`:'live');
     const kern=[]; const wort=(x,e)=>x.stabil?`innerhalb der Streuung (${x.d>0?'+':x.d<0?'−':'±'}${Math.abs(x.d)} ${e})`:`${x.d>0?'+':'−'}${Math.abs(x.d)} ${e}`;
-    if(ref&&hfR!=null) kern.push(ix>0&&hfRv!=null?`Referenzstufe (${esc(ref.label)}): ${fmt0(hfR)} bpm, ${dR.d===0?'gleich wie':Math.abs(dR.d)+' bpm '+(dR.d<0?'unter':'über')} der Vor-Einheit; ${dR.stabil?'nicht von der Streuung dieses Pferds zu unterscheiden (Grenze '+(gHF.eigen?fmt1(gHF.wert):'3')+' bpm).':'größer als die Streuung dieses Pferds (Grenze '+(gHF.eigen?fmt1(gHF.wert):'3')+' bpm).'}${(()=>{ const tr=this.hfTrend(hid,r.startedAt); if(!(tr&&tr.n>=4)) return ''; const tw=tr.b*tr.wochen, k2=tr.ki*tr.wochen, vz=x=>(x>0?'+':x<0?'−':'±')+fmt0(Math.abs(x)); return ' Über '+fmt0(tr.wochen)+' Wochen '+vz(tw)+' bpm (95% CI '+vz(tw-k2)+' bis '+vz(tw+k2)+').'; })()}`:`Erste Einheit auf der Referenzstufe (${esc(ref.label)}): Herzfrequenz ${fmt0(hfR)} bpm. Sie ist der Ausgangswert für die folgenden Einheiten.`);
-    if(o.tauE!=null) kern.push(`Nach der Belastung hatte die Herzfrequenz nach ${fmt0(o.tauE)} s 63 % ihres Abfalls erreicht (τ63)${dT?' (Vor-Einheit '+(dT.d>0?'+':dT.d<0?'−':'±')+Math.abs(dT.d)+' s, '+(dT.stabil?'innerhalb der Streuung':'außerhalb der Streuung')+')':(vor&&vor.tauE!=null?' (mit der Vor-Einheit nicht vergleichbar: andere Belastung vor der Erholung)':'')}.`);
+    if(ref&&hfR!=null) kern.push(ix>0&&hfRv!=null?`Referenzstufe (${esc(ref.label)}): ${fmt0(hfR)} bpm, ${dR.d===0?'gleich wie':Math.abs(dR.d)+' bpm '+(dR.d<0?'unter':'über')} der Vor-Einheit; ${gHF.eigen?(dR.stabil?'nicht von der Streuung dieses Pferds zu unterscheiden (Grenze '+fmt1(gHF.wert)+' bpm).':'größer als die Streuung dieses Pferds (Grenze '+fmt1(gHF.wert)+' bpm).'):(dR.stabil?'innerhalb der allgemeinen Messgrenze von 3 bpm (eine eigene Grenze für dieses Pferd gibt es ab 6 Einheiten).':'größer als die allgemeine Messgrenze von 3 bpm (eine eigene Grenze für dieses Pferd gibt es ab 6 Einheiten).')}${(()=>{ const tr=this.hfTrend(hid,r.startedAt); if(!(tr&&tr.n>=4)) return ''; const tw=tr.b*tr.wochen, k2=tr.ki*tr.wochen, vz=x=>(x>0?'+':x<0?'−':'±')+fmt0(Math.abs(x)); return ' Über '+fmt0(tr.wochen)+' Wochen '+vz(tw)+' bpm (95% CI '+vz(tw-k2)+' bis '+vz(tw+k2)+').'; })()}`:`Erste Einheit auf der Referenzstufe (${esc(ref.label)}): Herzfrequenz ${fmt0(hfR)} bpm. Sie ist der Ausgangswert für die folgenden Einheiten.`);
+    if(o.tauE!=null&&!ohneLast) kern.push(`Nach der Belastung hatte die Herzfrequenz nach ${fmt0(o.tauE)} s 63 % ihres Abfalls erreicht (τ63)${dT?' (Vor-Einheit '+(dT.d>0?'+':dT.d<0?'−':'±')+Math.abs(dT.d)+' s, '+(dT.stabil?'innerhalb der Streuung':'außerhalb der Streuung')+')':(vor&&vor.tauE!=null?' (mit der Vor-Einheit nicht vergleichbar: andere Belastung vor der Erholung)':'')}.`);
     /* AUF EINEN BLICK (03.12.2026, Kano-Audit r1: Besitzer 55–68/100, „Seite 1 voller Fachsprache“): Für die Halterin vier Fragen
        in Klartext, ohne τ, RMSSD, Median. Die Zahlen sind dieselben wie im Fachbericht; Bewertung und Befund bleiben beim Tierarzt. */
     const enK=typeof Sprache!=='undefined'&&Sprache.cur==='en', rh=h.reha||{};
     const klar=(()=>{ if(art!=='halter') return '';
       const nSt=a.stufen.filter(x=>x.device!=='keines').length;
-      const zh=this.zeiten(r,a), mi=x=>Math.round(x/60); const gemacht=enK?`Session ${ix+1} of ${S.length} on the ${esc(o.geraet||'treadmill')}: ${mi(zh.aufzSec)} minutes recorded, ${mi(zh.geraetSec)} of them on the equipment, ${nSt} ${ohneLast?'setting':'exercise level'}${nSt===1?'':'s'}${erh&&!ohneLast?` and ${mi(zh.erholSec)} minutes of recovery`:''}. A heart-rate belt recorded every heartbeat.`
+      const zh=this.zeiten(r,a), mi=x=>Math.round(x/60); const gemacht=enK?`Session ${ix+1} of ${S.length} on the ${esc(o.geraet||'device')}: ${mi(zh.aufzSec)} minutes recorded, ${mi(zh.geraetSec)} of them on the equipment, ${nSt} ${ohneLast?'setting':'exercise level'}${nSt===1?'':'s'}${erh&&!ohneLast?` and ${mi(zh.erholSec)} minutes of recovery`:''}. A heart-rate belt recorded every heartbeat.`
         :`Einheit ${ix+1} von ${S.length} am ${esc(o.geraet||'Gerät')}: ${mi(zh.aufzSec)} Minuten Aufzeichnung, davon ${mi(zh.geraetSec)} Minuten am Gerät mit ${nSt} ${ohneLast?'Einstellung':'Belastungsstufe'}${nSt===1?'':ohneLast?'en':'n'}${erh&&!ohneLast?` und ${mi(zh.erholSec)} Minuten Erholung`:''}. Ein Herzfrequenz-Gurt hat jeden Herzschlag aufgezeichnet.`;
       let veraendert;
       if(ref&&hfR!=null&&ix>0&&hfRe!=null&&dRe){ const d=Math.abs(dRe.d);
         veraendert=enK?`At the same setting (${esc(ref.label)}) the heart rate at the end of the level was ${fmt0(hfRe)} beats per minute in the first session and ${fmt0(hfR)} today${dRe.d===0?', unchanged':`, ${d} ${dRe.d<0?'lower':'higher'}`}. ${dRe.stabil?'This difference is within the normal day-to-day variation of this horse.':'This difference is larger than the normal day-to-day variation of this horse.'}`
           :`Bei gleicher Einstellung (${esc(ref.label)}) lag die Herzfrequenz am Ende der Stufe in der ersten Einheit bei ${fmt0(hfRe)} Schlägen pro Minute, heute bei ${fmt0(hfR)}${dRe.d===0?', also unverändert':`, also ${d} Schläge ${dRe.d<0?'niedriger':'höher'}`}. ${dRe.stabil?'Dieser Unterschied liegt innerhalb der üblichen Tagesschwankung dieses Pferdes.':'Dieser Unterschied ist größer als die übliche Tagesschwankung dieses Pferdes.'}`; }
       else if(ref&&hfR!=null) veraendert=enK?`This is the first session at the reference setting (${esc(ref.label)}): ${fmt0(hfR)} beats per minute. Later sessions are compared with this value.`:`Dies ist die erste Einheit auf der Vergleichsstufe (${esc(ref.label)}): ${fmt0(hfR)} Schläge pro Minute. Die folgenden Einheiten werden mit diesem Wert verglichen.`;
+      else if(ohneLast) veraendert=enK?'For applications where the horse stands still, Visite does not compare the heart rate across sessions. It shows how the heart rate changed during the application.':'Bei Anwendungen, bei denen das Pferd ruhig steht, vergleicht Visite die Herzfrequenz nicht über die Einheiten. Sie zeigt, wie sich die Herzfrequenz während der Anwendung verändert hat.';
       else veraendert=enK?'No comparison yet: there is no second session at the same setting.':'Noch kein Vergleich: Es gibt noch keine zweite Einheit mit derselben Einstellung.';
-      const nicht=enK?'Heart rate shows how hard the exercise was for the horse at this setting. On its own it does not show whether the injury has healed or whether the goal has been reached; your veterinarian assesses that.'
+      const nicht=ohneLast?(enK?'The curve shows how the heart rate changed during the application. Whether the horse stood calmly or moved cannot be read from the curve alone. On its own it does not show whether the application works or whether the injury has healed; your veterinarian assesses that.':'Die Kurve zeigt, wie sich die Herzfrequenz während der Anwendung verändert hat. Ob das Pferd ruhig stand oder sich bewegte, lässt sich an der Kurve allein nicht ablesen. Sie zeigt für sich nicht, ob die Anwendung wirkt oder die Verletzung verheilt ist; das beurteilt Ihre Tierärztin oder Ihr Tierarzt.'):enK?'Heart rate shows how hard the exercise was for the horse at this setting. On its own it does not show whether the injury has healed or whether the goal has been reached; your veterinarian assesses that.'
         :'Die Herzfrequenz zeigt, wie anstrengend die Übung bei dieser Einstellung für das Pferd war. Sie zeigt für sich nicht, ob die Verletzung verheilt oder das Ziel erreicht ist; das beurteilt Ihre Tierärztin oder Ihr Tierarzt.';
       const weiter=rh.naechster?esc(rh.naechster):(enK?'As agreed with the practice.':'Wie mit der Praxis vereinbart.');
       const zeile=(t,x)=>`<div class="rh-bz"><span>${t}</span><div>${x}</div></div>`;
@@ -4302,7 +4309,8 @@ const DB = {
     return new Promise((res,rej)=>{try{const r=this._tx(store,'readwrite').put(obj);r.onsuccess=()=>{
     if(typeof Teilen!=='undefined'&&Teilen.aktiv&&!(opt&&opt.vonOrdner)){ try{ Teilen.schreiben(store,obj); }catch(_){ } }
     res(obj);};r.onerror=()=>{if(typeof Safe!=='undefined')Safe.writeFailed(store,r.error);rej(r.error);};}catch(e){if(typeof Safe!=='undefined')Safe.writeFailed(store,e);rej(e);}});},
-  del(store,id,opt){return new Promise((res,rej)=>{try{const r=this._tx(store,'readwrite').delete(id);r.onsuccess=()=>{ if(typeof Teilen!=='undefined'&&Teilen.aktiv&&Teilen.teilbar(store,id)&&!(opt&&opt.vonOrdner)){ try{ Teilen.loeschen(store,id); }catch(_){ } } res(); };r.onerror=()=>{if(typeof Safe!=='undefined')Safe.writeFailed(store,r.error);rej(r.error);};}catch(e){if(typeof Safe!=='undefined')Safe.writeFailed(store,e);rej(e);}});},
+  del(store,id,opt){return new Promise((res,rej)=>{try{const r=this._tx(store,'readwrite').delete(id);r.onsuccess=async()=>{ if(typeof Teilen!=='undefined'&&Teilen.aktiv&&Teilen.teilbar(store,id)&&!(opt&&opt.vonOrdner)){ try{ Teilen.loeschen(store,id); }catch(_){ } }
+    if(!(opt&&opt.ohneLog)&&typeof Backup!=='undefined'&&typeof Teilen!=='undefined'&&Teilen.teilbar(store,id)){ try{ await Backup.merkeGeloescht([{store,id,stand:(opt&&opt.stand)||Teilen.neuerStand()}]); }catch(_){ } } res(); };r.onerror=()=>{if(typeof Safe!=='undefined')Safe.writeFailed(store,r.error);rej(r.error);};}catch(e){if(typeof Safe!=='undefined')Safe.writeFailed(store,e);rej(e);}});},
   get(store,id){return new Promise((res,rej)=>{const r=this._tx(store,'readonly').get(id);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});},
 };
 
@@ -4318,6 +4326,7 @@ const State = {
     this.coherence=await DB.all('coherence');
     // Tagebuch-Einträge liegen im settings-Store mit id-Präfix "log:" (kein Migrations-Bedarf)
     this.daylog=(await DB.all('settings')).filter(r=>r.id&&r.id.indexOf('log:')===0);
+    if(typeof Backup!=='undefined') await Backup.ladeLog();
     const s=await DB.get('settings','app'); if(s) this.settings={...this.settings,...s.data};
     this._licGesehen=JSON.stringify(this.settings.license||null);
     if(typeof Neuauswertung!=='undefined') Neuauswertung.alle(this.recordings);   // erst Kennwerte aus der Rohserie, dann Einstufung
@@ -4771,7 +4780,7 @@ const Triage = {
       eigene: b.n,
       eigenstaendig,
       name: eigenstaendig ? 'individueller Baseline' : 'dem angegebenen Ausgangswert',
-      kurz: eigenstaendig ? 'Baseline' : 'Ausgangswert',
+      kurz: eigenstaendig ? 'Basis' : 'Ausgangswert',
       zusatz: eigenstaendig ? ''
         : ` — noch keine eigene Baseline (${b.n} von ${Baseline.MIN} früheren Aufnahmen in ${Baseline.TAGE} Tagen); der Wert stammt aus dem Datensatz`,
     };
@@ -5919,7 +5928,7 @@ const IC={
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
   play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
   download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
-  upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>',
+  upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>',
   install:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 5h2M12 14l3-3M12 14l-3-3M12 14V8"/></svg>',
   checkCircle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>',
   calendar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
@@ -6688,7 +6697,7 @@ const Chart={
   },
   _n:0,
   ts(series,opts={}){
-    const {w=680,h=190,color='var(--cyan)',unit='',band=null,baseline=null,baselineLabel='Baseline',
+    const {w=680,h=190,color='var(--cyan)',unit='',band=null,baseline=null,baselineLabel='Basis',
       zones=null,domain=null,classify=null,labelAll=false}=opts;
     const pts=series.filter(p=>p.y!=null);
     if(!pts.length) return `<div style="color:var(--text-faint);font-size:12px;text-align:center;padding:30px">Kein Verlauf verfügbar</div>`;
@@ -7348,13 +7357,27 @@ const Conditioning={
     const hMin=Math.min(...hrs),hMax=Math.max(...hrs),rMin=Math.min(...rms),rMax=Math.max(...rms);
     const idx=recs.map((r,i)=>{const hN=hMax>hMin?(hMax-hr[i].y)/(hMax-hMin):0.5; const rN=rMax>rMin?(rm[i].y-rMin)/(rMax-rMin):0.5; return {x:r.startedAt,y:Math.round((hN*0.5+rN*0.5)*100)};});
     let state,label,note;
-    const improving=(hrSlopeWk<=-0.15)||(rmSlopeWk>=0.4);
-    const declining=(hrSlopeWk>=0.15)&&(rmSlopeWk<=-0.4);
-    if(improving&&!declining){ state='up'; label='Ruhe-HF sinkt · RMSSD steigt'; note='Über den Zeitraum sinkt die Ruhe-Herzfrequenz und/oder steigt die RMSSD. Beim Pferd ist das kein Nachweis besserer Kondition.'; }
-    else if(declining){ state='down'; label='Ruhe-HF steigt · RMSSD sinkt'; note='Über den Zeitraum steigt die Ruhe-Herzfrequenz bei sinkender RMSSD. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.'; }
-    else { state='flat'; label='Ruhewerte etwa gleichbleibend'; note='Ruhe-Herzfrequenz und RMSSD ändern sich über den Zeitraum kaum.'; }
+    /* 11.12.2026 Fachaudit: Vorher genügte EINE Steigung über einer festen Schwelle, und die Überschrift nannte trotzdem beide
+       Größen, auch über stark springenden Kurven. Jetzt zählt eine Richtung nur, wenn der 95-%-Bereich der Steigung 0 ausschließt
+       (Reha.reihenTrend, t-Quantil) UND die Steigung die Mindestgröße erreicht. Die Überschrift nennt nur, was sicher ist. */
+    /* Rat R3: Grund je Größe merken. „Schließt 0 ein“ stimmt nur, wenn der Bereich 0 wirklich einschließt; eine sichere, aber
+       kleine Steigung liegt unter der Anzeigeschwelle. */
+    const grund={}; const sicher=(pts,min,k)=>{ const tr=typeof Reha!=='undefined'&&Reha.reihenTrend?Reha.reihenTrend(pts.map(q=>({x:q.t,y:q.y}))):null;
+      if(!tr){ grund[k]='wenig'; return 0; } if(!tr.sicher){ grund[k]='streuung'; return 0; } if(Math.abs(tr.b)<min){ grund[k]='klein'; return 0; } grund[k]='sicher'; return Math.sign(tr.b); };
+    const hrDir=sicher(hr,0.15,'hf'), rmDir=sicher(rm,0.4,'rm');
+    const teile=[hrDir<0?'Ruhe-HF sinkt':hrDir>0?'Ruhe-HF steigt':'',rmDir>0?'RMSSD steigt':rmDir<0?'RMSSD sinkt':''].filter(Boolean);
+    const gut=hrDir<0||rmDir>0, schlecht=hrDir>0||rmDir<0;
+    if(gut&&!schlecht){ state='up'; label=teile.join(' · '); note='Über den Zeitraum sinkt die Ruhe-Herzfrequenz und/oder steigt die RMSSD, jeweils mit 95-%-Bereich der Steigung ohne 0. Beim Pferd ist das kein Nachweis besserer Kondition.'; }
+    else if(schlecht&&!gut){ state='down'; label=teile.join(' · '); note='Über den Zeitraum steigt die Ruhe-Herzfrequenz und/oder sinkt die RMSSD, jeweils mit 95-%-Bereich der Steigung ohne 0. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.'; }
+    else if(teile.length){ state='flat'; label=teile.join(' · '); note='Ruhe-Herzfrequenz und RMSSD bewegen sich gegenläufig zur üblichen Deutung. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.'; }
+    else { const sp=typeof Sprache!=='undefined'?Sprache.cur:'de', T={
+        de:{klein:k=>'Änderung unter der Anzeigeschwelle ('+(k==='hf'?'0,15 bpm':'0,4 ms')+' je Woche)',wenig:'zu wenige geeignete Messungen',streuung:'Streuung größer als die Änderung (95-%-Bereich der Steigung schließt 0 ein)',hf:'Ruhe-Herzfrequenz',ende:'Die Trendzahlen unten sind beschreibend.'},
+        en:{klein:k=>'change below the display threshold ('+(k==='hf'?'0.15 bpm':'0.4 ms')+' per week)',wenig:'too few suitable recordings',streuung:'scatter larger than the change (95% interval of the slope includes 0)',hf:'Resting heart rate',ende:'The trend figures below are descriptive.'},
+        fr:{klein:k=>'variation sous le seuil d’affichage ('+(k==='hf'?'0,15 bpm':'0,4 ms')+' par semaine)',wenig:'trop peu de mesures exploitables',streuung:'dispersion plus grande que la variation (l’intervalle à 95 % de la pente inclut 0)',hf:'FC de repos',ende:'Les chiffres de tendance ci-dessous sont descriptifs.'}}; const L=T[sp]||T.de; const g=k=>grund[k]==='klein'?L.klein(k):grund[k]==='wenig'?L.wenig:L.streuung;
+      const alleKlein=grund.hf==='klein'&&grund.rm==='klein'; state='flat'; label=alleKlein?'Keine nennenswerte Änderung':'Kein gesicherter Trend';
+      note=L.hf+': '+g('hf')+'. RMSSD: '+g('rm')+'. '+L.ende; }
     return {enough:true,n:recs.length,weeks:Math.round(days/7),days:Math.round(days),
-      hr,rm,idx,hrSlopeWk,rmSlopeWk,hrDelta,rmDelta,state,label,note,
+      hr,rm,idx,hrSlopeWk,rmSlopeWk,hrDelta,rmDelta,hrDir,rmDir,state,label,note,
       hrStart:hr[0].y,hrEnd:hr[hr.length-1].y,rmStart:rm[0].y,rmEnd:rm[rm.length-1].y};
   },
   // Trend-Mini-Chart mit linearer Fit-Linie; goodDir=-1 (HF: runter=gut) oder +1 (RMSSD: hoch=gut)
@@ -7368,7 +7391,7 @@ const Conditioning={
     const dx=ts.map(v=>(v-xmn)/864e5);
     let sx=0,sy=0,sxy=0,sxx=0,n=pts.length; pts.forEach((p,i)=>{sx+=dx[i];sy+=p.y;sxy+=dx[i]*p.y;sxx+=dx[i]*dx[i];});
     const den=n*sxx-sx*sx; const sl=den?(n*sxy-sx*sy)/den:0; const ic=(sy-sl*sx)/n; const tage=dx[n-1];
-    const good=(sl*goodDir)>0; const fitCol=good?'var(--good)':(Math.abs(sl)<1e-6?'var(--text-dim)':'var(--amber)');
+    /* Rat R3: Fit-Linie ohne Wertungsfarbe (beim Pferd ist keine Richtung validiert „gut“). */ const fitCol=Math.abs(sl)<1e-6?'var(--text-dim)':'var(--text)';
     const yt=Chart.niceTicks(ymn,ymx,3); const ystep=yt.length>1?yt[1]-yt[0]:((ymx-ymn)/3||1);
     let g=`<rect x="${pad.l}" y="${pad.t}" width="${(w-pad.l-pad.r).toFixed(1)}" height="${(h-pad.t-pad.b).toFixed(1)}" fill="none" class="axis"/>`;
     for(let v=yt[0]-ystep;v<=ymx+ystep*1e-6;v+=ystep/5){if(v<ymn-1e-6||v>ymx+1e-6)continue;const maj=yt.some(q=>Math.abs(q-v)<ystep*0.05);g+=`<line class="grid-${maj?'major':'minor'}" x1="${pad.l}" x2="${w-pad.r}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/>`;}
@@ -7559,7 +7582,7 @@ const Views={
         <div class="rdy-head"><span class="eyebrow">lnRMSSD · Bandmethode</span><h2>Lage zum Wochenband${Info.btn('readiness')}</h2></div>
         <div class="rdy-empty">${IC.info}<div>Noch nicht genug Verlauf für ein individuelles Normband. Ab ~${Readiness.MIN}–${Readiness.WINDOW} Aufnahmen über mehrere Tage zeigt CARLON hier die Lage zum eigenen Normband (beschreibend, keine Trainingsfreigabe) <span style="opacity:.7">(aktuell ${R.n})</span>.</div></div></div>`;
     }
-    const col={ready:'var(--good)',moderate:'var(--amber)',recover:'var(--red)'}[R.state];
+    const col='var(--border-subtle)';
     return `<div class="panel rdy-panel">
       <div class="rdy-head"><span class="eyebrow">lnRMSSD · Bandmethode</span><h2>Lage zum Wochenband${Info.btn('readiness')}</h2></div>
       <div class="rdy-top">
@@ -7603,18 +7626,18 @@ const Views={
         <div class="cnd-head"><span class="eyebrow">Ruhe-HF und RMSSD über Wochen</span><h2>Ruhe-Verlauf${Info.btn('conditioning')}</h2></div>
         <div class="cnd-empty">${IC.info}<div>${C.tooShort?'Der Verlauf ist noch zu kurz':'Noch nicht genug Messungen'} für einen belastbaren Ruhe-Verlauf über Wochen. Ab ~${Conditioning.MIN} Aufnahmen über mind. ${Conditioning.MIN_DAYS} Tage zeigt CARLON hier Ruhe-HF- und HRV-Anpassung über Wochen/Monate <span style="opacity:.7">(aktuell ${C.n})</span>.</div></div></div>`;
     }
-    const col={up:'var(--good)',flat:'var(--text-dim)',down:'var(--red)'}[C.state];
+    const col={up:'var(--text)',flat:'var(--text-dim)',down:'var(--text)'}[C.state];
     const arrow=C.state==='up'?'▲':C.state==='down'?'▼':'▬';
     return `<div class="panel cnd-panel">
       <div class="cnd-head"><span class="eyebrow">Ruhe-HF und RMSSD über Wochen</span><h2>Ruhe-Verlauf${Info.btn('conditioning')}</h2></div>
       <div class="cnd-verdict ${C.state}"><span class="cnd-arrow">${arrow}</span><div><b>${C.label}</b><span>über ${C.weeks} Wochen · ${C.n} Messungen</span></div></div>
       <div class="cnd-charts">
         <div class="cnd-metric">
-          <div class="cnd-mlabel">Ruhe-Herzfrequenz <small style="color:var(--text-dim)">Trend</small> <b class="${C.hrDelta<=-1?'good':C.hrDelta>=1?'bad':''}">${C.hrDelta>=0?'+':''}${fmt0(C.hrDelta)} bpm</b></div>
+          <div class="cnd-mlabel">Ruhe-Herzfrequenz <small style="color:var(--text-dim)">Trend</small> <b>${C.hrDelta>=0?'+':''}${fmt0(C.hrDelta)} bpm</b></div>
           ${Conditioning.trendChart(C.hr,{goodDir:-1,unit:'bpm'})}
         </div>
         <div class="cnd-metric">
-          <div class="cnd-mlabel">RMSSD <small style="color:var(--text-dim)">Trend</small> <b class="${C.rmDelta>=2?'good':C.rmDelta<=-2?'bad':''}">${C.rmDelta>=0?'+':''}${fmt0(C.rmDelta)} ms</b></div>
+          <div class="cnd-mlabel">RMSSD <small style="color:var(--text-dim)">Trend</small> <b>${C.rmDelta>=0?'+':''}${fmt0(C.rmDelta)} ms</b></div>
           ${Conditioning.trendChart(C.rm,{goodDir:1,unit:'ms'})}
         </div>
       </div>
@@ -7875,9 +7898,10 @@ const Views={
     const p=series.filter(x=>x.y!=null);if(p.length<2)return '';
     const a=p[p.length-2].y,b=p[p.length-1].y;if(!a)return '';
     const pct=Math.round((b-a)/Math.abs(a)*100);
-    const cls=Math.abs(pct)<=2?'flat':((higherBetter?pct>0:pct<0)?'up':'down');
-    const arrow=pct>2?'▲':pct<-2?'▼':'▬';
-    return `<span class="delta-chip ${cls}" title="Veränderung zur Vor-Aufnahme">${arrow} ${pct>0?'+':''}${pct}%</span>`;
+    /* Rat R2 (A1211-145230-3a08): Grün/Rot wertete eine einzelne Differenz ohne Test. Jetzt neutral und mit Bezug; ob sich
+       etwas gesichert bewegt, sagt nur der getestete Verlauf (Conditioning, 95-%-Bereich). higherBetter bleibt für Aufrufer. */
+    const arrow=pct>2?'▲':pct<-2?'▼':'▬', en=typeof Sprache!=='undefined'&&Sprache.cur==='en';
+    return `<span class="delta-chip flat" title="${en?'Change from the previous recording, without assessment':'Veränderung zur vorigen Aufnahme, ohne Bewertung'}">${arrow} ${pct>0?'+':''}${pct}% ${en?'vs previous':'zur Vormessung'}</span>`;
   },
   // Deterministische Fell-Farbe je Pferd (equine-authentisch: bay/chestnut/palomino/dun/grey/roan …)
   // Erdtöne + Slate — orthogonal zu den Klinik-Semantikfarben (rot/amber/grün/cyan), kollidieren also nie.
@@ -8466,7 +8490,7 @@ const Views={
           <div class="verlauf-grid">
           <div class="chart-wrap">
             <div class="ct"><span>RMSSD-Verlauf ${Info.btn('verlauf')} ${Views.deltaChip(rmssdSeries,true)}</span><span class="leg"><i style="color:var(--cyan)">RMSSD ms</i><i style="color:var(--text-secondary)">eigene Basis</i></span></div>
-            ${Chart.ts(rmssdSeries,{w:380,h:210,color:'var(--cyan)',unit:'ms',baseline:Baseline.wert(h),baselineLabel:((Triage.basisHerkunft(h)||{}).kurz||'Baseline'),classify:Views.clsRMSSD})}
+            ${Chart.ts(rmssdSeries,{w:380,h:210,color:'var(--cyan)',unit:'ms',baseline:Baseline.wert(h),baselineLabel:((Triage.basisHerkunft(h)||{}).kurz||'Basis'),classify:Views.clsRMSSD})}
           </div>
           <div class="chart-wrap">
             <div class="ct"><span>Ruhe-Herzfrequenz-Verlauf ${Info.btn('verlauf')} ${Views.deltaChip(hrSeries,false)}</span><span class="leg"><i style="color:var(--amber)">HF bpm</i><i style="color:var(--text-secondary)">eigene Basis</i></span></div>
@@ -8785,7 +8809,7 @@ const Views={
      Halter/in, Verantwortliche/r, Leistungstext ohne Gebührennummer (die Zuordnung zur Gebührenordnung trifft der Betrieb) und der
      SHA-256-Prüfwert der Rohreihe, mit dem sich jede Rechnungsposition auf die gemessenen Daten zurückführen lässt. */
   async rehaCSVText(){ const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"', en=typeof Sprache!=='undefined'&&Sprache.cur==='en', Z=[];
-    const leistung=en?'Monitored rehab session on the treadmill with documented settings and comparison report':'Begleitete Reha-Einheit mit Herzfrequenz-Aufzeichnung, dokumentierten Gerätestufen und Vergleichsbericht';
+    const leistung=en?'Monitored rehab session with heart rate recording, documented equipment settings and comparison report':'Begleitete Reha-Einheit mit Herzfrequenz-Aufzeichnung, dokumentierten Gerätestufen und Vergleichsbericht';
     for(const h of State.horses){ let S=[]; try{ S=Reha.sitzungen(h.id); }catch(_){ } const rh=h.reha||{}, verantw=rh.verantwortlich||State.settings.vetName||'';
       for(let i=0;i<S.length;i++){ const x=S[i], d=x.rec.durationSec||((x.rec.rr||[]).reduce((a,b)=>a+b,0)/1000); let g=''; try{ g=Reha.geraet(x); }catch(_){ }
         const zt=Reha.zeiten(x.rec,x.a), t0=new Date(x.rec.startedAt), t1=new Date(t0.getTime()+zt.aufzSec*1000), ber=(h.doku||[]).some(e=>e.aufnahme===x.rec.id&&/bericht/i.test(e.art||''));
@@ -9544,7 +9568,10 @@ const Views={
     if(!id){ Toast.show(`${h.name||'Pferd'} angelegt`,'ok'); try{ Views.openHorse(h.id); }catch(_){ Nav.refresh(); } } else { Toast.show('Gespeichert','ok'); Nav.refresh(); }
   },
   async delHorse(id){if(!confirm('Pferd inkl. aller Aufnahmen löschen?'))return;
-    await DB.del('horses',id);for(const r of State.recsFor(id))await DB.del('recordings',r.id);
+    /* Aufnahmen ohne Einzelvermerk löschen und dann EINMAL vermerken: 500 Aufnahmen schreiben das Protokoll nicht 500-mal. */
+    /* Rat R2: erst vermerken, dann löschen. Bricht der Tab dazwischen ab, fehlt sonst der Vermerk und eine alte Sicherung brächte die Aufnahmen zurück. */
+    const recs=State.recsFor(id); if(recs.length) await Backup.merkeGeloescht(recs.map(r=>({store:'recordings',id:r.id,stand:Teilen.neuerStand()})));
+    await DB.del('horses',id);for(const r of recs)await DB.del('recordings',r.id,{ohneLog:true});
     State.horses=State.horses.filter(x=>x.id!==id);State.recordings=State.recordings.filter(x=>x.horseId!==id);
     UI.closeModal();Toast.show('Pferd gelöscht','info');Nav.go('roster');
   },
@@ -11063,7 +11090,7 @@ const Coherence={
 /* ════════════════════════════════════════════════════════════════════════
    UI helpers (modal, settings)
    ════════════════════════════════════════════════════════════════════════ */
-const BUILD='visite-2026-11-16';   // Test-Beta Build-Stamp
+const BUILD='visite-20261211-lizenzlink12';   // Build-Stempel, gleich dem Stand im Service Worker (stand-test.mjs)
 /* ═══ GO-PAID-SCHALTER — nahtloser Übergang Beta → bezahltes SaaS ═══
    Zum Umstellen auf offenen Verkauf:
    1) BETA_GATED = false setzen  → Preise und Stripe-Checkout kommen automatisch zurück (KEIN Gratis-Trial, bewusst entfernt).
@@ -11253,10 +11280,10 @@ const UI={
           <button class="btn ghost" style="font-size:13px" onclick="Backup.doExport()">${IC.download} Backup exportieren</button>
           <button class="btn ghost" style="font-size:13px" onclick="$('#backupFile').click()">${IC.upload} Backup einspielen</button>
           ${(typeof Teilen==='undefined'||!Teilen.aktiv)?`<button class="btn ghost" style="font-size:13px" onclick="Backup.abgleichSenden()">${IC.upload} Abgleich an die Praxis senden</button>`:''}
-          <input type="file" id="backupFile" accept=".json" style="display:none" onchange="Backup.doImport(this.files[0])">
+          <input type="file" id="backupFile" accept=".json" style="display:none" onchange="const f=this.files[0];this.value='';Backup.doImport(f)">
         </div>
         <div class="privacy-note" style="justify-content:flex-start;margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Datenschutz by Design: Alle Gesundheitsdaten liegen ausschließlich lokal in diesem Browser (IndexedDB) — keine Cloud, keine Server-Übertragung. Als Praxis oder Klinik bleiben Sie für die verarbeiteten Daten datenschutzrechtlich verantwortlich.
+          Datenschutz by Design: Visite speichert die Arbeitsdaten lokal in diesem Browser (IndexedDB). Es gibt keine Cloud des Herstellers. Sicherungsdateien und ein verbundener Team-Ordner sind zusätzliche Kopien außerhalb des Browsers; wo sie liegen und wer darauf zugreift, bestimmt Ihre Praxis. Ins Netz gehen nur die Lizenzprüfung (Schlüssel und Gerätekennung), ein eingetragener Ortsname an OpenStreetMap und beim Anzeigen der Karte die Kartenkacheln von OpenStreetMap (dabei sieht OpenStreetMap Ihre IP-Adresse). Als Praxis oder Klinik bleiben Sie für die verarbeiteten Daten datenschutzrechtlich verantwortlich.
           &nbsp;<a href="datenschutz.html" target="_blank" style="color:var(--cyan)">Datenschutz</a> · <a href="impressum.html" target="_blank" style="color:var(--cyan)">Impressum</a></div>
         <button class="btn ghost" style="margin-top:12px;color:var(--red);font-size:12px" onclick="UI.wipe()">Alle lokalen Daten löschen</button>
       </div>
@@ -11377,9 +11404,14 @@ const UI={
       Toast.show('Einstellungen gespeichert','ok');
     }
   },
-  async wipe(){if(!confirm('Wirklich ALLE Pferde, Aufnahmen und Beratungen unwiderruflich löschen?'))return;
-    for(const s of ['horses','recordings','consults']){const all=await DB.all(s);for(const o of all)await DB.del(s,o.id);}
-    State.settings.onboarded=true;await State.saveSettings();await State.load();this.closeModal();Toast.show('Alle Daten gelöscht','info');Nav.go('board');
+  async wipe(){if(!confirm('Wirklich ALLE Pferde, Aufnahmen und Beratungen auf diesem Gerät löschen?\nEin verbundener Team-Ordner und andere Geräte bleiben unverändert. Zurück nur aus einer Sicherung.'))return;
+    /* Rat R3: Mit verbundenem Team-Ordner kämen die Daten beim nächsten Abgleich zurück. Dann nur nach Trennen auf diesem Gerät. */
+    if(typeof Teilen!=='undefined'&&await Teilen.verbunden()){ if(!confirm('Dieses Gerät ist mit einem Team-Ordner verbunden. Beim nächsten Abgleich kämen die Daten von dort zurück.\nOK: Team-Ordner auf diesem Gerät trennen und dann löschen (der Ordner und die anderen Geräte bleiben unverändert). Wer den Ordner später wieder verbindet, holt die Daten von dort zurück.\nAbbrechen: nichts löschen.'))return; if(!await Teilen.trennen()){ alert('Der Team-Ordner ließ sich auf diesem Gerät nicht trennen. Nichts gelöscht. Bitte die Seite neu laden und es noch einmal versuchen.'); return; } }
+    /* Rat R2: ohne vonOrdner ging jede Löschung auch an den Team-Ordner und leerte die anderen Geräte. Neuanfang heißt: nur auf diesem Gerät. */
+    for(const s of ['horses','recordings','consults']){const all=await DB.all(s);for(const o of all)await DB.del(s,o.id,{ohneLog:true,vonOrdner:true});}
+    /* Alles löschen ist ein Neuanfang: ohne Vermerke, sonst verhinderten sie die Wiederherstellung aus einer Sicherung. */
+    await Backup.leereLog();
+    State.settings.onboarded=true;await State.saveSettings();await State.load();this.closeModal();Toast.show('Pferde, Aufnahmen und Beratungen auf diesem Gerät gelöscht','info');Nav.go('board');
   },
   betaGate(feature){
     const booked=(State.consults||[]).reduce((s,c)=>s+(c.fee||0),0);
@@ -13511,7 +13543,23 @@ const License={
    ════════════════════════════════════════════════════════════════════════ */
 const Backup={
   daten(){ return {app:'carlon-clinic',version:2,exportedAt:new Date().toISOString(),
-      horses:State.horses,recordings:State.recordings,consults:State.consults,coherence:State.coherence,daylog:State.daylog,settings:State.settings}; },
+      horses:State.horses,recordings:State.recordings,consults:State.consults,coherence:State.coherence,daylog:State.daylog,settings:State.settings,
+      geloescht:Backup._log||[]}; },
+  /* LÖSCHPROTOKOLL (Fachaudit R1 A6, 11.12.2026): Eine Sicherung trug keine Löschungen. Ein gelöschtes Pferd kam beim Einspielen
+     einer älteren Sicherung oder der Sicherung eines zweiten Geräts zurück. Jede Löschung bekommt jetzt einen Vermerk mit Stand;
+     er reist in der Sicherung mit. Beim Einspielen gilt wie bei Datensätzen: der jüngere Stand gewinnt. Höchstens 5000 Vermerke. */
+  _log:[], _logGeladen:false,
+  async ladeLog(){ try{ const s=await DB.get('settings','loeschLog'); this._log=(s&&Array.isArray(s.liste))?s.liste:[]; }catch(_){ this._log=[]; } this._logGeladen=true; return this._log; },
+  _vereinen(...listen){ const m=new Map(); for(const l of listen) for(const x of l||[]){ if(!x||!x.store||!x.id||typeof x.stand!=='string') continue;
+      const k=x.store+'|'+x.id, v=m.get(k); if(!v||x.stand>v.stand) m.set(k,{store:x.store,id:x.id,stand:x.stand}); } return m; },
+  async merkeGeloescht(neu){ if(!this._logGeladen) await this.ladeLog();
+    /* Grenze 5000 (Rat R2): Pferde-Vermerke bleiben vorrangig, sonst kehrte ein früh gelöschtes Pferd aus einer alten Sicherung zurück. */
+    const alle=[...this._vereinen(this._log,neu).values()].sort((a,b)=>a.stand<b.stand?-1:a.stand>b.stand?1:0);
+    const pf=alle.filter(x=>x.store==='horses').slice(-2500), rest=alle.filter(x=>x.store!=='horses').slice(-(5000-pf.length));
+    this._log=[...pf,...rest].sort((a,b)=>a.stand<b.stand?-1:a.stand>b.stand?1:0);
+    await this._schreibeLog(); },
+  async _schreibeLog(){ try{ await DB.put('settings',{id:'loeschLog',liste:this._log}); }catch(e){ if(typeof Safe!=='undefined'&&Safe.writeFailed) Safe.writeFailed('settings',e); } },
+  async leereLog(){ this._log=[]; this._logGeladen=true; try{ await DB.del('settings','loeschLog',{ohneLog:true}); }catch(_){ } },
   /* Automatische Sicherung (Fable-Gutachten 16.11.2026, stärkster Hebel): ist ein Team-Ordner verbunden, legt jedes Gerät
      einmal am Tag eine vollständige Sicherung dort ab – carlon-sicherung/sicherung-JJJJ-MM-TT-<Gerät>.json. Niemand muss
      an den Knopf denken; sie liegt außerhalb des Browsers und übersteht „Websitedaten löschen“ und Geräteverlust. */
@@ -13534,9 +13582,23 @@ const Backup={
     Toast.show('Praxis-Backup exportiert · sicher aufbewahren','ok');
   },
   /* Jüngerer `stand` gewinnt; gibt zurück, wie viel neu war. Für Einspielen (mit Rückfrage) und Abgleich (ohne). */
-  async zusammenfuehren(d){
-    let neu=0, gleich=0;
-    const rein=async(store,o)=>{ if(!o||!o.id) return; const eigen=await DB.get(store,o.id);
+  /* RÜCKWEG (Rat R2 A1211-145230-3a08): Hält ein Löschvermerk einen Eintrag der Sicherung zurück, zählt das als „blockiert“.
+     Mit {wiederherstellen:true} kommt er zurück: Vermerk entfernt, Eintrag mit neuem Stand, damit er auch auf anderen Geräten gewinnt. */
+  async zusammenfuehren(d,opt){
+    let neu=0, gleich=0, geloescht=0, blockiert=0, wiederhergestellt=0; const zurueck=new Set(), wh=!!(opt&&opt.wiederherstellen);
+    /* Löschvermerke zuerst: nur für teilbare Datensätze (nie Einstellungen), und nur wenn der eigene Stand nicht jünger ist. */
+    const marken=(Array.isArray(d.geloescht)?d.geloescht:[]).filter(x=>x&&Teilen.teilbar(x.store,x.id)&&typeof x.stand==='string');
+    if(!this._logGeladen) await this.ladeLog();
+    const tot=this._vereinen(this._log,marken);
+    for(const x of marken){ const eigen=await DB.get(x.store,x.id);
+      if(eigen && (eigen.stand||'') <= x.stand){ await DB.del(x.store,x.id,{ohneLog:true}); geloescht++; } }
+    if(marken.length) await this.merkeGeloescht(marken);
+    const rein=async(store,o)=>{ if(!o||!o.id) return; const t=tot.get(store+'|'+o.id);
+      if(t && (o.stand||'') <= t.stand){ if(!wh){ blockiert++; return; }
+        /* Rat R3: Nach der Löschung hier neu angelegt oder geändert: die neuere Fassung bleibt, die alte aus der Datei nicht. */
+        const da=await DB.get(store,o.id); if(da && (da.stand||'') > t.stand){ zurueck.add(store+'|'+o.id); gleich++; return; }
+        zurueck.add(store+'|'+o.id); await DB.put(store,o); wiederhergestellt++; return; }
+      const eigen=await DB.get(store,o.id);
       if(eigen && (eigen.stand||'') >= (o.stand||'') && (eigen.stand||o.stand)){ gleich++; return; }
       await DB.put(store,o,{standBehalten:!!o.stand}); neu++; };
     for(const h of d.horses||[]) await rein('horses',h);
@@ -13544,7 +13606,8 @@ const Backup={
     for(const c of d.consults||[]) await rein('consults',c);
     for(const c of d.coherence||[]) await rein('coherence',c);
     for(const e of d.daylog||[]) if(String(e.id||'').indexOf('log:')===0) await rein('settings',e);
-    return {neu,gleich};
+    if(zurueck.size){ this._log=this._log.filter(x=>!zurueck.has(x.store+'|'+x.id)); await this._schreibeLog(); }
+    return {neu,gleich,geloescht,blockiert,wiederhergestellt};
   },
   /* ABGLEICH VOM HANDY (19.11.2026, Audit Runde 2: „iPhone gleicht nur per Datei ab – Handarbeit“). Ohne eigenen Server
      gibt es keinen Live-Abgleich auf iOS; der kürzeste Weg: Teilen → in den Eingangsordner der Praxis (iCloud Drive,
@@ -13563,8 +13626,16 @@ const Backup={
     if(!confirm(`Backup vom ${fmtDate(d.exportedAt)} einspielen?\n${d.horses.length} Pferde, ${(d.recordings||[]).length} Aufnahmen, ${(d.daylog||[]).length} Besuche. Zusammengeführt: Was hier neuer ist, bleibt.`))return;
     /* ZUSAMMENFÜHREN statt ersetzen (19.11.2026): iPhone und iPad gleichen über diese Datei mit dem Rechner ab. Ersetzen
        hätte eine neuere Änderung auf diesem Gerät mit dem älteren Stand der Datei überschrieben. Jüngerer `stand` gewinnt. */
-    await Backup.zusammenfuehren(d);
-    if(d.settings){State.settings={...State.settings,...d.settings};await State.saveSettings();}
+    const frisch=!(State.horses||[]).length&&!(State.recordings||[]).length, bezahlt=License.isPaid();
+    const erg=await Backup.zusammenfuehren(d);
+    if(erg.blockiert&&confirm(`${erg.blockiert} ${erg.blockiert===1?'Eintrag':'Einträge'} aus dieser Sicherung ${erg.blockiert===1?'wurde':'wurden'} hier gelöscht (zum Beispiel ein Pferd mit seinen Aufnahmen).\nWiederherstellen? Sie erscheinen dann auch auf den anderen Geräten wieder.`)){
+      const w=await Backup.zusammenfuehren(d,{wiederherstellen:true}); Toast.show(`${w.wiederhergestellt} ${w.wiederhergestellt===1?'Eintrag':'Einträge'} wiederhergestellt`,'ok'); }
+    /* 11.12.2026 Datenkreis-Probe: Eine ältere Sicherung überschrieb die aktive Lizenz (Showroom stand danach auf Demo) und
+       den Gerätenamen. Jetzt: Auf einem leeren Gerät (Umzug, Websitedaten gelöscht) stellt die Sicherung die Einstellungen
+       wieder her. Auf einem Gerät mit Daten gelten seine eigenen Einstellungen, die Sicherung ergänzt nur Fehlendes. Eine
+       aktive Lizenz bleibt immer. */
+    if(d.settings){ const eigen=State.settings, lic=eigen.license; State.settings=frisch?{...eigen,...d.settings}:{...d.settings,...eigen};
+      State.settings.license=bezahlt?lic:(d.settings.license||lic||null); await State.saveSettings(); }
     await State.load();
     /* Die Sicherung traegt den Abo-Token mit — ohne diesen Aufruf bliebe die
        Stufe nach dem Einspielen auf "Demo", bis jemand die Seite neu laedt.
@@ -14020,10 +14091,14 @@ const Seed={
     for(let i=0;i<13;i++){
       const wk=13-i; const d=new Date(baseDate); d.setDate(d.getDate()-wk*7);
       const f=i/13;
-      const hr=55-f*7 + 1.5*Math.sin(i*1.7);          // 55 → 48 bpm, leicht schwankend
-      const rmssd=52+f*28 + 3*Math.sin(i*2.1);        // 52 → 80 ms
+      /* 11.12.2026 Fachaudit: SDNN war eine gerade Linie. Jetzt mit Tagesschwankung, die zur RMSSD passt. Die Ruhe-HF
+         läuft auf die echte letzte Aufnahme zu (sonst springt der letzte Punkt), 6 bpm darüber beginnend. */
+      const w=Math.sin(i*2.1+0.4), u=Math.sin(i*1.3+1.1), B=base.metrics.meanHR||40;
+      const hr=B+6-f*5.5 + 1.4*Math.sin(i*1.7) - 0.6*w;  // B+6 → B, schwankend
+      const rmssd=58+f*22 + 6*w;                       // 58 → 80 ms, schwankend
+      const sdnn=86+f*30 + 5*w + 4*u;                  // 86 → 116 ms, folgt der RMSSD teilweise
       const metrics={...base.metrics,rmssd:Math.round(rmssd*10)/10,meanHR:Math.round(hr*10)/10,
-        sdnn:base.metrics.sdnn?Math.round((80+f*60)*10)/10:null,
+        sdnn:base.metrics.sdnn?Math.round(sdnn*10)/10:null,
         dfa:null,sd1:null,sd2:null,pnn50:null,minHR:Math.round(hr*0.82),maxHR:Math.round(hr*1.35)};
       const n={metrics,clinical:base.clinical||{},baselineRMSSD:h.baselineRMSSD};
       const rec={id:'r_cnd_'+h.id+'_'+i,horseId:h.id,startedAt:d.toISOString(),durationSec:(Array.isArray(base.rr)&&base.rr.length>20)?Math.round(base.rr.reduce((a,b)=>a+b,0)/1000):base.durationSec,
@@ -14978,6 +15053,18 @@ const Sprache={
     'Ruhe-HF sinkt · RMSSD steigt':'Resting HR falling · RMSSD rising',
     'Ruhe-HF steigt · RMSSD sinkt':'Resting HR rising · RMSSD falling',
     'Ruhewerte etwa gleichbleibend':'Resting values roughly unchanged',
+    'Ruhe-HF sinkt · RMSSD sinkt':'Resting HR falling · RMSSD falling',
+    'Ruhe-HF sinkt':'Resting HR falling',
+    'Ruhe-HF steigt · RMSSD steigt':'Resting HR rising · RMSSD rising',
+    'Ruhe-HF steigt':'Resting HR rising',
+    'RMSSD steigt':'RMSSD rising',
+    'RMSSD sinkt':'RMSSD falling',
+    'Kein gesicherter Trend':'No reliable trend',
+    'Keine nennenswerte Änderung':'No notable change',
+    'Über den Zeitraum sinkt die Ruhe-Herzfrequenz und/oder steigt die RMSSD, jeweils mit 95-%-Bereich der Steigung ohne 0. Beim Pferd ist das kein Nachweis besserer Kondition.':'Over this period resting heart rate has fallen and/or RMSSD has risen, each with a 95 % interval of the slope excluding 0. In horses this does not prove improved fitness.',
+    'Über den Zeitraum steigt die Ruhe-Herzfrequenz und/oder sinkt die RMSSD, jeweils mit 95-%-Bereich der Steigung ohne 0. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.':'Over this period resting heart rate has risen and/or RMSSD has fallen, each with a 95 % interval of the slope excluding 0. Check protocol and circumstances of the recordings; interpretation is yours.',
+    'Ruhe-Herzfrequenz und RMSSD bewegen sich gegenläufig zur üblichen Deutung. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.':'Resting heart rate and RMSSD move against the usual reading. Check protocol and circumstances of the recordings; interpretation is yours.',
+    'Die Streuung zwischen den Aufnahmen ist größer als die Änderung über den Zeitraum: Der 95-%-Bereich der Steigung schließt 0 ein. Die Trendzahlen unten sind beschreibend.':'The scatter between recordings is larger than the change over the period: the 95 % interval of the slope includes 0. The trend figures below are descriptive.',
     'Über den Zeitraum sinkt die Ruhe-Herzfrequenz und/oder steigt die RMSSD. Beim Pferd ist das kein Nachweis besserer Kondition.':'Over this period resting heart rate has fallen and/or RMSSD has risen. In horses this does not prove improved fitness.',
     'Über den Zeitraum steigt die Ruhe-Herzfrequenz bei sinkender RMSSD. Protokoll und Umstände der Aufnahmen prüfen; die Einordnung liegt bei Ihnen.':'Over the period resting heart rate rises while RMSSD falls. Check protocol and circumstances of the recordings; the interpretation is yours.',
     'Ruhe-Herzfrequenz und RMSSD ändern sich über den Zeitraum kaum.':'Resting heart rate and RMSSD barely change over the period.',
@@ -15279,7 +15366,7 @@ const Sprache={
     'Noch kein Backup erstellt.':'No backup made yet.',
     'Als App sichern':'Install as an app',
     'Dauerhafter Speicher schützt lokale Daten davor, vom Browser (z. B. iOS nach 7 Tagen) gelöscht zu werden. Manche Browser (z. B. DuckDuckGo) gewähren ihn nicht — dann ist':'Persistent storage protects local data from being deleted by the browser (e.g. iOS after 7 days). Some browsers (e.g. DuckDuckGo) do not grant it — then',
-    'Datenschutz by Design: Alle Gesundheitsdaten liegen ausschließlich lokal in diesem Browser (IndexedDB) — keine Cloud, keine Server-Übertragung. Als Praxis oder Klinik bleiben Sie für die verarbeiteten Daten datenschutzrechtlich verantwortlich.':'Privacy by design: all health data stays exclusively local in this browser (IndexedDB) — no cloud, no server transfer. As a practice or clinic you remain the controller for the data processed.',
+    'Datenschutz by Design: Visite speichert die Arbeitsdaten lokal in diesem Browser (IndexedDB). Es gibt keine Cloud des Herstellers. Sicherungsdateien und ein verbundener Team-Ordner sind zusätzliche Kopien außerhalb des Browsers; wo sie liegen und wer darauf zugreift, bestimmt Ihre Praxis. Ins Netz gehen nur die Lizenzprüfung (Schlüssel und Gerätekennung), ein eingetragener Ortsname an OpenStreetMap und beim Anzeigen der Karte die Kartenkacheln von OpenStreetMap (dabei sieht OpenStreetMap Ihre IP-Adresse). Als Praxis oder Klinik bleiben Sie für die verarbeiteten Daten datenschutzrechtlich verantwortlich.':'Privacy by design: Visite stores working data locally in this browser (IndexedDB). There is no manufacturer cloud. Backup files and a connected team folder are additional copies outside the browser; your practice decides where they are kept and who can access them. Only the licence check (key and device ID), an entered place name to OpenStreetMap and, when the map is shown, map tiles from OpenStreetMap go over the network (OpenStreetMap then sees your IP address). As a practice or clinic you remain the controller for the data processed.',
     'Backup jetzt':'Back up now',
     'Backup exportieren':'Export backup',
     'Backup einspielen':'Restore backup',
