@@ -13191,19 +13191,20 @@ const License={
     let key=''; try{ key=decodeURIComponent(m[1]).trim(); }catch(e){ key=''; }
     const v=key?await this.verify(key).catch(()=>({valid:false})):{valid:false};
     if(!v.valid){ Toast.show(v.expired?'Dieser Freischalt-Link ist abgelaufen – bitte bei CARLON einen neuen anfordern':'Dieser Freischalt-Link ist nicht gültig – bitte vollständig öffnen oder neu anfordern','warn'); return false; }
-    const l=State.license||{}, s=State.settings.license||{}, jetzt=Math.floor(Date.now()/1000);
+    const l=State.license||{}, s=(State.settings&&State.settings.license)||{}, jetzt=Math.floor(Date.now()/1000);
     if(l.key===key&&l.tier&&l.tier!=='demo'){ Toast.show('Dieses Gerät ist bereits freigeschaltet','ok'); return true; }
     /* Zweitleser Runde 19: ein Abo (Token oder anderer Anbieter) wird nie still ersetzt, auch nicht mit altem Zwischenstand;
        eine laufende Offline-Lizenz nur, wenn der neue Schlüssel dieselbe Stufe hat und länger läuft. Sonst ausdrücklich fragen. */
-    const abo=!!(s.sub||l.sub)||(!!l.provider&&l.provider!=='offline');
+    const abo=!!(s.sub||l.sub)||(!!l.provider&&l.provider!=='offline'&&!!l.tier&&l.tier!=='demo'); /* Runde 21: Abo nie per Link ersetzen, auch nicht auf Klick (keine Herabstufung, kein verwaistes Abo) */
     const laeuft=!!l.tier&&l.tier!=='demo'&&(!l.exp||l.exp>=jetzt);
     const verlaengert=laeuft&&l.tier===v.tier&&!!l.exp&&!!v.exp&&v.exp>l.exp;
-    if(abo||(laeuft&&!verlaengert)){
-      const bis=l.exp&&l.exp>=jetzt?' bis '+new Date(l.exp*1000).toLocaleDateString('de-DE'):'';
-      Toast.show(`Auf diesem Gerät läuft bereits eine Lizenz${bis}. Der Link wurde nicht übernommen.`,'info',{label:'Trotzdem übernehmen',fn:()=>this._activateOffline(key)});
+    const bis=l.exp&&l.exp>=jetzt?' bis '+new Date(l.exp*1000).toLocaleDateString('de-DE'):'';
+    if(abo){ Toast.show(`Auf diesem Gerät ist ein Abo hinterlegt${bis}. Der Link wurde nicht übernommen, das Abo bleibt unverändert.`,'info'); return false; }
+    if(laeuft&&!verlaengert){
+      Toast.show(`Auf diesem Gerät läuft bereits eine Lizenz${bis}. Der Link wurde nicht übernommen.`,'info',{label:'Trotzdem übernehmen',fn:()=>{ const n=(State.settings&&State.settings.license)||{}; if(n.sub){ Toast.show('Inzwischen ist ein Abo hinterlegt, der Link wurde nicht übernommen','info'); return; } return this._activateOffline(key).catch(()=>Toast.show('Übernahme fehlgeschlagen, bitte den Link erneut öffnen','warn')); }});
       return false;
     }
-    return this._activateOffline(key);
+    return this._activateOffline(key).catch(f=>{ console.warn('Freischalt-Link',f); Toast.show('Freischaltung fehlgeschlagen, bitte den Link erneut öffnen','warn'); return false; }); /* Runde 21 B3/B4: Fehler hält den Start nie an */
   },
   async geraetUebernehmen(){
     const m=/[#&]abo=([^&]+)/.exec(location.hash||''); if(!m) return null;
@@ -15895,7 +15896,7 @@ const Sprache={
     await License.schluesselAusLink();
     /* Ist Visite schon offen, ändert der Link nur den Anker und lädt nicht neu: dann hier übernehmen (Probe 11.12.). */
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden) State.lizenzAbgleich().catch(()=>{}); });
-    window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink().catch(()=>{}); });
+    window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink().catch(f=>console.warn('Freischalt-Link',f)); });
     await License.freischaltenAusRueckleitung();
     License.oeffneKasseAusLink();
     License.lizenzHolenWennFaellig();
