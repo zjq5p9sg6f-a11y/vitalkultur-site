@@ -3641,7 +3641,8 @@ const Reha={
    Sekunden fehlen dann in der Gurtdatei. Die Naht wird aus den Daten gelesen, nicht vermutet: k = Zahl der Live-Schläge vor dem
    ersten Gurtschlag, gefunden als Lage, an der die ersten W Gurtschläge auf ±3 ms mit der Live-Reihe übereinstimmen. Nur eine
    eindeutige Lage zählt (≥ 80 % Treffer, keine zweite Lage über 50 %), sonst null und der bisherige Weg gilt. */
-function rehaNaht(live,mem,ab){ if(!live||!mem) return null; const W=Math.min(20,mem.length); if(W<8) return null;
+/* 11.12.2026 (Review A2): eine Naht gilt nur mit 20 vergleichbaren Schlägen als belegt, kürzere Speicherreihen ergeben keine Naht */
+function rehaNaht(live,mem,ab){ if(!live||!mem||mem.length<20) return null; const W=20;
   let best=-1, bestK=null, zweit=0; const bis=Math.min(live.length-W,(ab||0)+240);
   for(let k=Math.max(0,ab||0);k<=bis;k++){ let n=0; for(let i=0;i<W;i++) if(Math.abs(live[k+i]-mem[i])<=3) n++;
     if(n>best){ zweit=Math.max(zweit,best); best=n; bestK=k; } else if(n>zweit) zweit=n; }
@@ -3791,12 +3792,13 @@ const RehaLive={
              wirklich nicht gekoppelt (alter Weg). Andere Fehler (103 usw.) werden nie mit Löschen beantwortet. */
           if(!(gekoppelt&&f&&f.code===106)) throw f;
           await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
-          const z=this.en()?'Old strap recording not saved (started by another device), strap is recording':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet), Gurt läuft';
-          sp.altText=z; try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); Toast.show(z,'warn'); }catch(_){ } continue; }
+          /* 11.12.2026 (Review A1): Hinweis „Gurt läuft“ erst nach erfolgreichem Start, Verlust dauerhaft im Gerät vermerkt und im Prüfprotokoll */
+          sp.fremdHinweis=this.en()?'Old strap recording not saved (started by another device), strap is recording':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet), Gurt läuft';
+          try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(v.liste||[]).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); }catch(_){ } continue; }
         if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
-      if(sp.verworfen) return; await sp.client.start(this.kennung); if(sp.verworfen){ try{ await sp.client.stopp(); await sp.client.loeschen('/'+this.kennung+'/'); Verworfen.erledigt(this.kennung); }catch(_){ } return; } try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length}); }catch(_){ } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
+      if(sp.verworfen) return; await sp.client.start(this.kennung); if(sp.verworfen){ try{ await sp.client.stopp(); await sp.client.loeschen('/'+this.kennung+'/'); Verworfen.erledigt(this.kennung); }catch(_){ } return; } try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
     catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(true); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
     this.spText=sp.altText||''; this.kopf(); if(!this.start) this.beginnen(); },
@@ -4147,7 +4149,7 @@ const RehaLive={
     const startIso=new Date(ausSpeicher&&!vorn?this.sp.startMs:this.start.getTime()).toISOString();
     const id='reha_'+this.h.id+'_'+this.start.getTime(), dauer=Math.round(rr.reduce((a,b)=>a+b,0)/1000);
     const _modell=((State.settings.rehaModelle||{})[this.art]||'').trim();   /* 20.11.: Hersteller und Modell zum Zeitpunkt der Aufnahme festhalten */
-    const rec={id,horseId:this.h.id,startedAt:startIso,durationSec:dauer,beatCount:rr.length,rr,reha:Object.assign({log},_modell?{modell:_modell}:{},vorn?{nahtIdx:vorn.length,nahtSec:Math.round(vorn.reduce((a,b)=>a+b,0)/100)/10}:{}),metrics:{},
+    const rec={id,horseId:this.h.id,startedAt:startIso,durationSec:dauer,beatCount:rr.length,rr,reha:Object.assign({log},_modell?{modell:_modell}:{},vorn?{nahtIdx:vorn.length,nahtGeprueft:nahtK!=null,nahtSec:Math.round(vorn.reduce((a,b)=>a+b,0)/100)/10}:{}),metrics:{},
       rrQuelle:ausSpeicher?(vorn?'live+gurtspeicher':'gurtspeicher'):'live',
       live:{schlaege:live.length,luecken:this.luecken.map(l=>({abSec:Math.max(0,Math.round((l.abSec-off)*10)/10),bisSec:l.bisSec!=null?Math.max(0,Math.round((l.bisSec-off)*10)/10):null,nachSchlag:l.nachSchlag}))},
       speicher:ausSpeicher?{kennung:this.kennung,schlaege:mem.rr.length,verworfen:mem.verworfen,bytes:mem.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,...(vorn?{abSchlag:vorn.length,vornLive:vorn.length}:{})}:(this.sp?{fehler:grund||'nicht gelaufen',...(nachlesen?{kennung:this.kennung,nachlesen:true,spStartMs:this.sp.startMs||null}:{})}:null),
@@ -4216,12 +4218,21 @@ const GurtFilter = {
   /* Protokoll: Dauer des Dialogs, benutzter Filter, Ergebnis. Ein Abbruch unter 800 ms kann kein Mensch gewesen sein
      (Prüfstand 11.12.: Chrome schloss den Dialog 2 von 7 Mal nach 0,15 bis 2 s von selbst). */
   _notiz(t0,filter,ergebnis,name){ try{ const ms=Date.now()-t0; Diagnose.notiz('gurt-dialog',{ms,filter,ergebnis,name:name||null,menschMoeglich:ergebnis!=='NotFoundError'||ms>=800}); }catch(_){ } },
-  async waehlen(name,dienste){ const t0=Date.now(); let filter='werbedaten';
-    try{ let d; try{ d=await navigator.bluetooth.requestDevice({filters:this.fuer(name),optionalServices:dienste}); }
-      catch(e){ if(!(e&&e.name==='TypeError')) throw e; filter='alt'; try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ }
+  /* Selbstschluss (Prüfstand 11.12., zwei echte H10): Der erste Dialog nach dem Browserstart schloss 5 von 5 Mal nach ~1,9 s
+     von selbst („User cancelled“), ohne dass jemand tippte. Sofort wieder geöffnet, noch in derselben Nutzergeste: 6 von 6 gewählt.
+     Darum: ein Abbruch vor SELBSTZU_MS öffnet den Dialog genau einmal wieder. Später abgebrochen = Mensch, kein Wiederöffnen. */
+  SELBSTZU_MS: 4000,
+  async _einmal(name,dienste,st){ const t0=Date.now();
+    try{ let d; try{ d=await navigator.bluetooth.requestDevice({filters:st.filter==='alt'?this.alt(name):this.fuer(name),optionalServices:dienste}); }
+      catch(e){ if(!(e&&e.name==='TypeError')||st.filter==='alt') throw e; st.filter='alt'; try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ }
         d=await navigator.bluetooth.requestDevice({filters:this.alt(name),optionalServices:dienste}); }
-      this._notiz(t0,filter,'gewaehlt',d&&d.name); return d; }
-    catch(e){ this._notiz(t0,filter,(e&&e.name)||'fehler'); throw e; } },
+      this._notiz(t0,st.filter,'gewaehlt',d&&d.name); return d; }
+    catch(e){ this._notiz(t0,st.filter,(e&&e.name)||'fehler'); e._gurtMs=Date.now()-t0; throw e; } },
+  async waehlen(name,dienste){ const st={filter:'werbedaten'};
+    try{ return await this._einmal(name,dienste,st); }
+    catch(e){ if(!(e&&e.name==='NotFoundError'&&e._gurtMs<this.SELBSTZU_MS)) throw e;
+      try{ Diagnose.notiz('gurt-dialog-selbstzu',{ms:e._gurtMs,msg:String(e.message||'').slice(0,120),aktiv:!!(navigator.userActivation&&navigator.userActivation.isActive)}); }catch(_){ }
+      return await this._einmal(name,dienste,st); } },
   /* Gurtsteckbrief nach dem Verbinden (einmal je Gerät und Seite, 2 s versetzt, nie blockierend): Firmware, Modell, Akku */
   _info:new WeakSet(),
   steckbrief(dev,g){ if(!dev||this._info.has(dev)) return; this._info.add(dev);
@@ -5938,6 +5949,7 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
       reha:r.reha?{stufen:(r.reha.log||[]).map(m=>({device:m.device||null,startSec:m.startSec,endSec:m.endSec??null,werte:Object.fromEntries(Object.entries(m).filter(([k,v])=>typeof v==='number'&&!/Sec$/.test(k)))})),nahtIdx:r.reha.nahtIdx??null,nahtSec:r.reha.nahtSec??null,modell:r.reha.modell||null}:null,
       sensor:r.source&&r.source.sensor||null, weg:r.source&&r.source.weg||null})));
     o.entwuerfe=await sicher(()=>Object.values(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}')).map(e=>({pferd:pn(e.hid),startMs:e.startMs,spStartMs:e.spStartMs,stand:e.stand,stufen:(e.log||[]).length})));
+    o.gurtVerloren=await sicher(async()=>{ const v=await DB.get('settings','gurtVerloren'); return v&&v.liste?v.liste.slice(-20):[]; });
     o.gurtfunde=await sicher(async()=>{ const f=await DB.get('settings','gurtFunde'); return f&&f.liste?f.liste.map(x=>({ordner:x.ordner,schlaege:(x.rr||[]).length,gefunden:x.gefunden})):[]; });
     o.laufendeAufnahme=await sicher(()=>typeof RehaLive!=='undefined'&&RehaLive.aktiv?{art:RehaLive.art,phase:RehaLive.phase||null,schlaege:(RehaLive.rr||[]).length,gurt:RehaLive.dev&&RehaLive.dev.name||null,verbunden:!!(RehaLive.dev&&RehaLive.dev.gatt&&RehaLive.dev.gatt.connected),speicher:RehaLive.sp?{laeuft:RehaLive.sp.laeuft,fehler:RehaLive.sp.fehler||null,altVerloren:RehaLive.sp.altVerloren||0}:null,spText:RehaLive.spText||''}:null);
     o.ereignisse=this.ring.slice(-400);
