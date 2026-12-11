@@ -4325,14 +4325,20 @@ const State = {
   },
   /* Zwei Tabs (11.12.2026, Browserprobe): Einstellungen werden als Ganzes geschrieben. Hat ein anderer Tab inzwischen die Lizenz
      geändert (z. B. Freischalt-Link im neuen Tab) und dieser Tab nicht, übernimmt er sie, statt sie mit seinem alten Stand zu überschreiben. */
+  /* Runde 22: Abo = Abo-Ausweis MIT Lizenz oder laufender fremder Anbieter. Ausweis ohne Lizenz (nie gezahlt) zählt nicht. */
+  _abo(x){ return !!x&&((!!x.sub&&!!x.key)||(!!x.provider&&x.provider!=='offline'&&!!x.tier&&x.tier!=='demo')); },
   async lizenzAbgleich(){
     try{ const alt=await DB.get('settings','app'), da=(alt&&alt.data&&alt.data.license)||null, j=x=>JSON.stringify(x||null);
-      if(this._licGesehen!==undefined&&j(da)!==this._licGesehen&&j(this.settings.license)===this._licGesehen){
-        this.settings.license=da; this._licGesehen=j(da);
-        if(typeof License!=='undefined'){ await License.loadFromSettings(); try{ Nav.render(); }catch(_){ } }
-        return true; } }catch(_){ }
+      if(this._licGesehen!==undefined&&j(da)!==this._licGesehen){
+        const eigen=j(this.settings.license)!==this._licGesehen;
+        /* Runde 22: Abo-Schutz am Schreibpunkt. Hat ein anderer Tab ein Abo gespeichert, gewinnt es, auch wenn dieser Tab selbst etwas gesetzt hat. */
+        if(!eigen||(this._abo(da)&&!this._abo(this.settings.license))){
+          this.settings.license=da; this._licGesehen=j(da);
+          if(eigen){ try{ Toast.show('Auf diesem Gerät ist inzwischen ein Abo hinterlegt, es bleibt bestehen','info'); }catch(_){ } }
+          if(typeof License!=='undefined'){ try{ await License.loadFromSettings(); }catch(_){ } try{ Nav.render(); }catch(_){ } }
+          return true; } } }catch(_){ }
     return false; },
-  async saveSettings(){ await this.lizenzAbgleich(); this._licGesehen=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); },
+  async saveSettings(){ await this.lizenzAbgleich(); const g=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); this._licGesehen=g; }, /* Runde 22 B1: gesehen erst nach erfolgreichem Schreiben */
   recsFor(hid){return this.recordings.filter(r=>r.horseId===hid).sort((a,b)=>new Date(a.startedAt)-new Date(b.startedAt));},
   latestFor(hid){const r=this.recsFor(hid);return r[r.length-1];},
   consultsFor(hid){return this.consults.filter(c=>c.horseId===hid).sort((a,b)=>new Date(b.date)-new Date(a.date));},
@@ -5975,7 +5981,7 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
     for(const [q,min] of [[State.horses,2],[State.settings,3],[State.owners,3],[State.kunden,3]]){ try{ if(Array.isArray(q)) q.forEach(x=>gehe(x,1,min,'')); else gehe(q,0,3,''); }catch(_){ } }
     this._tel=[...tel].sort((a,b)=>b.length-a.length); this._telVoll=[...voll]; /* Runde 12: Zahlengleichheit nur mit ganzen Nummern, nicht mit Teilgruppen */ /* Runde 20: längste zuerst, sonst trifft eine Teilgruppe vor der ganzen Nummer */
     return [...m].sort((a,b)=>b.length-a.length); },
-  schwaerzen(o){ const N=this.namen(), TS0='[\\s\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TEL=(this._tel||[]).flatMap(d=>{ const D=d.split('').join(TS0), V='(?:(?:\\+|00)?49'+TS0+')?'; return ['(?<![0-9])'+V+'(?:0'+TS0+')+'+D+'(?![0-9])','\\+'+TS0+'(?:[1-9][0-9]{0,2}'+TS0+')?(?:0'+TS0+')*'+D+'(?![0-9])','(?<![0-9])00'+TS0+'(?:[1-9][0-9]{0,2}'+TS0+')?(?:0'+TS0+')*'+D+'(?![0-9])','(?<![0-9]|[0-9][.,])'+V+D+'(?![0-9]|[.,][0-9])']; }); /* Runde 16/17/18/20: Nachkommastellen sind keine Nummer, mit führender 0, + oder 00 (jede Landesvorwahl) ist es immer eine */ /* Runde 15: ganze Ziffernfolge, kein Punkt (Dezimalwert), Vorwahl 0 oder 49 davor erlaubt */ /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
+  schwaerzen(o){ const N=this.namen(), TS0='[\\s\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TSP='[\\s.\\-\\/()\\u00a0\\u2010-\\u2015]{0,3}', TEL=(this._tel||[]).flatMap(d=>{ const D=d.split('').join(TS0), DP=d.split('').join(TSP), V='(?:(?:\\+|00)?49'+TS0+')?'; return ['(?<![0-9])'+V+'(?:0'+TS0+')+'+D+'(?![0-9])','\\+'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9]|[0-9][.,])00'+TSP+'(?:[1-9][0-9]{0,2}'+TSP+')?(?:0'+TSP+')*'+DP+'(?![0-9])','(?<![0-9]|[0-9][.,])'+V+D+'(?![0-9]|[.,][0-9])']; }); /* Runde 16/17/18/20: Nachkommastellen sind keine Nummer, mit führender 0, + oder 00 (jede Landesvorwahl) ist es immer eine */ /* Runde 15: ganze Ziffernfolge, kein Punkt (Dezimalwert), Vorwahl 0 oder 49 davor erlaubt */ /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
     const esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'[\\s\\u00a0]+'), langN=N.filter(n=>n.length>=5).map(esc), lang=langN.concat(TEL), kurz=N.filter(n=>n.length<5).map(esc);
     const TK={test:k=>this.telK(k)}, TS=new Set(this._telVoll||[]), KT=/kontakt|contact|besitzer|owner|halter|tierarzt|praxis|klinik|kunde/i, W=(x,tel,R,F,pk)=>Array.isArray(x)?x.map(y=>W(y,tel,R,F,pk)):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,W(v,tel||TK.test(k)||(/^(nummer|number|nr|nummern|numbers)$/i.test(k)&&KT.test(pk||'')),R,F,k)])):Number.isInteger(x)&&((tel&&Math.abs(x)>=100)||TS.has(String(Math.abs(x))))?'[Nummer]':typeof x==='string'?(t=>tel?t.replace(/\+?\d[\d\s\-\/.()\u00a0\u2010-\u2015]*\d/g,z=>z.replace(/\D/g,'').length>=3?'[Nummer]':z):t)(R?x.normalize('NFC').replace(R,F||'[Name]'):x):x; /* Runde 8/9: nur ganze Wortteile (nicht rrMittel), nur Ganzzahlen, auch in Listen */
     if(!N.length&&!TEL.length) return W(JSON.parse(JSON.stringify(o)),false,null,null); /* Runde 11: unter Telefonschlüsseln jede Ziffernfolge ab 6 Stellen, auch ohne Stammdaten */
@@ -13185,23 +13191,26 @@ const License={
   /* Freischalt-Link (11.12.2026, Showroom-Lizenz): #lizenz=<Schlüssel> schaltet mit einem Klick frei.
      Der Schlüssel steht im Anker, erreicht nie einen Server und wird sofort aus der Adresszeile entfernt.
      Eine laufende bezahlte Lizenz anderer Art wird nie still überschrieben. */
+  /* Runde 22: eine Abo-Regel für Link, Knopf und Schreibpunkt: Ausweis mit Lizenz oder laufender fremder Anbieter */
+  _istAbo(s,l){ const t=x=>!!x&&((!!x.sub&&!!(x.key||l.key))||(!!x.provider&&x.provider!=='offline'&&!!x.tier&&x.tier!=='demo')); return t(s)||t(l); },
   async schluesselAusLink(){
     const m=/(?:^#|&)lizenz=([^&]+)/.exec(location.hash||''); if(!m) return null;
     history.replaceState(null,'',location.pathname+location.search);
     let key=''; try{ key=decodeURIComponent(m[1]).trim(); }catch(e){ key=''; }
     const v=key?await this.verify(key).catch(()=>({valid:false})):{valid:false};
     if(!v.valid){ Toast.show(v.expired?'Dieser Freischalt-Link ist abgelaufen – bitte bei CARLON einen neuen anfordern':'Dieser Freischalt-Link ist nicht gültig – bitte vollständig öffnen oder neu anfordern','warn'); return false; }
+    if(State.lizenzAbgleich) await State.lizenzAbgleich().catch(()=>{}); /* Runde 22: erst den Stand anderer Tabs übernehmen */
     const l=State.license||{}, s=(State.settings&&State.settings.license)||{}, jetzt=Math.floor(Date.now()/1000);
     if(l.key===key&&l.tier&&l.tier!=='demo'){ Toast.show('Dieses Gerät ist bereits freigeschaltet','ok'); return true; }
     /* Zweitleser Runde 19: ein Abo (Token oder anderer Anbieter) wird nie still ersetzt, auch nicht mit altem Zwischenstand;
        eine laufende Offline-Lizenz nur, wenn der neue Schlüssel dieselbe Stufe hat und länger läuft. Sonst ausdrücklich fragen. */
-    const abo=!!(s.sub||l.sub)||(!!l.provider&&l.provider!=='offline'&&!!l.tier&&l.tier!=='demo'); /* Runde 21: Abo nie per Link ersetzen, auch nicht auf Klick (keine Herabstufung, kein verwaistes Abo) */
+    const abo=this._istAbo(s,l); /* Runde 21: Abo nie per Link ersetzen, auch nicht auf Klick (keine Herabstufung, kein verwaistes Abo) */
     const laeuft=!!l.tier&&l.tier!=='demo'&&(!l.exp||l.exp>=jetzt);
     const verlaengert=laeuft&&l.tier===v.tier&&!!l.exp&&!!v.exp&&v.exp>l.exp;
     const bis=l.exp&&l.exp>=jetzt?' bis '+new Date(l.exp*1000).toLocaleDateString('de-DE'):'';
     if(abo){ Toast.show(`Auf diesem Gerät ist ein Abo hinterlegt${bis}. Der Link wurde nicht übernommen, das Abo bleibt unverändert.`,'info'); return false; }
     if(laeuft&&!verlaengert){
-      Toast.show(`Auf diesem Gerät läuft bereits eine Lizenz${bis}. Der Link wurde nicht übernommen.`,'info',{label:'Trotzdem übernehmen',fn:()=>{ const n=(State.settings&&State.settings.license)||{}; if(n.sub){ Toast.show('Inzwischen ist ein Abo hinterlegt, der Link wurde nicht übernommen','info'); return; } return this._activateOffline(key).catch(()=>Toast.show('Übernahme fehlgeschlagen, bitte den Link erneut öffnen','warn')); }});
+      Toast.show(`Auf diesem Gerät läuft bereits eine Lizenz${bis}. Der Link wurde nicht übernommen.`,'info',{label:'Trotzdem übernehmen',fn:async()=>{ if(State.lizenzAbgleich) await State.lizenzAbgleich().catch(()=>{}); if(this._istAbo((State.settings&&State.settings.license)||{},State.license||{})){ Toast.show('Inzwischen ist ein Abo hinterlegt, der Link wurde nicht übernommen','info'); return false; } return this._activateOffline(key).catch(()=>Toast.show('Übernahme fehlgeschlagen, bitte den Link erneut öffnen','warn')); }});
       return false;
     }
     return this._activateOffline(key).catch(f=>{ console.warn('Freischalt-Link',f); Toast.show('Freischaltung fehlgeschlagen, bitte den Link erneut öffnen','warn'); return false; }); /* Runde 21 B3/B4: Fehler hält den Start nie an */
@@ -13384,6 +13393,7 @@ const License={
     }
     State.license={provider:'offline',tier:r.tier,lic:r.lic,exp:r.exp,key,founder:r.founder,beta:r.beta,seats:r.seats};
     State.settings.license=State.license;await State.saveSettings();
+    if(!State.settings.license||State.settings.license.key!==key){ Nav.render(); return false; } /* Runde 22: ein Abo aus einem anderen Tab hat Vorrang */
     UI.closeModal();Toast.show(`Freigeschaltet: ${this.TIERS[r.tier].name} · ${r.lic}`,'ok');Nav.render();return true;
   },
   async deactivate(){
