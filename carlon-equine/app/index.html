@@ -13172,6 +13172,21 @@ const License={
     }catch(_){ Toast.show('Abmelden braucht Internet','warn'); }
   },
   geraetLink(){ const s=State.settings.license||{}; return s.sub ? location.origin+location.pathname+'#abo='+encodeURIComponent(s.sub) : ''; },
+  /* Freischalt-Link (11.12.2026, Showroom-Lizenz): #lizenz=<Schlüssel> schaltet mit einem Klick frei.
+     Der Schlüssel steht im Anker, erreicht nie einen Server und wird sofort aus der Adresszeile entfernt.
+     Eine laufende bezahlte Lizenz anderer Art wird nie still überschrieben. */
+  async schluesselAusLink(){
+    const m=/(?:^#|&)lizenz=([^&]+)/.exec(location.hash||''); if(!m) return null;
+    history.replaceState(null,'',location.pathname+location.search);
+    let key=''; try{ key=decodeURIComponent(m[1]).trim(); }catch(e){ key=''; }
+    const v=key?await this.verify(key).catch(()=>({valid:false})):{valid:false};
+    if(!v.valid){ Toast.show(v.expired?'Dieser Freischalt-Link ist abgelaufen – bitte bei CARLON einen neuen anfordern':'Dieser Freischalt-Link ist nicht gültig – bitte vollständig öffnen oder neu anfordern','warn'); return false; }
+    const l=State.license||{}, jetzt=Math.floor(Date.now()/1000);
+    if(l.key===key&&l.tier&&l.tier!=='demo'){ Toast.show('Dieses Gerät ist bereits freigeschaltet','ok'); return true; }
+    const laeuft=l.tier&&l.tier!=='demo'&&(!l.exp||l.exp>=jetzt);
+    if(laeuft&&(l.provider!=='offline'||l.tier!==v.tier)){ Toast.show('Dieses Gerät hat bereits eine laufende Lizenz – der Link wurde nicht übernommen','info'); return false; }
+    return this._activateOffline(key);
+  },
   async geraetUebernehmen(){
     const m=/[#&]abo=([^&]+)/.exec(location.hash||''); if(!m) return null;
     history.replaceState(null,'',location.pathname+location.search);
@@ -15859,6 +15874,9 @@ const Sprache={
     /* Erst die Rueckkehr aus der Kasse abfangen, dann faellige Erneuerung.
        Beides still — wer die App oeffnet, will arbeiten, nicht verwalten. */
     await License.geraetUebernehmen();
+    await License.schluesselAusLink();
+    /* Ist Visite schon offen, ändert der Link nur den Anker und lädt nicht neu: dann hier übernehmen (Probe 11.12.). */
+    window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink(); });
     await License.freischaltenAusRueckleitung();
     License.oeffneKasseAusLink();
     License.lizenzHolenWennFaellig();
