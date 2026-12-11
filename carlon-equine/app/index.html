@@ -3727,7 +3727,7 @@ const RehaLive={
     const g=await this._frist(this._connP,frist); this._g=g;
     const svc=await this._frist(g.getPrimaryService('heart_rate'),8000); const c=await this._frist(svc.getCharacteristic('heart_rate_measurement'),8000);
     if(this._char&&this._charH){ try{ this._char.removeEventListener('characteristicvaluechanged',this._charH); }catch(_){ } }
-    this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); await this._frist(c.startNotifications(),8000); this._char=c; try{ GurtFilter.steckbrief(this.dev,g); }catch(_){ }
+    this._charH=e=>this.schlag(e.target.value); c.addEventListener('characteristicvaluechanged',this._charH); this._char=c; await this._frist(c.startNotifications(),8000); try{ GurtFilter.steckbrief(this.dev,g); }catch(_){ }
     /* Gurtspeicher-Kanal hängt an der Verbindung: nach jedem Wiederverbinden neu aufbauen (die Aufnahme im Gurt läuft weiter) */
     if(this.sp&&this.sp.client){ try{ this.sp.client.trennen(); }catch(_){ } try{ this.sp.client=await this._frist(new H10Speicher.Client(g).init(),10000); }catch(_){ this.sp.client=null; } } },
   /* GURT NEU WÄHLEN (02.12.2026, Prüfkreis Abriss mit Mithörer): Chrome am Mac verbindet einen Gurt, der eine Weile stumm war,
@@ -3791,18 +3791,22 @@ const RehaLive={
              die Kopplung in Ordnung: löschen, eigene Aufnahme starten, eine Zeile. Wirft auch das Löschen 106, ist der Gurt
              wirklich nicht gekoppelt (alter Weg). Andere Fehler (103 usw.) werden nie mit Löschen beantwortet. */
           if(!(gekoppelt&&f&&f.code===106)) throw f;
+          /* 11.12.2026 (Review A1, Zweitleser Runde 3): Verlust VOR dem Löschen dauerhaft vermerkt (Gerät und Prüfprotokoll),
+             Hinweis „Gurt läuft“ erst nach erfolgreichem Start, sonst der kurze Hinweis in spAus */
+          try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); }catch(_){ }
+          try{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); }catch(_){ }
           await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
-          /* 11.12.2026 (Review A1): Hinweis „Gurt läuft“ erst nach erfolgreichem Start, Verlust dauerhaft im Gerät vermerkt und im Prüfprotokoll */
-          sp.fremdHinweis=this.en()?'Old strap recording not saved (started by another device), strap is recording':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet), Gurt läuft';
-          try{ Diagnose.notiz('gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(v.liste||[]).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); }catch(_){ } continue; }
+          sp.fremdKurz=this.en()?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)';
+          sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); continue; }
         if(await RehaLive.fundSichern(e)){ await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
-      if(sp.verworfen) return; await sp.client.start(this.kennung); if(sp.verworfen){ try{ await sp.client.stopp(); await sp.client.loeschen('/'+this.kennung+'/'); Verworfen.erledigt(this.kennung); }catch(_){ } return; } try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
+      if(sp.verworfen) return; const kS=this.kennung; sp.startP=sp.client.start(kS); await sp.startP; if(sp.verworfen){ Verworfen.merken(kS); return; } /* Zweitleser Runde 3: verwerfen() wartet sp.startP ab und stoppt und löscht selbst */ try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; sp._fremdGemeldet=true; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
     catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); await sp.client.koppeln(); try{ await versuch(true); }catch(e2){ return this.spAus(e2); } } else return this.spAus(e); }
-    this.spText=sp.altText||''; this.kopf(); if(!this.start) this.beginnen(); },
-  spAus(e){ try{ Diagnose.notiz('gurtspeicher-fehler',{code:e&&e.code||null,msg:String((e&&e.message)||e).slice(0,200),versuch:(this._spN||0)+1,live:!!this.start}); }catch(_){ } if(this.sp){ this.sp.laeuft=false; this.sp.fehler=String((e&&e.message)||e); } try{ console.warn('[Gurtspeicher]',e); }catch(_){ }
+    if(this.sp&&this.sp.verworfen) return; this.spText=sp.altText||''; this.kopf(); if(!this.start) this.beginnen(); },
+  spAus(e){ if(this.sp&&this.sp.verworfen) return; if(this.sp&&this.sp.fremdKurz&&!this.sp._fremdGemeldet){ this.sp._fremdGemeldet=true; try{ Toast.show(this.sp.fremdKurz,'warn'); }catch(_){ } }
+    try{ Diagnose.notiz('gurtspeicher-fehler',{code:e&&e.code||null,msg:String((e&&e.message)||e).slice(0,200),versuch:(this._spN||0)+1,live:!!this.start}); }catch(_){ } if(this.sp){ this.sp.laeuft=false; this.sp.fehler=String((e&&e.message)||e); } try{ console.warn('[Gurtspeicher]',e); }catch(_){ }
     /* 20.11.2026 (Jan: „interne Aufnahme und Live müssen immer zu 100 % laufen, idiotensicher“): nicht aufgeben, solange live läuft.
        Bis zu 6 neue Versuche (15, 30, 45 … s), Hinweis mit Zähler; Kopplung (106) braucht den Menschen und wird nicht wiederholt. */
     if(this.aktiv&&!(e&&e.code===106)&&(this._spN=(this._spN||0)+1)<=6){ const n=this._spN, sek=15*n;
@@ -4186,9 +4190,13 @@ const RehaLive={
      doppelter Bestätigung beenden. Vorher trennte „Abbrechen“ nur die Verbindung: der Gurt zeichnete weiter, und der nächste Start
      rettete die verworfene Aufnahme als Fund. Jetzt: Gurt stoppen, genau diese Aufnahme (eigene Kennung) im Gurt löschen, Entwurf weg.
      Ist der Gurt nicht erreichbar, merkt sich die Seite die Kennung; der nächste Start löscht sie dann statt sie zu retten. */
-  async verwerfen(){ if(this._verwerfen) return; this._verwerfen=true; const en=this.en(), k=this.kennung, sp=this.sp;
+  async verwerfen(){ if(this._verwerfen) return; this._verwerfen=true; try{ return await this._verwerfenAblauf(); } finally{ this._verwerfen=false; } },
+  async _verwerfenAblauf(){ const en=this.en(), k=this.kennung, sp=this.sp;
     this.phase='verwerfen'; this.aktiv=false; clearInterval(this._takt); clearTimeout(this._spT); try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahmeEnde(this); }catch(_){ }
-    if(sp) sp.verworfen=true; const gurt=!!(sp&&(sp.laeuft||sp.startMs)); let ok=!gurt;
+    if(sp) sp.verworfen=true;
+    /* Zweitleser Runde 3 (11.12.2026): läuft der Startbefehl noch, erst sein Ende abwarten, dann gilt der Gurt als gestartet */
+    if(sp&&sp.startP){ try{ await this._frist(sp.startP,15000); }catch(_){ } }
+    const gurt=!!(sp&&(sp.laeuft||sp.startMs||sp.startP)); let ok=!gurt;
     if(gurt&&k){ Verworfen.merken(k); this.spText=en?'Stopping and deleting the strap recording …':'Gurtaufnahme wird gestoppt und gelöscht …'; this.kopf();
       try{ for(let i=0;i<3&&!(this.dev&&this.dev.gatt&&this.dev.gatt.connected&&sp.client);i++){ try{ await this.verbinden(); }catch(_){ await new Promise(r=>setTimeout(r,1500)); } }
         if(sp.client){ try{ await this._frist(sp.client.stopp(),15000); }catch(_){ } try{ await this._frist(sp.client.sitzungAuf(),15000); }catch(_){ }
@@ -4197,7 +4205,7 @@ const RehaLive={
           const al2=await this._frist(sp.client.aufnahmen(),20000); ok=!al2.some(a=>a.ordner==='/'+k+'/'); if(ok) Verworfen.erledigt(k); } }
       catch(e){ try{ Diagnose.notiz('verwerfen-fehler',{kennung:k,msg:String((e&&e.message)||e).slice(0,200)}); }catch(_){ } } }
     this.entwurfWeg(k); try{ Diagnose.notiz('aufnahme-verworfen',{kennung:k||null,gurt,geloescht:ok}); }catch(_){ }
-    this.phase=''; this.schliessen(); this._verwerfen=false;
+    this.phase=''; this.schliessen();
     try{ Toast.show(ok?(gurt?(en?'Recording discarded · strap stopped and cleared':'Aufnahme verworfen · Gurt gestoppt und geleert'):(en?'Recording discarded':'Aufnahme verworfen')):(en?'Recording discarded · strap not reachable, its recording will be deleted at the next start':'Aufnahme verworfen · Gurt nicht erreichbar, seine Aufnahme wird beim nächsten Start gelöscht'),ok?'ok':'warn'); }catch(_){ }
     return ok; },
   schliessen(){ this.aktiv=false; clearInterval(this._takt); try{ if(typeof SteuerLiveUI!=='undefined') SteuerLiveUI.aufnahmeEnde(this); }catch(_){ } try{ this.sp&&this.sp.client&&this.sp.client.trennen(); }catch(_){ } try{ this.dev&&this.dev.gatt&&this.dev.gatt.connected&&this.dev.gatt.disconnect(); }catch(_){ } try{ this.wakelock&&this.wakelock.release(); }catch(_){ }
@@ -4227,10 +4235,14 @@ const GurtFilter = {
       catch(e){ if(!(e&&e.name==='TypeError')||st.filter==='alt') throw e; st.filter='alt'; try{ Diagnose.notiz('gurtfilter-alt',{msg:String(e.message||e)}); }catch(_){ }
         d=await navigator.bluetooth.requestDevice({filters:this.alt(name),optionalServices:dienste}); }
       this._notiz(t0,st.filter,'gewaehlt',d&&d.name); return d; }
-    catch(e){ this._notiz(t0,st.filter,(e&&e.name)||'fehler'); e._gurtMs=Date.now()-t0; throw e; } },
-  async waehlen(name,dienste){ const st={filter:'werbedaten'};
+    catch(e){ this._notiz(t0,st.filter,(e&&e.name)||'fehler'); if(e&&typeof e==='object') e._gurtMs=Date.now()-t0; throw e; } },
+  /* Zweitleser Runde 3 (11.12.2026): belegt ist der Selbstschluss nur beim ersten Dialog; ohne aktive Nutzergeste würfe der zweite
+     Aufruf SecurityError und verdeckte den Abbruch. Darum nur beim ersten Dialog der Seite und nur mit aktiver Geste neu öffnen. */
+  _dialoge:0,
+  async waehlen(name,dienste){ const st={filter:'werbedaten'}, erster=(this._dialoge++)===0;
     try{ return await this._einmal(name,dienste,st); }
-    catch(e){ if(!(e&&e.name==='NotFoundError'&&e._gurtMs<this.SELBSTZU_MS)) throw e;
+    catch(e){ const ua=navigator.userActivation, aktiv=!ua||!!ua.isActive;
+      if(!(e&&typeof e==='object'&&e.name==='NotFoundError'&&e._gurtMs<this.SELBSTZU_MS&&erster&&aktiv)) throw e;
       try{ Diagnose.notiz('gurt-dialog-selbstzu',{ms:e._gurtMs,msg:String(e.message||'').slice(0,120),aktiv:!!(navigator.userActivation&&navigator.userActivation.isActive)}); }catch(_){ }
       return await this._einmal(name,dienste,st); } },
   /* Gurtsteckbrief nach dem Verbinden (einmal je Gerät und Seite, 2 s versetzt, nie blockierend): Firmware, Modell, Akku */
@@ -4241,7 +4253,7 @@ const GurtFilter = {
       try{ Diagnose.notiz('gurt-info',o); }catch(_){ } },2000); }
 };
 const Verworfen = {
-  _l(){ try{ return JSON.parse(localStorage.getItem('vk.verworfen')||'[]'); }catch(_){ return []; } },
+  _l(){ try{ const l=JSON.parse(localStorage.getItem('vk.verworfen')||'[]'); return Array.isArray(l)?l:[]; }catch(_){ return []; } },
   _s(l){ try{ localStorage.setItem('vk.verworfen',JSON.stringify(l.slice(-50))); }catch(_){ } },
   merken(k){ const l=this._l(); if(k&&!l.includes(k)){ l.push(k); this._s(l); } },
   ist(k){ return !!k&&this._l().includes(k); },
@@ -5918,13 +5930,22 @@ window.Diagnose={ K:'vk.diag', ring:[], zeilen:[], _t:0,
   sichern(){ clearTimeout(this._t); this._erst=0; try{ localStorage.setItem(this.K,JSON.stringify({ring:this.ring,zeilen:this.zeilen})); }catch(_){ } },
   /* Review 11.12. (A Datenschutz): Hinweise, Profilnamen und Rohzeilen sind Freitext. Statt einer Sperrliste je Feld wird die
      fertige Datei als Ganzes gegen alle Namen aus Pferden, Einstellungen und Konten geprüft und jeder Treffer ersetzt. */
-  namen(){ const m=new Set(), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*)$/i;
-    const gehe=(x,t)=>{ if(!x||t>3) return; if(Array.isArray(x)){ x.forEach(y=>gehe(y,t+1)); return; } if(typeof x!=='object') return;
-      for(const [k,v] of Object.entries(x)){ if(typeof v==='string'){ if(K.test(k)&&v.trim().length>=3) m.add(v.trim()); } else gehe(v,t+1); } };
-    try{ gehe(State.horses,0); gehe(State.settings,0); gehe(State.owners,0); gehe(State.kunden,0); }catch(_){ }
+  /* Zweitleser Runde 3+4 (11.12.2026): ohne Groß-/Kleinschreibung, Unicode-NFC, Personennamen auch in Teilen (Leerraum, Bindestrich,
+     ohne „von“, „der“ …), verschachtelt und in Listen, Tiefe 8. Namen ab 5 Zeichen als Teilstring (trifft „Bellas“, „Bella2026“),
+     kürzere nur als Wort mit Endung. 2 Zeichen nur bei Pferdenamen, reine Zahlen nie. Lieber zu viel schwärzen als zu wenig. */
+  namen(){ const m=new Set(), P=/^(besitzer|owner|halter|kunde|reiter|trainer|tierarzt)/i, STOP=new Set(['von','van','vom','der','den','des','dem','die','und','the','and','prof','frau','herr']), K=/^(name|\w*Name|besitzer\w*|owner\w*|halter\w*|stall\w*|praxis\w*|tierarzt\w*|klinik\w*|e?-?mail\w*|tel\w*|phone\w*|adresse\w*|strasse\w*|ort|wohnort|kunde\w*|reiter\w*|trainer\w*)$/i;
+    const nimm=(v,pers,min)=>{ const w=String(v).normalize('NFC').trim(); if(w.length<min||/^[\d\s:.,\/+-]*$/.test(w)) return; m.add(w);
+      if(pers) w.split(/[\s\-]+/).forEach(z=>{ const y=z.replace(/[.,]$/,''); if(y.length>=3&&!STOP.has(y.toLowerCase())) m.add(y); }); };
+    const gehe=(x,t,pers,min)=>{ if(!x||t>8) return; if(Array.isArray(x)){ x.forEach(y=>{ if(typeof y==='string'){ if(pers) nimm(y,true,3); } else gehe(y,t+1,pers,min); }); return; } if(typeof x!=='object') return;
+      for(const [k,v] of Object.entries(x)){ const p=pers||P.test(k); if(typeof v==='string'){ if(K.test(k)) nimm(v,p,min); } else gehe(v,t+1,p,min); } };
+    for(const [q,pers,min] of [[State.horses,false,2],[State.settings,false,3],[State.owners,true,3],[State.kunden,true,3]]){ try{ gehe(q,0,pers,min); }catch(_){ } }
     return [...m].sort((a,b)=>b.length-a.length); },
   schwaerzen(o){ const N=this.namen(); /* nur Werte, nie Feldnamen: ein Pferd „Max“ darf „rrMinMax“ nicht umbenennen */
-    return JSON.parse(JSON.stringify(o),(k,v)=>{ if(typeof v!=='string') return v; for(const n of N) if(v.includes(n)) v=v.split(n).join('[Name]'); return v; }); },
+    if(!N.length) return JSON.parse(JSON.stringify(o));
+    const esc=n=>n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), lang=N.filter(n=>n.length>=5).map(esc), kurz=N.filter(n=>n.length<5).map(esc);
+    let R; try{ R=new RegExp([lang.length?'(?:'+lang.join('|')+')':'',kurz.length?"(?<!\\p{L})(?:"+kurz.join('|')+")(?:'?s|es|en|n)?(?!\\p{L})":''].filter(Boolean).join('|'),'giu'); }
+    catch(_){ R=new RegExp(N.map(esc).join('|'),'gi'); } /* ohne Lookbehind (alte Engines): Teilstring, also eher zu viel */
+    return JSON.parse(JSON.stringify(o),(k,v)=>typeof v==='string'?v.normalize('NFC').replace(R,'[Name]'):v); },
   async protokoll(){ const N=navigator, o={format:'carlon-visite-pruefprotokoll/1',erstellt:new Date().toISOString(),zeitzone:(()=>{ try{ return Intl.DateTimeFormat().resolvedOptions().timeZone; }catch(_){ return null; } })()};
     const sicher=async f=>{ try{ return await f(); }catch(e){ return 'Fehler: '+((e&&e.message)||e); } };
     o.visite={adresse:location.origin+location.pathname,sprache:(typeof Sprache!=='undefined'&&Sprache.cur)||null,
