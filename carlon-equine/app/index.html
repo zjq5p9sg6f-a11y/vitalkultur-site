@@ -13181,10 +13181,18 @@ const License={
     let key=''; try{ key=decodeURIComponent(m[1]).trim(); }catch(e){ key=''; }
     const v=key?await this.verify(key).catch(()=>({valid:false})):{valid:false};
     if(!v.valid){ Toast.show(v.expired?'Dieser Freischalt-Link ist abgelaufen – bitte bei CARLON einen neuen anfordern':'Dieser Freischalt-Link ist nicht gültig – bitte vollständig öffnen oder neu anfordern','warn'); return false; }
-    const l=State.license||{}, jetzt=Math.floor(Date.now()/1000);
+    const l=State.license||{}, s=State.settings.license||{}, jetzt=Math.floor(Date.now()/1000);
     if(l.key===key&&l.tier&&l.tier!=='demo'){ Toast.show('Dieses Gerät ist bereits freigeschaltet','ok'); return true; }
-    const laeuft=l.tier&&l.tier!=='demo'&&(!l.exp||l.exp>=jetzt);
-    if(laeuft&&(l.provider!=='offline'||l.tier!==v.tier)){ Toast.show('Dieses Gerät hat bereits eine laufende Lizenz – der Link wurde nicht übernommen','info'); return false; }
+    /* Zweitleser Runde 19: ein Abo (Token oder anderer Anbieter) wird nie still ersetzt, auch nicht mit altem Zwischenstand;
+       eine laufende Offline-Lizenz nur, wenn der neue Schlüssel dieselbe Stufe hat und länger läuft. Sonst ausdrücklich fragen. */
+    const abo=!!(s.sub||l.sub)||(!!l.provider&&l.provider!=='offline');
+    const laeuft=!!l.tier&&l.tier!=='demo'&&(!l.exp||l.exp>=jetzt);
+    const verlaengert=laeuft&&l.tier===v.tier&&!!l.exp&&!!v.exp&&v.exp>l.exp;
+    if(abo||(laeuft&&!verlaengert)){
+      const bis=l.exp&&l.exp>=jetzt?' bis '+new Date(l.exp*1000).toLocaleDateString('de-DE'):'';
+      Toast.show(`Auf diesem Gerät läuft bereits eine Lizenz${bis}. Der Link wurde nicht übernommen.`,'info',{label:'Trotzdem übernehmen',fn:()=>this._activateOffline(key)});
+      return false;
+    }
     return this._activateOffline(key);
   },
   async geraetUebernehmen(){
@@ -15876,7 +15884,7 @@ const Sprache={
     await License.geraetUebernehmen();
     await License.schluesselAusLink();
     /* Ist Visite schon offen, ändert der Link nur den Anker und lädt nicht neu: dann hier übernehmen (Probe 11.12.). */
-    window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink(); });
+    window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink().catch(()=>{}); });
     await License.freischaltenAusRueckleitung();
     License.oeffneKasseAusLink();
     License.lizenzHolenWennFaellig();
