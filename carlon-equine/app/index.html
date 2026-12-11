@@ -4319,10 +4319,20 @@ const State = {
     // Tagebuch-Einträge liegen im settings-Store mit id-Präfix "log:" (kein Migrations-Bedarf)
     this.daylog=(await DB.all('settings')).filter(r=>r.id&&r.id.indexOf('log:')===0);
     const s=await DB.get('settings','app'); if(s) this.settings={...this.settings,...s.data};
+    this._licGesehen=JSON.stringify(this.settings.license||null);
     if(typeof Neuauswertung!=='undefined') Neuauswertung.alle(this.recordings);   // erst Kennwerte aus der Rohserie, dann Einstufung
     if(typeof Baseline!=='undefined') Baseline.triageAuffrischen();
   },
-  async saveSettings(){await DB.put('settings',{id:'app',data:this.settings});},
+  /* Zwei Tabs (11.12.2026, Browserprobe): Einstellungen werden als Ganzes geschrieben. Hat ein anderer Tab inzwischen die Lizenz
+     geändert (z. B. Freischalt-Link im neuen Tab) und dieser Tab nicht, übernimmt er sie, statt sie mit seinem alten Stand zu überschreiben. */
+  async lizenzAbgleich(){
+    try{ const alt=await DB.get('settings','app'), da=(alt&&alt.data&&alt.data.license)||null, j=x=>JSON.stringify(x||null);
+      if(this._licGesehen!==undefined&&j(da)!==this._licGesehen&&j(this.settings.license)===this._licGesehen){
+        this.settings.license=da; this._licGesehen=j(da);
+        if(typeof License!=='undefined'){ await License.loadFromSettings(); try{ Nav.render(); }catch(_){ } }
+        return true; } }catch(_){ }
+    return false; },
+  async saveSettings(){ await this.lizenzAbgleich(); this._licGesehen=JSON.stringify(this.settings.license||null); await DB.put('settings',{id:'app',data:this.settings}); },
   recsFor(hid){return this.recordings.filter(r=>r.horseId===hid).sort((a,b)=>new Date(a.startedAt)-new Date(b.startedAt));},
   latestFor(hid){const r=this.recsFor(hid);return r[r.length-1];},
   consultsFor(hid){return this.consults.filter(c=>c.horseId===hid).sort((a,b)=>new Date(b.date)-new Date(a.date));},
@@ -15884,6 +15894,7 @@ const Sprache={
     await License.geraetUebernehmen();
     await License.schluesselAusLink();
     /* Ist Visite schon offen, ändert der Link nur den Anker und lädt nicht neu: dann hier übernehmen (Probe 11.12.). */
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) State.lizenzAbgleich().catch(()=>{}); });
     window.addEventListener('hashchange',()=>{ if(/(?:^#|&)lizenz=/.test(location.hash||'')) License.schluesselAusLink().catch(()=>{}); });
     await License.freischaltenAusRueckleitung();
     License.oeffneKasseAusLink();
