@@ -206,7 +206,7 @@
       const vollstaendig = luecken ? false : groesse == null ? null : roh.length === groesse;
       return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse, luecken, vollstaendig, roh: Uint8Array.from(roh) }, inhalt);
     }
-    /** Weber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627 und A1213-133722 (A4, A5, A12, A13):
+    /** Betreiber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627 und A1213-133722 (A4, A5, A12, A13):
         Gelesen wird bis zur Frist (mindestens 8 s). Zeitüberschreitungen werden innerhalb der Frist neu gelesen, unvollständige Lesungen
         höchstens 3-mal (ein fester Rahmenverlust kehrt wieder); die beste Teillesung (mehr RR, dann mehr Bytes; 0 Byte zählt nie) bleibt. Über die Frist hinaus läuft nur eine LAUFENDE
         Lesung weiter, solange ihre Bytes wirklich wachsen (Stillstand > 3 s beendet sie). -5 heißt: Frist wirklich abgelaufen, ohne Lesung.
@@ -230,7 +230,7 @@
       if (best) return best;
       const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); f.ursache = fehler; throw f;
     }
-    /** Weber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 und A1213-133722. Der H10 hat EINEN Aufnahmeplatz.
+    /** Betreiber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 und A1213-133722. Der H10 hat EINEN Aufnahmeplatz.
         - Läuft eine Aufnahme, wird sie gestoppt; scheitert das oder läuft sie danach weiter, geht der Fehler hoch (nichts gelesen, nichts gelöscht).
         - EIGENE Aufnahme (o.eigen(a)): ohne Frist lesen; nur vollständig gesichert wird gelöscht. Unvollständig: Rohsicherung, bleibt, Fehler -7.
         - Fremde Aufnahme: ernteBis → sichern(e) (true nur bitgleich gegengelesen) → löschen. Teillesung: zusätzlich Teilverlust dauerhaft

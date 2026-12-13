@@ -3851,14 +3851,14 @@ const RehaLive={
      1 vorhandene Aufnahmen ernten → sichern → gegenlesen → erst dann löschen (ein Aufnahmeplatz)
      2 eigene Aufnahme starten (Kennung CV-…)   3 am Ende stoppen, auslesen, Speicher = Hauptreihe */
   async speicherStarten(){
-    if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp; if(!this._rettBis) this._rettBis=Date.now()+30000; /* 13.12.2026 Weber-Regel: Gurt nach höchstens 30 s frei, gerechnet ab dem ersten Gurt-Start der Aufnahme */ const weg=()=>sp.verworfen||sp.zu||this.sp!==sp||!this.aktiv; /* Zweitleser Runde 6: alte Abläufe wirken nie in eine geschlossene oder neue Sitzung */
+    if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp; if(!this._rettBis) this._rettBis=Date.now()+30000; /* 13.12.2026 Betreiber-Regel: Gurt nach höchstens 30 s frei, gerechnet ab dem ersten Gurt-Start der Aufnahme */ const weg=()=>sp.verworfen||sp.zu||this.sp!==sp||!this.aktiv; /* Zweitleser Runde 6: alte Abläufe wirken nie in eine geschlossene oder neue Sitzung */
     try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ if(weg()) return; this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
     if(weg()){ try{ sp.client.trennen(); }catch(_){ } return; } /* Zweitleser Runde 7: Sitzung während init() geschlossen oder ersetzt */
     const versuch=async(gekoppelt)=>{
       try{ await sp.client.sitzungAuf(); }catch(_){ } if(weg()) return;
       const st=await sp.client.status(); if(weg()) return; if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); if(weg()) return;
         if((await sp.client.status()).laeuft) throw new H10Speicher.Fehler(-8,this.en()?'Older strap recording cannot be stopped':'Ältere Gurtaufnahme lässt sich nicht stoppen'); if(weg()) return; } /* Rat A1213-133722 A9 */
-      const alt=await sp.client.aufnahmen(); if(weg()) return; const rettBis=this._rettBis||(Date.now()+30000); /* 13.12.2026 Weber-Regel (Jan 09.12.): alte Aufnahmen zusammen höchstens 30 s retten, dann löschen und starten */ /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
+      const alt=await sp.client.aufnahmen(); if(weg()) return; const rettBis=this._rettBis||(Date.now()+30000); /* 13.12.2026 Betreiber-Regel (Jan 09.12.): alte Aufnahmen zusammen höchstens 30 s retten, dann löschen und starten */ /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
       for(const a of alt){ if(weg()) return; const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
         this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
         const eigen=RehaLive.istEigen(ak); /* 13.12.2026 Rat A1213-132627 A7 und A1213-133722 A6: die EIGENE Aufnahme (diese Sitzung, Entwurf im Browser, Stationsmonitor) nie unter Frist lesen, nie fristbedingt löschen */

@@ -35,7 +35,7 @@
         const g = await dev.gatt.connect(); const c = await new H10Speicher.Client(g).init();
         p.text = en ? 'Saving older recordings in the strap …' : 'Ältere Aufnahmen im Gurt werden gesichert …'; this._kachel(p);
         try { await c.sitzungAuf(); } catch (_) { }
-        /* 09.12.2026 Weber-Regel (Jan): alte Aufnahmen höchstens 30 s retten, dann trotzdem löschen und starten; eine fremde
+        /* 09.12.2026 Betreiber-Regel (Jan): alte Aufnahmen höchstens 30 s retten, dann trotzdem löschen und starten; eine fremde
            Aufnahme (z. B. Aquatrainer) blockiert den Platz damit nie mehr (Equine-Befunde 3 und 4). */
         /* 13.12.2026 Rat A1213-132627 (A1–A3): löschen nur nach bitgleicher Sicherung oder, bei Fristablauf/fremder Aufnahme, nach
            dauerhaftem Vermerk; jeder andere Fehler bricht den Start ab und lässt den Gurt unverändert */
