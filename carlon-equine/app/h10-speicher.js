@@ -226,8 +226,10 @@
         Andere Fehler (103, 106, -6 …) gehen hoch und tragen die beste Teillesung als f.besteLesung mit. */
     /* Rat A1213-153700 (A1 aller drei Modelle): start = schon empfangene Lesung (Probelesung im Größe-0-Zweig); sie zählt als erste Teillesung
        und geht nie verloren (Rückgabe bzw. f.besteLesung) */
-    async ernteBis(bisMs, a, fortschritt, start) {
-      const grenze = bisMs; let best = start && start.bytes > 0 ? start : null, fehler = null, teile = best ? 1 : 0;
+    /* Rat A1213-195945 (Astra A01): eine aus einem früheren Lauf übernommene Lesung (startZaehlt false) ist beste bekannte Lesung,
+       verbraucht aber keinen der drei Leseversuche dieses Laufs */
+    async ernteBis(bisMs, a, fortschritt, start, startZaehlt = true) {
+      const grenze = bisMs; let best = start && start.bytes > 0 ? start : null, fehler = null, teile = best && startZaehlt ? 1 : 0;
       const besser = e => e && e.bytes > 0 && (!best || (e.rr || []).length > (best.rr || []).length || ((e.rr || []).length === (best.rr || []).length && e.bytes > best.bytes));
       const merke = e => { if (!e || !(e.bytes > 0)) return; teile++; if (besser(e)) best = e; };
       for (let n = 0; n === 0 || teile < 3; n++) {
@@ -301,7 +303,7 @@
         /* Rat A1213-152617 (Fable A1, Opus A1): Größe 0 gilt nur bei FREMDEN Aufnahmen als leer, und nur nach zweiter Liste, fehlerfreier
            0-Byte-Lesung und dauerhaftem Vermerk. Eigene Aufnahmen mit Größe 0 gehen den Eigen-Weg (nie gelöscht ohne vollständige Sicherung).
            Liefert die Lesung doch Bytes, gilt die Größe als unbekannt und der normale Rettungsweg läuft. */
-        let vor = null;
+        let vor = null, probeJetzt = false;
         if (a.groesse === 0 && !eigen) {
           /* Rat A1213-153700 (Fable B2): Kopplung fehlt, Verbindung weg oder Abbruch gehen hoch wie in aufnahmen() */
           const hoch = x => x && [106, -1, -6, -12].includes(x.code);
@@ -318,6 +320,7 @@
               /* Rat A1213-163249 (Astra A01): Ablage nach besser(), nie nur nach Bytes */
               if (besser(t, pt[a.ordner])) pt[a.ordner] = t;
               if (hoch(x)) throw x; r = t; } halt();
+            probeJetzt = !!(r && r.bytes > 0);
             /* Rat A1213-164241 (Fable B1): auch eine fehlerfreie Probelesung mit Bytes wird abgelegt (geht ernteBis danach hoch, nie „leer“) */
             if (besser(r, pt[a.ordner])) pt[a.ordner] = r;
             if (besser(pt[a.ordner], r)) r = pt[a.ordner];
@@ -344,7 +347,7 @@
            Wiederholung eine Größe > 0 meldet oder die neue Probe weniger liefert */
         if (o.probeTeil && besser(o.probeTeil[a.ordner], vor)) { vor = o.probeTeil[a.ordner]; if (a.groesse === 0) a = Object.assign({}, a, { groesse: null }); }
         const bis = Math.max(ende, Date.now() + 8000);
-        let e = null, f = null; try { e = await this.ernteBis(bis, a, fs, vor); } catch (x) { f = x; } halt();
+        let e = null, f = null; try { e = await this.ernteBis(bis, a, fs, vor, probeJetzt); } catch (x) { f = x; } halt();
         if (e) {
           if (!(await ja(sichern, e))) { erg.behalten++; continue; }
           if (e.vollstaendig !== true) { if (!(await vermerken(a, teil(e)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
