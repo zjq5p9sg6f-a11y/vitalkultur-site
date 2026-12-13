@@ -3899,9 +3899,10 @@ const RehaLive={
     /* Rat A1213-145821 (Fable A2): jede CV-Kennung ist eine Visite-Aufnahme und wird nie fristbedingt gelöscht, auch ohne lokalen Nachweis
        (gelöschte Websitedaten, anderer Browser oder anderes Gerät). Sie wird ohne Frist gelesen und nur bestätigt vollständig gelöscht. */
     eigen:a=>R.istEigen(k(a))||!!H10Speicher.kennungLesen(k(a)),
+    minRR:10, /* Rat A1213-155231 (Fable A1): wie fundSichern; darunter nur Rohsicherung, nie „gerettet“ */
     sichernRoh:e=>R.rohSichern(e,'eigene-unvollständig'),
-    vermerken:(a,f)=>{ try{ Diagnose.notiz(f.teil?'gurt-teilrettung':f.grund==='leer'?'gurt-leer':f.code===-5?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null,quelle:(x&&x.quelle)||'reha'}); }catch(_){ }
-      return R.verlustVermerken(a,f.teil?{grund:'teil',teil:true,bytes:f.bytes,groesse:f.groesse}:f.grund==='leer'?{grund:'leer',bytes:0}:{grund:f.code===-5?'frist':'fremd'}); },
+    vermerken:(a,f)=>{ try{ Diagnose.notiz(f.teil?'gurt-teilrettung':f.grund==='leer'?'gurt-leer':f.grund==='roh'?'gurt-roh':f.code===-5?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null,quelle:(x&&x.quelle)||'reha'}); }catch(_){ }
+      return R.verlustVermerken(a,f.teil?{grund:'teil',teil:true,bytes:f.bytes,groesse:f.groesse}:f.grund==='leer'?{grund:'leer',bytes:0}:f.grund==='roh'?{grund:'roh',bytes:f.bytes,groesse:f.groesse}:{grund:f.code===-5?'frist':'fremd'}); },
     verworfen:a=>typeof Verworfen!=='undefined'&&Verworfen.ist(k(a)),
     nachVerworfen:a=>{ try{ Verworfen.erledigt(k(a)); Diagnose.notiz('verworfen-nachgeloescht',{kennung:k(a)}); }catch(_){ } },
     /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“; Rat A1213-140251 (Astra A07): begrenzt (20 s im Kern), Kopie statt Änderung am geteilten Objekt */
@@ -3911,7 +3912,8 @@ const RehaLive={
   /* Verlustzeile aus der Bilanz des Gurtkerns (auch nach einem Fehler, der nach der Löschung kam) */
   spVerlust(sp,erg){ if(!sp||!erg) return; const en=this.en(); sp.altVerloren=erg.verloren||0;
     const t=erg.verloren?(erg.grund==='fremd'?(en?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)'):(en?'Old strap recording not saved (reading took too long)':'Alte Gurtaufnahme nicht gerettet (Lesen dauerte zu lange)'))
-      :erg.teilweise?(en?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet'):'';
+      :erg.teilweise?(en?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet')
+      :erg.roh?(en?'Old strap recording saved as raw data only (too short or unreadable)':'Alte Gurtaufnahme nur als Rohdaten gesichert (zu kurz oder unlesbar)'):'';
     if(t){ sp.fremdKurz=t; sp.fremdHinweis=t+(en?', strap is recording':', Gurt läuft'); } },
   /* Rat A1213-140251 (Astra A08): Kennungen, die dieses Gerät gestartet hat, dauerhaft VOR dem Startbefehl; true nur gegengelesen */
   /* Rat A1213-145821 (Astra A02): Kennungen gehen erst nach Löschung im Gurt (eigenVergessen), die Grenze 1000 ist nur Notbremse */

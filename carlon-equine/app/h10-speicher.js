@@ -211,7 +211,7 @@
         13.12.2026 Rat A1213-133722 A12: Größe unbekannt (keine sichere Ganzzahl) → groesse null, vollstaendig null (nicht „leer“). */
     async ernte(a, fortschritt, sig) { const roh = await this.datei(a.pfad, a.groesse, fortschritt, sig); return this._auswerten(a, roh, roh.luecken || 0); }
     _auswerten(a, roh, luecken) {
-      let inhalt; try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0 }; }
+      let inhalt; try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0, unlesbar: true }; } /* Rat A1213-155231 (Fable A1): Parserfehler sichtbar */
       const groesse = Number.isSafeInteger(a.groesse) && a.groesse >= 0 ? a.groesse : null;
       /* Rat A1213-151250 (Fable A2): 0 Byte sind nie „bestätigt vollständig“ */
       const vollstaendig = luecken ? false : groesse == null || roh.length === 0 ? null : roh.length === groesse;
@@ -281,6 +281,10 @@
       const halt = () => { if (typeof o.weg === 'function' && o.weg()) throw new Fehler(-12, 'abgebrochen'); };
       const hinweis = x => { if (typeof o.hinweis === 'function') try { o.hinweis(x); } catch (_) { } };
       const weg = async a => { halt(); await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); if (typeof o.nachLoeschen === 'function') await ja(o.nachLoeschen, a); };
+      /* Rat A1213-155231 (Fable A1): eine vollständige Lesung, die nur als Rohdaten sicherbar ist (unlesbar oder weniger als o.minRR RR),
+         ist nie „gerettet“: Rohsicherung, dauerhafter Vermerk grund 'roh', dann löschen und erg.roh zählen. Eigene unlesbare Aufnahmen bleiben (-7). */
+      const nurRoh = e => !!e && (e.unlesbar === true || (e.rr || []).length < (o.minRR || 0));
+      const rohF = e => Object.assign(new Fehler(-16, 'Alte Gurtaufnahme nur als Rohdaten gesichert'), { grund: 'roh', bytes: e.bytes, groesse: e.groesse });
       const teil = (e, code) => { const t = new Fehler(-9, 'Alte Gurtaufnahme nur teilweise gerettet'); return Object.assign(t, { teil: true, grund: 'teil', bytes: e.bytes, groesse: e.groesse, ursprung: code || null }); };
       halt(); if ((await this.status()).laeuft) { hinweis('stopp'); halt(); await this.stopp(); halt();
         if ((await this.status()).laeuft) { await new Promise(r => setTimeout(r, 500)); halt(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); } }
@@ -302,7 +306,9 @@
           catch (x) { if (hoch(x)) throw x; erg.behalten++; continue; }
           if (!n2) continue;
           if (n2.groesse === 0) {
-            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (hoch(x)) throw x; } halt();
+            /* Rat A1213-155231 (Astra A01): wirft die Probelesung nach empfangenen Bytes, gehen diese Bytes als Teillesung (lückenhaft) weiter */
+            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (hoch(x)) throw x;
+              if (x && x.teil && x.teil.roh && x.teil.roh.length > 0) r = this._auswerten(Object.assign({}, a, { groesse: null }), x.teil.roh, Math.max(1, x.teil.luecken || 0)); } halt();
             if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
             else if (r && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
             else { erg.behalten++; continue; }
@@ -313,7 +319,9 @@
           const { e, fehler } = await this.ernteEigen(a, fs); halt();
           /* Rat A1213-145821 (Opus B2): fremder Gurtschlüssel, nichts gelesen, noch nicht gekoppelt → 106 hoch, damit der Aufrufer koppelt */
           if (!e && fehler && fehler.code === 106 && o.gekoppelt !== true) throw fehler;
-          if (e && e.vollstaendig === true && await ja(sichern, e)) { await weg(a); erg.gerettet++; continue; }
+          if (e && e.vollstaendig === true && e.unlesbar !== true && await ja(sichern, e)) {
+            if (!nurRoh(e)) { await weg(a); erg.gerettet++; continue; }
+            if (await vermerken(a, rohF(e))) { await weg(a); erg.roh = (erg.roh || 0) + 1; continue; } }
           const roh = !!e && await ja(o.sichernRoh || sichern, e);
           const f = new Fehler(-7, 'Eigene Aufnahme nicht vollständig gesichert, bleibt im Gurt'); f.gesichert = roh; f.ursache = fehler; f.bytes = e ? e.bytes : 0; throw f;
         }
@@ -324,6 +332,7 @@
         if (e) {
           if (!(await ja(sichern, e))) { erg.behalten++; continue; }
           if (e.vollstaendig !== true) { if (!(await vermerken(a, teil(e)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
+          if (nurRoh(e)) { if (!(await vermerken(a, rohF(e)))) { erg.behalten++; continue; } await weg(a); erg.roh = (erg.roh || 0) + 1; continue; }
           await weg(a); erg.gerettet++; continue;
         }
         const b = f && f.besteLesung, gesichert = !!b && await ja(sichern, b);

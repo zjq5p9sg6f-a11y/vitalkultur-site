@@ -45,7 +45,7 @@
            der Kopplung (gleiche Grenze opt.ende, gleiche Bilanz opt.erg); die Verlustzeile kommt aus opt.erg, auch wenn danach ein Fehler kommt. */
         let fsT = 0; const opt = RehaLive.gurtOpt({ quelle: 'stall',
           fortschritt: (a, n) => { if (Date.now() - fsT < 200) return; fsT = Date.now(); p.text = (en ? 'Saving an older recording … ' : 'Ältere Aufnahme wird gesichert … ') + (a.groesse ? Math.min(99, Math.round(n / a.groesse * 100)) + ' %' : ''); this._neu(); } });
-        verlust = () => { const f = opt.erg || {}; p.verlust = f.verloren ? (en ? 'Old recording not rescued' : 'Alte Aufnahme nicht gerettet') : f.teilweise ? (en ? 'Old recording only partly rescued' : 'Alte Aufnahme nur teilweise gerettet') : ''; };
+        verlust = () => { const f = opt.erg || {}; p.verlust = f.verloren ? (en ? 'Old recording not rescued' : 'Alte Aufnahme nicht gerettet') : f.teilweise ? (en ? 'Old recording only partly rescued' : 'Alte Aufnahme nur teilweise gerettet') : f.roh ? (en ? 'Old recording saved as raw data only' : 'Alte Aufnahme nur als Rohdaten gesichert') : ''; };
         const sichern = e => RehaLive.fundSichern(e);
         let frei; try { frei = await c.platzFrei(sichern, opt); }
         catch (f) { if (!(f && f.code === 106)) throw f; verlust(); p.text = en ? 'Pairing the strap: please confirm the system dialog' : 'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'; this._neu();
