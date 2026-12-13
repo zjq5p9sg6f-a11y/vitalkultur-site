@@ -106,7 +106,7 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 <tr><td><b>Coupure</b></td><td>Si la connexion à la passerelle est interrompue, Visite ne reçoit plus aucune valeur de l'équipement ; les paliers peuvent être complétés a posteriori à partir d'un journal de données existant ou saisis manuellement.</td></tr>
 <tr><td><b>Paliers</b></td><td>Un palier commence lorsque les valeurs restent stables pendant 30 secondes et se termine au premier changement. Les transitions telles que le remplissage, la vidange ou le freinage ne sont donc pas prises en compte dans l'analyse du palier.</td></tr>
 </table></div>
-<p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20Ger%C3%A4tedatei%20%C2%B7%20Hersteller">Envoyer un fichier d'exemple ou un enregistrement en direct</a></p>
+<p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20%C2%B7%20Fichier%20d%27%C3%A9quipement%20%C2%B7%20fabricant">Envoyer un fichier d'exemple ou un enregistrement en direct</a></p>
 
 <div class="fuss">CARLON Equine Visite · Vitalkultur, Iffezheim · <a href="/impressum.html">Mentions légales</a> · <a href="/privacy-en.html">Politique de confidentialité</a> · La vérification s'effectue entièrement dans votre navigateur.</div>
 </div>
@@ -114,8 +114,8 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 <script>
 (function(){
   const S=window.Steuerung, $=s=>document.querySelector(s), esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const NAMEN={speedKmh:'Tempo (km/h)',inclinePercent:'Steigung (%)',waterHeightCm:'Hauteur d\'eau (cm)',waterTempC:'Wassertemperatur (°C)',vibrationHz:'Frequenz (Hz)',reverse:'Marche arrière',radiusM:'Radius (m)'};
-  const ZEIT={datum:'Datum und Uhrzeit',uhrzeit:'Uhrzeit',sekunden:'Sekunden ab Start',unixS:'Unix-Sekunden',unixMs:'Unix-Millisekunden',excel:'Excel-Datum'};
+  const NAMEN={speedKmh:'Vitesse (km/h)',inclinePercent:'Inclinaison (%)',waterHeightCm:'Hauteur d\'eau (cm)',waterTempC:'Température de l\'eau (°C)',vibrationHz:'Fréquence (Hz)',reverse:'Marche arrière',radiusM:'Rayon (m)'};
+  const ZEIT={datum:'Date et heure',uhrzeit:'Heure',sekunden:'Secondes depuis le début',unixS:'Secondes Unix',unixMs:'Millisecondes Unix',excel:'Date Excel'};
   let P=null,M=null,NAME='';
   const mmss=x=>Math.floor(x/60)+':'+String(Math.round(x%60)).padStart(2,'0'), z=(v,e)=>v==null?'–':String(v).replace('.',',')+' '+e;
   function zeigen(){
@@ -123,12 +123,12 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
     if(P.fehler||P.zeitIdx<0){ $('#eTitel').textContent=NAME; $('#eInfo').innerHTML='<span class="warn">Aucune colonne de temps détectée.</span> Merci de nous envoyer le fichier afin que nous puissions intégrer ce format.'; $('#eSp').innerHTML=''; $('#eSt').innerHTML=''; $('#eHin').textContent=''; return; }
     const start=S.ersteZeit(P), r=S.stufen(P,M,{startMs:start,dauerSec:86400,geraet:'laufband',haltSec:30});
     $('#eTitel').textContent=NAME;
-    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} Zeilen · Zeit: ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · Trennzeichen ${P.trenner==='\t'?'Tab':esc(P.trenner)} · Dezimal ${P.dez===','?'Komma':'Punkt'}`;
-    $('#eSp').innerHTML='<tr><th>Spalte</th><th>Bedeutung in Visite</th><th>Erster Wert</th></tr>'+P.kopf.map((k,i)=>i===P.zeitIdx?`<tr><td><b>${esc(k)}</b></td><td>Zeit</td><td>${esc(P.daten[0][i]||'')}</td></tr>`
+    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} ligne${P.daten.length>1?'s':''} · temps : ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · séparateur ${P.trenner==='\t'?'tabulation':esc(P.trenner)} · décimale ${P.dez===','?'virgule':'point'}`;
+    $('#eSp').innerHTML='<tr><th>Colonne</th><th>Signification dans Visite</th><th>Première valeur</th></tr>'+P.kopf.map((k,i)=>i===P.zeitIdx?`<tr><td><b>${esc(k)}</b></td><td>Temps</td><td>${esc(P.daten[0][i]||'')}</td></tr>`
       :`<tr><td><b>${esc(k)}</b></td><td><select data-i="${i}"><option value="">– ne pas importer –</option>${Object.keys(NAMEN).map(f=>`<option value="${f}"${(M[i]||{}).feld===f?' selected':''}>${NAMEN[f]}</option>`).join('')}</select></td><td>${esc(P.daten[0][i]||'')}</td></tr>`).join('');
-    $('#eStT').textContent=`${r.log.length} erkannte Stufen`;
-    $('#eSt').innerHTML=r.log.length?'<tr><th>Ab</th><th>Tempo</th><th>Steigung</th><th>Wasser</th><th>Temperatur</th></tr>'+r.log.map(m=>m.device==='keines'?`<tr><td>${mmss(m.startSec)}</td><td colspan="4">Belastung Ende</td></tr>`:`<tr><td>${mmss(m.startSec)}</td><td>${z(m.speedKmh,'km/h')}</td><td>${z(m.inclinePercent,'%')}</td><td>${z(m.waterHeightCm,'cm')}</td><td>${z(m.waterTempC,'°C')}</td></tr>`).join(''):'<tr><td>Aucun palier détecté. Vérifiez les correspondances ci-dessus.</td></tr>';
-    $('#eHin').textContent='Un palier commence lorsqu&#39;une valeur reste stable pendant au moins 30 secondes et se termine au premier changement ; une vitesse de 0 marque la fin de l&#39;effort. Les temps sont comptés à partir de la première ligne du fichier ; dans Visite, ils le sont à partir du début de l&#39;enregistrement.';
+    $('#eStT').textContent=`${r.log.length} palier${r.log.length>1?'s':''} détecté${r.log.length>1?'s':''}`;
+    $('#eSt').innerHTML=r.log.length?'<tr><th>Début</th><th>Vitesse</th><th>Inclinaison</th><th>Eau</th><th>Température</th></tr>'+r.log.map(m=>m.device==='keines'?`<tr><td>${mmss(m.startSec)}</td><td colspan="4">Fin de l\'effort</td></tr>`:`<tr><td>${mmss(m.startSec)}</td><td>${z(m.speedKmh,'km/h')}</td><td>${z(m.inclinePercent,'%')}</td><td>${z(m.waterHeightCm,'cm')}</td><td>${z(m.waterTempC,'°C')}</td></tr>`).join(''):'<tr><td>Aucun palier détecté. Vérifiez les correspondances ci-dessus.</td></tr>';
+    $('#eHin').textContent='Un palier commence lorsqu\'une valeur reste stable pendant au moins 30 secondes et se termine au premier changement ; une vitesse de 0 marque la fin de l\'effort. Les temps sont comptés à partir de la première ligne du fichier ; dans Visite, ils le sont à partir du début de l\'enregistrement.';
   }
   async function laden(f){ NAME=f.name; P=S.lesen(S.dekodieren(await f.arrayBuffer())); M=P.fehler?{}:S.zuordnen(P.kopf,P.zeitIdx); zeigen(); $('#erg').scrollIntoView({behavior:'smooth',block:'start'}); }
   const zone=$('#zone'), inp=$('#datei');

@@ -108,7 +108,7 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
 </table></div>
 <p style="margin-top:16px"><a class="knopf" href="mailto:jan@vitalkultur.com?subject=CARLON%20controller%20file%20%C2%B7%20manufacturer">Send an example file or live capture</a></p>
 
-<div class="fuss">CARLON Equine Visite · Vitalkultur, Iffezheim · <a href="/impressum.html">Legal notice</a> · <a href="/privacy.html">Privacy</a> · The check runs entirely in your browser.</div>
+<div class="fuss">CARLON Equine Visite · Vitalkultur, Iffezheim · <a href="/impressum.html">Legal notice</a> · <a href="/privacy-en.html">Privacy</a> · The check runs entirely in your browser.</div>
 </div>
 <script src="/carlon-equine/app/steuerung.js?v=4"></script>
 <script>
@@ -123,7 +123,7 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
     if(P.fehler||P.zeitIdx<0){ $('#eTitel').textContent=NAME; $('#eInfo').innerHTML='<span class="warn">No time column detected.</span> Please send us the file so we can add the format.'; $('#eSp').innerHTML=''; $('#eSt').innerHTML=''; $('#eHin').textContent=''; return; }
     const start=S.ersteZeit(P), r=S.stufen(P,M,{startMs:start,dauerSec:86400,geraet:'laufband',haltSec:30});
     $('#eTitel').textContent=NAME;
-    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} rows · time: ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · separator ${P.trenner==='\t'?'Tab':esc(P.trenner)} · decimal ${P.dez===','?'comma':'point'}`;
+    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} row${P.daten.length===1?'':'s'} · time: ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · separator ${P.trenner==='\t'?'Tab':esc(P.trenner)} · decimal ${P.dez===','?'comma':'point'}`;
     $('#eSp').innerHTML='<tr><th>Column</th><th>Meaning in Visite</th><th>First value</th></tr>'+P.kopf.map((k,i)=>i===P.zeitIdx?`<tr><td><b>${esc(k)}</b></td><td>Time</td><td>${esc(P.daten[0][i]||'')}</td></tr>`
       :`<tr><td><b>${esc(k)}</b></td><td><select data-i="${i}"><option value="">– do not import –</option>${Object.keys(NAMEN).map(f=>`<option value="${f}"${(M[i]||{}).feld===f?' selected':''}>${NAMEN[f]}</option>`).join('')}</select></td><td>${esc(P.daten[0][i]||'')}</td></tr>`).join('');
     $('#eStT').textContent=`${r.log.length} detected stage${r.log.length===1?'':'s'}`;

@@ -123,10 +123,10 @@ speed_kmh=4.8;incline_pct=2.0;water_depth_cm=40;water_temp_c=18.5</pre>
     if(P.fehler||P.zeitIdx<0){ $('#eTitel').textContent=NAME; $('#eInfo').innerHTML='<span class="warn">Keine Zeitspalte erkannt.</span> Bitte schicken Sie uns die Datei, damit wir das Format aufnehmen.'; $('#eSp').innerHTML=''; $('#eSt').innerHTML=''; $('#eHin').textContent=''; return; }
     const start=S.ersteZeit(P), r=S.stufen(P,M,{startMs:start,dauerSec:86400,geraet:'laufband',haltSec:30});
     $('#eTitel').textContent=NAME;
-    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} Zeilen · Zeit: ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · Trennzeichen ${P.trenner==='\t'?'Tab':esc(P.trenner)} · Dezimal ${P.dez===','?'Komma':'Punkt'}`;
+    $('#eInfo').innerHTML=`<span class="ok">✓</span> ${P.daten.length} Zeile${P.daten.length===1?'':'n'} · Zeit: ${esc(ZEIT[P.zeitArt]||P.zeitArt)} · Trennzeichen ${P.trenner==='\t'?'Tab':esc(P.trenner)} · Dezimal ${P.dez===','?'Komma':'Punkt'}`;
     $('#eSp').innerHTML='<tr><th>Spalte</th><th>Bedeutung in Visite</th><th>Erster Wert</th></tr>'+P.kopf.map((k,i)=>i===P.zeitIdx?`<tr><td><b>${esc(k)}</b></td><td>Zeit</td><td>${esc(P.daten[0][i]||'')}</td></tr>`
       :`<tr><td><b>${esc(k)}</b></td><td><select data-i="${i}"><option value="">– nicht übernehmen –</option>${Object.keys(NAMEN).map(f=>`<option value="${f}"${(M[i]||{}).feld===f?' selected':''}>${NAMEN[f]}</option>`).join('')}</select></td><td>${esc(P.daten[0][i]||'')}</td></tr>`).join('');
-    $('#eStT').textContent=`${r.log.length} erkannte Stufen`;
+    $('#eStT').textContent=`${r.log.length} erkannte Stufe${r.log.length===1?'':'n'}`;
     $('#eSt').innerHTML=r.log.length?'<tr><th>Ab</th><th>Tempo</th><th>Steigung</th><th>Wasser</th><th>Temperatur</th></tr>'+r.log.map(m=>m.device==='keines'?`<tr><td>${mmss(m.startSec)}</td><td colspan="4">Belastung Ende</td></tr>`:`<tr><td>${mmss(m.startSec)}</td><td>${z(m.speedKmh,'km/h')}</td><td>${z(m.inclinePercent,'%')}</td><td>${z(m.waterHeightCm,'cm')}</td><td>${z(m.waterTempC,'°C')}</td></tr>`).join(''):'<tr><td>Keine Stufe erkannt. Prüfen Sie die Zuordnung oben.</td></tr>';
     $('#eHin').textContent='Eine Stufe beginnt, wenn ein Wert mindestens 30 Sekunden hält, und endet mit der ersten Änderung; Tempo 0 heißt Belastung Ende. Zeiten ab der ersten Zeile der Datei; in Visite gelten sie ab Beginn der Aufnahme.';
   }
