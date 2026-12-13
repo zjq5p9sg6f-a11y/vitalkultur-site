@@ -318,6 +318,8 @@
               /* Rat A1213-163249 (Astra A01): Ablage nach besser(), nie nur nach Bytes */
               if (besser(t, pt[a.ordner])) pt[a.ordner] = t;
               if (hoch(x)) throw x; r = t; } halt();
+            /* Rat A1213-164241 (Fable B1): auch eine fehlerfreie Probelesung mit Bytes wird abgelegt (geht ernteBis danach hoch, nie „leer“) */
+            if (besser(r, pt[a.ordner])) pt[a.ordner] = r;
             if (besser(pt[a.ordner], r)) r = pt[a.ordner];
             if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
             /* Rat A1213-161029 (Astra A02): „leer“ nur bei lückenloser 0-Byte-Lesung */
@@ -350,7 +352,8 @@
           await weg(a); erg.gerettet++; continue;
         }
         const b = f && f.besteLesung, gesichert = !!b && await ja(sichern, b);
-        if (!(f && (f.code === -5 || (f.code === 106 && o.gekoppelt === true)))) { if (f) f.teilGesichert = gesichert; throw f; }
+        /* Rat A1213-164241 (Fable B1): geht der Fehler hoch, bleibt die beste Lesung in o.probeTeil für die Wiederholung */
+        if (!(f && (f.code === -5 || (f.code === 106 && o.gekoppelt === true)))) { if (f) f.teilGesichert = gesichert; { const pt = o.probeTeil || (o.probeTeil = {}), k = b || vor; if (besser(k, pt[a.ordner])) pt[a.ordner] = k; } throw f; }
         if (b) { if (!gesichert || !(await vermerken(a, teil(b, f.code)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
         f.grund = f.code === -5 ? 'frist' : 'fremd';
         if (!(await vermerken(a, f))) throw f;
