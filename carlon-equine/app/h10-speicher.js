@@ -139,7 +139,7 @@
     }
     /** Seriell: eine Operation nach der anderen (wie die Task-Kette im App-Client). sig = { ab, w }: wer aufgibt, setzt sig.ab;
         eine aufgegebene Operation sendet nie mehr (auch nicht, wenn sie noch in der Kette oder in der Ruhephase wartet). */
-    _senden(nutz, fristMs, fortschritt, sig) {
+    _senden(nutz, fristMs, fortschritt, sig, hartMs) {
       const lauf = async () => {
         const halt = () => { if (this._zu) throw new Fehler(-1, 'Verbindung getrennt'); if (sig && sig.ab) throw sig.ab; };
         halt(); if (this._ruhe || (this._spaet && Date.now() - this._spaet < 1500)) await this._still(); halt();
@@ -147,7 +147,7 @@
         const w = this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null }; if (sig) sig.w = w;
         w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
         /* Rat A1213-151250 (Astra A05): absolute Obergrenze je Operation (4 × Stillstandsfrist, höchstens 20 min); Bytes gehen als f.teil mit */
-        w.hart = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung (Obergrenze)'), w), this.hartMs || Math.min(1200000, 4 * w.fristMs));
+        w.hart = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung (Obergrenze)'), w), this.hartMs || hartMs || Math.min(1200000, 4 * w.fristMs));
         (async () => {
           if (this.gross && nutz.length <= RAHMEN_GROSS) {
             try { await this.mtu.writeValueWithResponse(new Uint8Array([0x02, ...nutz])); this.protokoll('ein Paket', nutz.length); return; }
@@ -179,7 +179,8 @@
     async stopp() { await this._senden(query(15)); }
     async liste(pfad) { return liste(await this._senden(anfrage(0, pfad || '/'))); }
     /** Frist wie der App-Client: 15 s + 1 s je 3 KB, höchstens 300 s */
-    async datei(pfad, groesse, fortschritt, sig) { return this._senden(anfrage(0, pfad), Math.min(300000, 15000 + ((groesse || 0) / 3000) * 1000), fortschritt, sig); }
+    /* Rat A1213-152617 (Fable B1): bei unbekannter Größe kein Zeitdeckel aus der Größe ableiten, nur die absolute Obergrenze von 20 min */
+    async datei(pfad, groesse, fortschritt, sig) { const bekannt = Number.isSafeInteger(groesse) && groesse > 0; return this._senden(anfrage(0, pfad), Math.min(300000, 15000 + ((groesse || 0) / 3000) * 1000), fortschritt, sig, bekannt ? 0 : 1200000); }
     /** Ordner: erst die Dateien, dann den Ordner (Research-App: der Platz wird frei, wenn SAMPLES.BPB weg ist; ein nicht
         leerer Ordner antwortet mit 103). Ein Fehler beim Ordner selbst zählt nicht, die Dateien müssen weg sein. */
     async loeschen(pfad) {
@@ -190,15 +191,17 @@
     }
     /** Kopplung anstoßen: Lesen der verschlüsselten Charakteristik lässt das System koppeln */
     async koppeln() { try { await this.mtu.readValue(); } catch (_) { } await new Promise(r => setTimeout(r, 800)); }
-    /** Alle Aufnahmen auf dem Gurt (Ordner mit SAMPLES*), eigener Kopplungs-Rest PROBE wird entfernt */
+    /** Alle Aufnahmen auf dem Gurt (Ordner mit SAMPLES*). Rein lesend: nichts wird hier gelöscht.
+        Rat A1213-152617 (Astra A01): die frühere Sonderlöschung von PROBE ist entfallen (unser Code legt PROBE nicht mehr an);
+        PROBE mit SAMPLES läuft wie jede fremde Aufnahme durch Lesen, Sichern, Vermerk. */
     async aufnahmen() {
       const out = [];
       for (const e of await this.liste('/')) {
         if (!e.ordner) continue; const ordner = '/' + e.name;
-        if (e.name.replace(/\//g, '') === 'PROBE') { try { await this.loeschen(ordner + 'SAMPLES.BPB'); } catch (_) { } try { await this.loeschen(ordner); } catch (_) { } continue; }
         /* Rat A1213-151250 (A1 aller drei Modelle): ein Ordner, dessen Liste scheitert, ist NICHT leer → Eintrag „unklar“ (belegt, nie gelesen, nie gelöscht).
            Ein lesbarer Ordner ohne SAMPLES-Datei belegt den Platz nicht (Research-App, hardware-bewiesen: frei, sobald SAMPLES.BPB weg ist). */
-        let inhalt = []; try { inhalt = await this.liste(ordner); } catch (_) { out.push({ ordner, pfad: null, groesse: null, unklar: true }); continue; }
+        /* Rat A1213-152617 (Fable B4): Kopplung fehlt (106), Verbindung weg (-1, -6) oder Abbruch (-12) gehen hoch, damit der Aufrufer koppelt bzw. abbricht */
+        let inhalt = []; try { inhalt = await this.liste(ordner); } catch (x) { if (x && [106, -1, -6, -12].includes(x.code)) throw x; out.push({ ordner, pfad: null, groesse: null, unklar: true }); continue; }
         for (const f of inhalt) if (/SAMPLES/i.test(f.name)) out.push({ ordner, pfad: ordner + f.name, groesse: f.groesse });
       }
       return out;
@@ -285,11 +288,22 @@
         /* Rat A1213-145821 (Opus A2, Astra A01): scheitert das Löschen einer verworfenen Aufnahme, ist der Platz belegt → behalten, kein Start */
         if (typeof o.verworfen === 'function' && o.verworfen(a)) { try { await weg(a); if (typeof o.nachVerworfen === 'function') o.nachVerworfen(a); } catch (x) { if (x && x.code === -12) throw x; erg.behalten++; } continue; }
         if (a.unklar) { erg.behalten++; continue; }
-        /* Rat A1213-151250 (Fable A2): Größe 0 heißt erst nach zweiter, zeitversetzter Liste „leer“; dann löschen, als leer zählen, nie „gerettet“ */
-        if (a.groesse === 0) { await new Promise(r => setTimeout(r, o.leerMs != null ? o.leerMs : 1000)); halt(); const n2 = (await this.liste(a.ordner)).find(x => /SAMPLES/i.test(x.name));
-          if (!n2) continue; if (n2.groesse === 0) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; } a = Object.assign({}, a, { groesse: n2.groesse }); }
-        hinweis('sichern'); const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
         let eigen = false; if (typeof o.eigen === 'function') { try { eigen = !!o.eigen(a); } catch (_) { eigen = true; } }
+        /* Rat A1213-152617 (Fable A1, Opus A1): Größe 0 gilt nur bei FREMDEN Aufnahmen als leer, und nur nach zweiter Liste, fehlerfreier
+           0-Byte-Lesung und dauerhaftem Vermerk. Eigene Aufnahmen mit Größe 0 gehen den Eigen-Weg (nie gelöscht ohne vollständige Sicherung).
+           Liefert die Lesung doch Bytes, gilt die Größe als unbekannt und der normale Rettungsweg läuft. */
+        if (a.groesse === 0 && !eigen) {
+          let n2; try { await new Promise(r => setTimeout(r, o.leerMs != null ? o.leerMs : 1000)); halt(); n2 = (await this.liste(a.ordner)).find(x => /SAMPLES/i.test(x.name)); }
+          catch (x) { if (x && x.code === -12) throw x; erg.behalten++; continue; }
+          if (!n2) continue;
+          if (n2.groesse === 0) {
+            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (x && x.code === -12) throw x; } halt();
+            if (r && r.bytes > 0) a = Object.assign({}, a, { groesse: null });
+            else if (r && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
+            else { erg.behalten++; continue; }
+          } else a = Object.assign({}, a, { groesse: n2.groesse });
+        }
+        hinweis('sichern'); const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
         if (eigen) {
           const { e, fehler } = await this.ernteEigen(a, fs); halt();
           /* Rat A1213-145821 (Opus B2): fremder Gurtschlüssel, nichts gelesen, noch nicht gekoppelt → 106 hoch, damit der Aufrufer koppelt */
