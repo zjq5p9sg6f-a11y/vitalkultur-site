@@ -307,10 +307,17 @@
           if (!n2) continue;
           if (n2.groesse === 0) {
             /* Rat A1213-155231 (Astra A01): wirft die Probelesung nach empfangenen Bytes, gehen diese Bytes als Teillesung (lückenhaft) weiter */
-            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (hoch(x)) throw x;
-              if (x && x.teil && x.teil.roh && x.teil.roh.length > 0) r = this._auswerten(Object.assign({}, a, { groesse: null }), x.teil.roh, Math.max(1, x.teil.luecken || 0)); } halt();
+            /* Rat A1213-161029 (Astra A01): Bytes einer Probelesung, die mit 106/-1/-6/-12 hochgeht, bleiben in o.probeTeil (lebt über die
+               Wiederholung nach der Kopplung) und gelten dann als Teillesung, auch wenn die neue Probe 0 Byte liefert. Nie „leer“. */
+            const pt = o.probeTeil || (o.probeTeil = {}); let r = null;
+            try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) {
+              const t = x && x.teil && x.teil.roh && x.teil.roh.length > 0 ? this._auswerten(Object.assign({}, a, { groesse: null }), x.teil.roh, Math.max(1, x.teil.luecken || 0)) : null;
+              if (t && !(pt[a.ordner] && pt[a.ordner].bytes >= t.bytes)) pt[a.ordner] = t;
+              if (hoch(x)) throw x; r = t; } halt();
+            if (!(r && r.bytes > 0) && pt[a.ordner]) r = pt[a.ordner];
             if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
-            else if (r && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
+            /* Rat A1213-161029 (Astra A02): „leer“ nur bei lückenloser 0-Byte-Lesung */
+            else if (r && !r.luecken && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
             else { erg.behalten++; continue; }
           } else a = Object.assign({}, a, { groesse: n2.groesse });
         }
