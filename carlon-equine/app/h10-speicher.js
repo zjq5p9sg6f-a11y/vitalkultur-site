@@ -280,11 +280,14 @@
       const vermerken = (a, f) => typeof o.vermerken === 'function' ? ja(o.vermerken, a, f) : false;
       const halt = () => { if (typeof o.weg === 'function' && o.weg()) throw new Fehler(-12, 'abgebrochen'); };
       const hinweis = x => { if (typeof o.hinweis === 'function') try { o.hinweis(x); } catch (_) { } };
-      const weg = async a => { halt(); await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); if (typeof o.nachLoeschen === 'function') await ja(o.nachLoeschen, a); };
+      /* Rat A1213-162156 (B, alle drei): nach dem Löschen gilt eine gemerkte Probelesung des Ordners nicht mehr */
+      const weg = async a => { halt(); await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); if (o.probeTeil) delete o.probeTeil[a.ordner]; if (typeof o.nachLoeschen === 'function') await ja(o.nachLoeschen, a); };
       /* Rat A1213-155231 (Fable A1): eine vollständige Lesung, die nur als Rohdaten sicherbar ist (unlesbar oder weniger als o.minRR RR),
          ist nie „gerettet“: Rohsicherung, dauerhafter Vermerk grund 'roh', dann löschen und erg.roh zählen. Eigene unlesbare Aufnahmen bleiben (-7). */
       const nurRoh = e => !!e && (e.unlesbar === true || (e.rr || []).length < (o.minRR || 0));
       const rohF = e => Object.assign(new Fehler(-16, 'Alte Gurtaufnahme nur als Rohdaten gesichert'), { grund: 'roh', bytes: e.bytes, groesse: e.groesse });
+      /* Rat A1213-162156 (A, alle drei): die bessere Lesung zählt (mehr RR, bei Gleichstand mehr Bytes), nie nur die jüngste */
+      const besser = (x, y) => !!x && x.bytes > 0 && (!y || (x.rr || []).length > (y.rr || []).length || ((x.rr || []).length === (y.rr || []).length && x.bytes > y.bytes));
       const teil = (e, code) => { const t = new Fehler(-9, 'Alte Gurtaufnahme nur teilweise gerettet'); return Object.assign(t, { teil: true, grund: 'teil', bytes: e.bytes, groesse: e.groesse, ursprung: code || null }); };
       halt(); if ((await this.status()).laeuft) { hinweis('stopp'); halt(); await this.stopp(); halt();
         if ((await this.status()).laeuft) { await new Promise(r => setTimeout(r, 500)); halt(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); } }
@@ -314,7 +317,7 @@
               const t = x && x.teil && x.teil.roh && x.teil.roh.length > 0 ? this._auswerten(Object.assign({}, a, { groesse: null }), x.teil.roh, Math.max(1, x.teil.luecken || 0)) : null;
               if (t && !(pt[a.ordner] && pt[a.ordner].bytes >= t.bytes)) pt[a.ordner] = t;
               if (hoch(x)) throw x; r = t; } halt();
-            if (!(r && r.bytes > 0) && pt[a.ordner]) r = pt[a.ordner];
+            if (besser(pt[a.ordner], r)) r = pt[a.ordner];
             if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
             /* Rat A1213-161029 (Astra A02): „leer“ nur bei lückenloser 0-Byte-Lesung */
             else if (r && !r.luecken && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
@@ -334,6 +337,9 @@
         }
         /* Rat A1213-145821 (A1 aller drei Modelle): Stopp, Liste, Ruhephase und der Kopplungsdialog dürfen die Lesezeit nicht aufzehren.
            Jede fremde Aufnahme bekommt ab ihrer ersten Lesung mindestens 8 s, auch in der Wiederholung nach der Kopplung. */
+        /* Rat A1213-162156 (A, alle drei): die gemerkte Probelesung gilt für JEDE fremde Aufnahme als Vorlesung, auch wenn die
+           Wiederholung eine Größe > 0 meldet oder die neue Probe weniger liefert */
+        if (o.probeTeil && besser(o.probeTeil[a.ordner], vor)) { vor = o.probeTeil[a.ordner]; if (a.groesse === 0) a = Object.assign({}, a, { groesse: null }); }
         const bis = Math.max(ende, Date.now() + 8000);
         let e = null, f = null; try { e = await this.ernteBis(bis, a, fs, vor); } catch (x) { f = x; } halt();
         if (e) {
