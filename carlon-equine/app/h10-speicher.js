@@ -224,8 +224,10 @@
         Über die Grenze hinaus läuft nur eine LAUFENDE Lesung weiter, deren Bytes wirklich wachsen (Stillstand > 3 s beendet sie).
         -5: Grenze erreicht ohne Lesung. -10: vor der Grenze ohne Daten beendet (nie ein Löschgrund).
         Andere Fehler (103, 106, -6 …) gehen hoch und tragen die beste Teillesung als f.besteLesung mit. */
-    async ernteBis(bisMs, a, fortschritt) {
-      const grenze = bisMs; let best = null, fehler = null, teile = 0;
+    /* Rat A1213-153700 (A1 aller drei Modelle): start = schon empfangene Lesung (Probelesung im Größe-0-Zweig); sie zählt als erste Teillesung
+       und geht nie verloren (Rückgabe bzw. f.besteLesung) */
+    async ernteBis(bisMs, a, fortschritt, start) {
+      const grenze = bisMs; let best = start && start.bytes > 0 ? start : null, fehler = null, teile = best ? 1 : 0;
       const besser = e => e && e.bytes > 0 && (!best || (e.rr || []).length > (best.rr || []).length || ((e.rr || []).length === (best.rr || []).length && e.bytes > best.bytes));
       const merke = e => { if (!e || !(e.bytes > 0)) return; teile++; if (besser(e)) best = e; };
       for (let n = 0; n === 0 || teile < 3; n++) {
@@ -292,13 +294,16 @@
         /* Rat A1213-152617 (Fable A1, Opus A1): Größe 0 gilt nur bei FREMDEN Aufnahmen als leer, und nur nach zweiter Liste, fehlerfreier
            0-Byte-Lesung und dauerhaftem Vermerk. Eigene Aufnahmen mit Größe 0 gehen den Eigen-Weg (nie gelöscht ohne vollständige Sicherung).
            Liefert die Lesung doch Bytes, gilt die Größe als unbekannt und der normale Rettungsweg läuft. */
+        let vor = null;
         if (a.groesse === 0 && !eigen) {
+          /* Rat A1213-153700 (Fable B2): Kopplung fehlt, Verbindung weg oder Abbruch gehen hoch wie in aufnahmen() */
+          const hoch = x => x && [106, -1, -6, -12].includes(x.code);
           let n2; try { await new Promise(r => setTimeout(r, o.leerMs != null ? o.leerMs : 1000)); halt(); n2 = (await this.liste(a.ordner)).find(x => /SAMPLES/i.test(x.name)); }
-          catch (x) { if (x && x.code === -12) throw x; erg.behalten++; continue; }
+          catch (x) { if (hoch(x)) throw x; erg.behalten++; continue; }
           if (!n2) continue;
           if (n2.groesse === 0) {
-            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (x && x.code === -12) throw x; } halt();
-            if (r && r.bytes > 0) a = Object.assign({}, a, { groesse: null });
+            let r = null; try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) { if (hoch(x)) throw x; } halt();
+            if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
             else if (r && await vermerken(a, Object.assign(new Fehler(-15, 'Leere Gurtaufnahme entfernt'), { grund: 'leer', bytes: 0 }))) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; }
             else { erg.behalten++; continue; }
           } else a = Object.assign({}, a, { groesse: n2.groesse });
@@ -315,7 +320,7 @@
         /* Rat A1213-145821 (A1 aller drei Modelle): Stopp, Liste, Ruhephase und der Kopplungsdialog dürfen die Lesezeit nicht aufzehren.
            Jede fremde Aufnahme bekommt ab ihrer ersten Lesung mindestens 8 s, auch in der Wiederholung nach der Kopplung. */
         const bis = Math.max(ende, Date.now() + 8000);
-        let e = null, f = null; try { e = await this.ernteBis(bis, a, fs); } catch (x) { f = x; } halt();
+        let e = null, f = null; try { e = await this.ernteBis(bis, a, fs, vor); } catch (x) { f = x; } halt();
         if (e) {
           if (!(await ja(sichern, e))) { erg.behalten++; continue; }
           if (e.vollstaendig !== true) { if (!(await vermerken(a, teil(e)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }

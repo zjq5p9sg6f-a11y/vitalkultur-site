@@ -3969,6 +3969,8 @@ const RehaLive={
         { const z=await DB.get('recordings',id); if(!(z&&gleichRR(z.rrLive,rrLive))) return false; }
         State.recordings[State.recordings.indexOf(da)]=neu; this.entwurfWeg(k);
         Toast.show(this.en()?'Session completed from the strap memory (radio gap filled)':'Reha-Sitzung aus dem Gurtspeicher ergänzt (Funklücke gefüllt)','ok'); return true; }
+      /* Rat A1213-153700 (Astra A02, Fable B5): eine Teillesung wird nie als „wiederhergestellte Sitzung“ angelegt; sie geht als Fund dazu, der Entwurf bleibt */
+      if(e.vollstaendig!==true) return this._alsFund(e,k,info);
       const rec={id,horseId:ent.hid,startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),durationSec:Math.round(e.rr.reduce((a,b)=>a+b,0)/1000),beatCount:e.rr.length,rr:e.rr.slice(),
         reha:{log:log.length?log:[{device:ent.art,startSec:0}]},rrQuelle:'gurtspeicher',wiederhergestellt:true,speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes},metrics:{},source:{app:'CARLON Equine Visite · Reha-Aufnahme (aus dem Gurtspeicher wiederhergestellt)'},triage:{level:'stable',reasons:[]}};
       await DB.put('recordings',rec); if(!(await gleich('recordings',id,rec.rr))) return false; State.recordings.push(rec); this.entwurfWeg(k);
