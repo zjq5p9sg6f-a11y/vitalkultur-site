@@ -3854,44 +3854,23 @@ const RehaLive={
     if(typeof H10Speicher==='undefined'||!this._g) return; const sp={laeuft:false}; this.sp=sp; if(!this._rettBis) this._rettBis=Date.now()+30000; /* 13.12.2026 Betreiber-Regel: Gurt nach höchstens 30 s frei, gerechnet ab dem ersten Gurt-Start der Aufnahme */ const weg=()=>sp.verworfen||sp.zu||this.sp!==sp||!this.aktiv; /* Zweitleser Runde 6: alte Abläufe wirken nie in eine geschlossene oder neue Sitzung */
     try{ sp.client=await new H10Speicher.Client(this._g).init(); }catch(_){ if(weg()) return; this.sp=null; this.spText=(this.en()?'This strap has no memory service. Recording is possible live only.':'Dieser Gurt hat keinen Speicher-Dienst. Aufnahme nur live möglich.'); if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); return; }
     if(weg()){ try{ sp.client.trennen(); }catch(_){ } return; } /* Zweitleser Runde 7: Sitzung während init() geschlossen oder ersetzt */
+    /* 13.12.2026 Rat A1213-140251: EIN Gurtkern für Reha-Visite und Stationsmonitor (H10Speicher.platzFrei, Betreiber-Regel Jan 09.12.:
+       retten versuchen, sonst löschen und starten, eine Zeile). Hier nur Anzeige und Datenbank. opt lebt über die Wiederholung nach der
+       Kopplung: dieselbe Rettungsgrenze (opt.ende) und dieselbe Bilanz (opt.erg), auch wenn nach einer Löschung ein Fehler kommt. */
+    let fsT=0; const opt=RehaLive.gurtOpt({ weg, ende:Math.max(this._rettBis||0,Date.now()+8000),
+      hinweis:x=>{ if(weg()) return; this.spText=x==='stopp'?(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'):(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); },
+      fortschritt:(a,n)=>{ if(weg()||Date.now()-fsT<200) return; fsT=Date.now(); this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100))+' %':''}`; this.kopf(); } }); sp.opt=opt;
     const versuch=async(gekoppelt)=>{
-      try{ await sp.client.sitzungAuf(); }catch(_){ } if(weg()) return;
-      const st=await sp.client.status(); if(weg()) return; if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); if(weg()) return;
-        if((await sp.client.status()).laeuft) throw new H10Speicher.Fehler(-8,this.en()?'Older strap recording cannot be stopped':'Ältere Gurtaufnahme lässt sich nicht stoppen'); if(weg()) return; } /* Rat A1213-133722 A9 */
-      const alt=await sp.client.aufnahmen(); if(weg()) return; const rettBis=this._rettBis||(Date.now()+30000); /* 13.12.2026 Betreiber-Regel (Jan 09.12.): alte Aufnahmen zusammen höchstens 30 s retten, dann löschen und starten */ /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
-      for(const a of alt){ if(weg()) return; const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
-        this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
-        const eigen=RehaLive.istEigen(ak); /* 13.12.2026 Rat A1213-132627 A7 und A1213-133722 A6: die EIGENE Aufnahme (diese Sitzung, Entwurf im Browser, Stationsmonitor) nie unter Frist lesen, nie fristbedingt löschen */
-        let fsT=0; const fs=n=>{ if(weg()||Date.now()-fsT<200) return; fsT=Date.now(); this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); };
-        try{ e=eigen?await sp.client.ernte(a,fs):await sp.client.ernteBis(rettBis,a,fs);
-          if(eigen&&e.vollstaendig===false){ if(weg()) return; const e2=await sp.client.ernte(a,fs); if(e2.vollstaendig!==false||e2.bytes>e.bytes) e=e2; }
-          if(eigen&&e.vollstaendig===false){ if(weg()) return; const roh=await RehaLive._binnen(RehaLive.rohSichern(e,'eigene-unvollständig')); try{ Diagnose.notiz('gurt-eigene-unvollstaendig',{ordner:a.ordner,bytes:e.bytes,groesse:e.groesse,roh}); }catch(_){ }
-            const f7=new H10Speicher.Fehler(-7,this.en()?'Own strap recording incomplete, it stays in the strap':'Eigene Gurtaufnahme unvollständig, sie bleibt im Gurt'); throw f7; } }
-        catch(f){ if(weg()) return; if(eigen) throw f; /* Rat A1213-133722 A6: eigene Aufnahme nie löschen, auch nicht bei 106 */
-          /* 11.12.2026 (Kundentermin 08.12.; Jan 09.12.: „retten versuchen, sonst löschen und starten, ohne Rückfrage, eine Zeile“):
-             Ab H10-Firmware 4 liest nur das Gerät, das die Aufnahme gestartet hat (Polar SDK #778), alle anderen bekommen 106.
-             Nach der Kopplung ist 106 beim Lesen also eine fremde Aufnahme, kein Kopplungsfehler. Lässt sie sich löschen, war
-             die Kopplung in Ordnung: löschen, eigene Aufnahme starten, eine Zeile. Wirft auch das Löschen 106, ist der Gurt
-             wirklich nicht gekoppelt (alter Weg). Andere Fehler (103 usw.) werden nie mit Löschen beantwortet. */
-          const frist=!!(f&&f.code===-5); if(!(frist||(gekoppelt&&f&&f.code===106))) throw f;
-          /* 11.12.2026 (Review A1, Zweitleser Runde 3): Verlust VOR dem Löschen dauerhaft vermerkt (Gerät und Prüfprotokoll),
-             Hinweis „Gurt läuft“ erst nach erfolgreichem Start, sonst der kurze Hinweis in spAus */
-          try{ Diagnose.notiz(frist?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); }catch(_){ }
-          const vermerkt=await RehaLive._binnen(RehaLive.verlustVermerken(a,{grund:frist?'frist':'fremd'}));
-          if(!vermerkt) throw f; /* Zweitleser Runde 5: ohne dauerhaften Vermerk nicht löschen, dann nur live */
-          if(weg()) return; await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
-          sp.fremdKurz=frist?(this.en()?'Old strap recording not saved (reading took too long)':'Alte Gurtaufnahme nicht gerettet (Lesen dauerte zu lange)'):(this.en()?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)');
-          sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); continue; }
-        if(!(await RehaLive._binnen(RehaLive.fundSichern(e)))||weg()) continue;
-        if(e.vollstaendig===false){ /* Rat A1213-133722 A7: Teilrettung nie still als „gerettet“; Teilverlust dauerhaft vermerken, sonst bleibt sie */
-          if(!(await RehaLive._binnen(RehaLive.verlustVermerken(a,{grund:'teil',teil:true,bytes:e.bytes,groesse:e.groesse})))||weg()) continue;
-          sp.fremdKurz=this.en()?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet'; sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); }
-        { await sp.client.loeschen(a.ordner);
-          /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
-          try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
-      if(weg()) return; const kS=this.kennung; const stv={}; sp.startSt=stv; sp.startP=sp.client.start(kS).then(r=>{ stv.ok=true; return r; },f=>{ stv.fehl=true; throw f; }); await sp.startP; if(weg()){ Verworfen.merken(kS); try{ await sp.client.stopp(); }catch(_){ } return; } /* Zweitleser Runde 3: verwerfen() wartet sp.startP ab und stoppt und löscht selbst */ try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; sp._fremdGemeldet=true; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
+      try{ await sp.client.sitzungAuf(); }catch(_){ } if(weg()) return; if(gekoppelt) opt.gekoppelt=true;
+      const erg=await sp.client.platzFrei(e=>RehaLive.fundSichern(e),opt); if(weg()) return; this.spVerlust(sp,erg);
+      /* Rat A1213-140251 (Astra A06): eine nicht sicherbare ältere Aufnahme bleibt, dann wird NICHT gestartet (sonst überschriebe der Start sie) */
+      if(erg.behalten) throw new H10Speicher.Fehler(-13,this.en()?'Older strap recording could not be saved, strap left unchanged':'Ältere Gurtaufnahme nicht sicherbar, Gurt unverändert');
+      /* Rat A1213-140251 (Astra A08): Eigentum der neuen Kennung VOR dem Startbefehl dauerhaft festhalten und gegenlesen */
+      if(!RehaLive.eigenMerken(this.kennung)) throw new H10Speicher.Fehler(-14,this.en()?'Recording ID could not be stored, strap left unchanged':'Kennung nicht speicherbar, Gurt unverändert');
+      if(weg()) return; const kS=this.kennung; const stv={}; sp.startSt=stv; sp.startP=sp.client.start(kS).then(r=>{ stv.ok=true; return r; },f=>{ stv.fehl=true; throw f; }); await sp.startP; if(weg()){ Verworfen.merken(kS); try{ await sp.client.stopp(); }catch(_){ } return; } /* Zweitleser Runde 3: verwerfen() wartet sp.startP ab und stoppt und löscht selbst */ try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:erg.alt,fremdVerloren:erg.verloren,teilweise:erg.teilweise}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; sp._fremdGemeldet=true; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
     try{ await versuch(); }
-    catch(e){ if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); try{ if(weg()) return; await sp.client.koppeln(); if(weg()) return; await versuch(true); }catch(e2){ return this.spAus(e2,sp); } } else return this.spAus(e,sp); }
+    catch(e){ if(weg()) return; this.spVerlust(sp,opt.erg);
+      if(e&&e.code===106){ this.spText=(this.en()?'Pairing the strap: please confirm the system dialog':'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'); this.kopf(); try{ if(weg()) return; await sp.client.koppeln(); if(weg()) return; await versuch(true); }catch(e2){ if(weg()) return; this.spVerlust(sp,opt.erg); return this.spAus(e2,sp); } } else return this.spAus(e,sp); }
     /* Zweitleser Runde 5: Sperre an der eigenen Sitzung, nicht an this.sp (die kann schon geschlossen oder neu sein) */
     if(weg()) return; this.spText=sp.altText||''; this.kopf(); if(!this.start) this.beginnen(); },
   spAus(e,sp=this.sp){ if(!sp||sp.verworfen||sp.zu||sp!==this.sp) return; if(sp.fremdKurz&&!sp._fremdGemeldet){ sp._fremdGemeldet=true; try{ Toast.show(sp.fremdKurz,'warn'); }catch(_){ } }
@@ -3899,23 +3878,51 @@ const RehaLive={
     /* 20.11.2026 (Jan: „interne Aufnahme und Live müssen immer zu 100 % laufen, idiotensicher“): nicht aufgeben, solange live läuft.
        Bis zu 6 neue Versuche (15, 30, 45 … s), Hinweis mit Zähler; Kopplung (106) braucht den Menschen und wird nicht wiederholt. */
     if(this.aktiv&&!(e&&e.code===106)&&(this._spN=(this._spN||0)+1)<=6){ const n=this._spN, sek=15*n;
-      const weiter=this.start?(this.en()?'Live recording continues.':'Die Aufnahme läuft live weiter.'):(this.en()?'Recording starts as soon as it runs.':'Die Aufnahme beginnt, sobald er läuft.'); this.spText=this.en()?`Strap memory not responding yet. New attempt in ${sek} s (${n} of 6). ${weiter}`:`Gurtspeicher antwortet noch nicht. Neuer Versuch in ${sek} s (${n} von 6). ${weiter}`; this.kopf();
+      const weiter=this.start?(this.en()?'Live recording continues.':'Die Aufnahme läuft live weiter.'):(this.en()?'Recording starts as soon as it runs.':'Die Aufnahme beginnt, sobald er läuft.'); const kl=this.spKlar(e); this.spText=this.en()?`${kl||'Strap memory not responding yet.'} New attempt in ${sek} s (${n} of 6). ${weiter}`:`${kl||'Gurtspeicher antwortet noch nicht.'} Neuer Versuch in ${sek} s (${n} von 6). ${weiter}`; this.kopf();
       if(!this.start){ this.nurLiveFrage=true; this.zeichnen(); } /* 20.11.: Wahl sofort anbieten, Versuche laufen weiter */
       clearTimeout(this._spT); this._spT=setTimeout(()=>{ if(this.aktiv&&this.sp===sp&&!sp.verworfen&&!sp.laeuft) this.speicherStarten(); },sek*1000); return; }
     this.spText=e&&e.code===106?(this.en()?'Live only: the strap is not paired. Confirm the pairing dialog at the next start.':'Nur live: Der Gurt ist nicht gekoppelt. Beim nächsten Start den Kopplungsdialog bestätigen.'):(this.en()?'Live only: the strap memory does not respond. Recording continues live.':'Nur live: Der Gurtspeicher antwortet nicht. Die Aufnahme läuft live weiter.');
-    if(!this.start){ this.spText=this.en()?'The strap memory does not respond. Wet the strap, check the fit, then try again.':'Der Gurtspeicher antwortet nicht. Gurt anfeuchten, Sitz prüfen, dann erneut versuchen.'; this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); },
+    const kl=this.spKlar(e); if(kl&&!(e&&e.code===106)) this.spText=kl+(this.en()?' Recording continues live.':' Die Aufnahme läuft live weiter.');
+    if(!this.start){ this.spText=kl?kl+(this.en()?' Recording is possible live only.':' Aufnahme nur live möglich.'):(this.en()?'The strap memory does not respond. Wet the strap, check the fit, then try again.':'Der Gurtspeicher antwortet nicht. Gurt anfeuchten, Sitz prüfen, dann erneut versuchen.'); this.nurLiveFrage=true; this.zeichnen(); } else this.kopf(); },
+  /* 13.12.2026 Rat A1213-140251: Schutzfälle des Gurtkerns klar benennen statt „antwortet nicht“ (der Gurt bleibt dann unverändert) */
+  spKlar(e){ const en=this.en(), c=e&&e.code; return ({'-6':en?'The strap is still sending, take it off briefly.':'Der Gurt sendet noch, kurz ablegen.','-7':en?'Own strap recording not completely saved, it stays in the strap.':'Eigene Gurtaufnahme nicht vollständig gesichert, sie bleibt im Gurt.',
+    '-8':en?'Older strap recording cannot be stopped, strap left unchanged.':'Ältere Gurtaufnahme lässt sich nicht stoppen, Gurt unverändert.','-10':en?'Older strap recording delivers no data, it stays in the strap.':'Ältere Gurtaufnahme liefert keine Daten, sie bleibt im Gurt.',
+    '-13':en?'Older strap recording could not be saved, strap left unchanged.':'Ältere Gurtaufnahme nicht sicherbar, Gurt unverändert.','-14':en?'Recording ID could not be stored, strap left unchanged.':'Kennung nicht speicherbar, Gurt unverändert.'})[String(c)]||''; },
   /* Fund aus dem Gurt sichern: eigene Kennung + Entwurf im Browser → vollständige Sitzung; sonst als Fund zum Zuordnen.
      true erst, wenn der Datensatz aus der Datenbank gelesen bitgleich ist (dann darf der Gurt löschen). */
   /* 09.12.2026 (Equine-Befund 1): Unlesbares oder Unvollständiges nie still als „gesichert“ melden. Rohbytes in settings/gurtRoh,
      bitgleich gegengelesen; true nur dann. Eine leere Datei (0 Byte) hat nichts zu verlieren. */
   /* Verlust einer alten Gurtaufnahme dauerhaft vermerken (Gerät), true nur nach erfolgreichem Schreiben. Auch für den Stationsmonitor. */
   async verlustVermerken(a,info){ try{ return await this.gurtSperre(async()=>{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; const zeit=new Date().toISOString(); v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([Object.assign({ordner:a.ordner,groesse:Number.isSafeInteger(a.groesse)?a.groesse:null,zeit},info||{})]).slice(-50); await DB.put('settings',v); const z=await DB.get('settings','gurtVerloren'); return !!(z&&z.liste&&z.liste.some(x=>x&&x.ordner===a.ordner&&x.zeit===zeit)); }); }catch(_){ return false; } },
+  /* 13.12.2026 Rat A1213-140251: gemeinsame Anbindung des Gurtkerns (Reha-Visite und Stationsmonitor) an Datenbank und Diagnose */
+  gurtOpt(x){ const R=this, k=a=>(a.ordner||'').replace(/\//g,''); return Object.assign({
+    eigen:a=>R.istEigen(k(a)),
+    sichernRoh:e=>R.rohSichern(e,'eigene-unvollständig'),
+    vermerken:(a,f)=>{ try{ Diagnose.notiz(f.teil?'gurt-teilrettung':f.code===-5?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null,quelle:(x&&x.quelle)||'reha'}); }catch(_){ }
+      return R.verlustVermerken(a,f.teil?{grund:'teil',teil:true,bytes:f.bytes,groesse:f.groesse}:{grund:f.code===-5?'frist':'fremd'}); },
+    verworfen:a=>typeof Verworfen!=='undefined'&&Verworfen.ist(k(a)),
+    nachVerworfen:a=>{ try{ Verworfen.erledigt(k(a)); Diagnose.notiz('verworfen-nachgeloescht',{kennung:k(a)}); }catch(_){ } },
+    /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“; Rat A1213-140251 (Astra A07): begrenzt (20 s im Kern), Kopie statt Änderung am geteilten Objekt */
+    nachLoeschen:async a=>{ const r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k(a)&&x.speicher.nachgelesen); if(!r) return true;
+      const neu=Object.assign({},r,{speicher:Object.assign({},r.speicher,{geloescht:true})}); await DB.put('recordings',neu); const i=State.recordings.indexOf(r); if(i>=0) State.recordings[i]=neu; return true; }
+  },x||{}); },
+  /* Verlustzeile aus der Bilanz des Gurtkerns (auch nach einem Fehler, der nach der Löschung kam) */
+  spVerlust(sp,erg){ if(!sp||!erg) return; const en=this.en(); sp.altVerloren=erg.verloren||0;
+    const t=erg.verloren?(erg.grund==='fremd'?(en?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)'):(en?'Old strap recording not saved (reading took too long)':'Alte Gurtaufnahme nicht gerettet (Lesen dauerte zu lange)'))
+      :erg.teilweise?(en?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet'):'';
+    if(t){ sp.fremdKurz=t; sp.fremdHinweis=t+(en?', strap is recording':', Gurt läuft'); } },
+  /* Rat A1213-140251 (Astra A08): Kennungen, die dieses Gerät gestartet hat, dauerhaft VOR dem Startbefehl; true nur gegengelesen */
+  eigenMerken(k){ if(!k) return false; try{ const K='vk.gurtEigen'; let l=[]; try{ l=JSON.parse(localStorage.getItem(K)||'[]'); }catch(_){ } if(!Array.isArray(l)) l=[];
+      if(!l.includes(k)) l=l.concat([k]).slice(-200); localStorage.setItem(K,JSON.stringify(l)); return JSON.parse(localStorage.getItem(K)||'[]').includes(k); }catch(_){ return false; } },
   /* Rat A1213-133722 A8: Lesen-Ändern-Schreiben der Gurtlisten (gurtVerloren, gurtRoh, gurtFunde) nie gleichzeitig (Reha und Stationsmonitor, mehrere Gurte) */
-  gurtSperre(fn){ if(typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request) return navigator.locks.request('vk-gurt-db',()=>fn()); const p=(this._gk||Promise.resolve()).then(fn,fn); this._gk=p.catch(()=>{}); return p; },
+  /* Rat A1213-140251 (Astra A05): Warten auf die Sperre höchstens 15 s; ein abgelaufener Auftrag beginnt danach nie mehr zu schreiben */
+  gurtSperre(fn,ms=15000){ if(typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request){ let sig=null; try{ sig=AbortSignal.timeout(ms); }catch(_){ } return navigator.locks.request('vk-gurt-db',sig?{signal:sig}:{},()=>fn()); }
+    let ab=false; const t=setTimeout(()=>{ ab=true; },ms); const lauf=()=>{ clearTimeout(t); if(ab) throw new Error('Gurtsperre nicht erhalten'); return fn(); }; const p=(this._gk||Promise.resolve()).then(lauf,lauf); this._gk=p.catch(()=>{}); return p; },
   /* Rat A1213-133722 A14: Datenbank-Schritte höchstens 20 s; Ablauf zählt als „nicht gesichert“ (dann bleibt die Aufnahme im Gurt) */
   _binnen(p,ms=20000){ let t; return Promise.race([Promise.resolve(p).catch(()=>false),new Promise(r=>{ t=setTimeout(()=>r(false),ms); })]).finally(()=>clearTimeout(t)); },
   /* Rat A1213-133722 A6: eigene Aufnahme = Kennung dieser Sitzung, Entwurf im Browser oder Aufnahme des Stationsmonitors; Entwurf unlesbar → jede CV-Kennung gilt als eigen */
   istEigen(ak){ if(!ak) return false; if(ak===this.kennung) return true;
+    try{ const l=JSON.parse(localStorage.getItem('vk.gurtEigen')||'[]'); if(Array.isArray(l)&&l.includes(ak)) return true; }catch(_){ if(H10Speicher.kennungLesen(ak)) return true; }
     try{ if((JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[ak]) return true; }catch(_){ if(H10Speicher.kennungLesen(ak)) return true; }
     try{ const st=(typeof State!=='undefined'&&State.settings&&State.settings.stall)||{}; const pl=(typeof Stall!=='undefined'&&Stall.plaetze)||{};
       for(const q of [pl,st.plaetze||st]) for(const k in q){ const x=q[k]; if(x&&(x.kennung===ak||(Array.isArray(x.kennungen)&&x.kennungen.includes(ak)))) return true; } }catch(_){ }
@@ -3928,7 +3935,7 @@ const RehaLive={
       await DB.put('settings',d); const z=await DB.get('settings',id); return !!(z&&Array.isArray(z.liste)&&z.liste.some(gleichR)); }); },
   async fundSichern(e){ if(!e) return false;
     if(!e.rr||e.rr.length<10) return this.rohSichern(e,'unlesbar');
-    if(e.vollstaendig===false&&!(await this.rohSichern(e,'unvollständig'))) return false;
+    if(e.vollstaendig!==true&&!(await this.rohSichern(e,'unvollständig'))) return false; /* Rat A1213-140251: unbekannte Größe ist nicht bestätigt vollständig */
     const k=(e.ordner||'').replace(/\//g,''), info=H10Speicher.kennungLesen(k)||H10Speicher.kennungLesen(e.kennung||'');
     let ent=null; try{ ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
     const gl=a=>!!a&&a.length===rr0.length&&a.every((x,i)=>x===rr0[i]); let rr0;
@@ -3954,7 +3961,7 @@ const RehaLive={
       Toast.show('Unterbrochene Reha-Sitzung aus dem Gurtspeicher wiederhergestellt','ok'); return true; }
     return this.gurtSperre(async()=>{ const f=(await DB.get('settings','gurtFunde'))||{id:'gurtFunde',liste:[]}; if(!Array.isArray(f.liste)) f.liste=[];
       if(!f.liste.some(x=>x.ordner===e.ordner&&x.rr.length===e.rr.length&&x.rr.every((v,i)=>v===e.rr[i])))
-        f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,vollstaendig:e.vollstaendig!==false,luecken:e.luecken||0,gefunden:new Date().toISOString()});
+        f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,vollstaendig:e.vollstaendig===true?true:e.vollstaendig===false?false:null,luecken:e.luecken||0,gefunden:new Date().toISOString()});
       await DB.put('settings',f); return gleich('settings','gurtFunde',e.rr); }); },
   mmss(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); },
   wert(f){ const F=RehaKern.FELD[f], v=this.akt[f], en=this.en(); if(F.bool) return v?(en?'yes':'ja'):(en?'no':'nein'); if(F.liste) return F.namen?((F.namen[v]||[v,v])[en?1:0]):(RehaKern.WASSER[v]||[v,v])[en?1:0]; if(F.text) return v||'';

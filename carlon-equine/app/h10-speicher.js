@@ -110,10 +110,12 @@
       /* 09.12.2026 (Equine-Befund 2): Rahmenfolge mitzählen. Kopf seq 0..15; nach einem Fensterende (status 1) zählt die Folge neu,
          weil am echten H10 nicht gemessen ist, ob sie weiterläuft. Eine Lücke markiert die Datei als unvollständig. */
       const seq = (d[0] >> 4) & 0x0F; if (w.seq != null && seq !== ((w.seq + 1) & 0x0F)) w.luecken++; w.seq = st === 1 ? null : seq;
-      w.teile.push(d.slice(1)); w.n += d.length - 1; clearTimeout(w.gnade);
+      w.teile.push(d.slice(1)); w.n += d.length - 1; w.letzt = Date.now(); clearTimeout(w.gnade);
       if (w.fortschritt) try { w.fortschritt(w.n); } catch (_) { }
-      if (st === 1) w.gnade = setTimeout(() => this._fertig(0), this.gnadeMs);
-      clearTimeout(w.frist); w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
+      /* Rat A1213-140251 (Astra A12): Ende nur per Gnadenfrist ist nicht eindeutig abgegrenzt. Ruhepflicht ab dem letzten Rahmen,
+         damit ein verspäteter Rahmen nie der nächsten Operation zugeordnet wird. B02: ein leerer Rahmen erneuert die Frist nicht. */
+      if (st === 1) w.gnade = setTimeout(() => { if (this._w !== w) return; this._ruhe = w.letzt; this._fertig(0); }, this.gnadeMs);
+      if (d.length > 1) { clearTimeout(w.frist); w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs); }
     }
     _fertig(code) {
       const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist);
@@ -130,7 +132,7 @@
     /** 13.12.2026 (Rat A1213-132627 A4/A5, A1213-133722 A3): Nach einem Abbruch kann der H10 weiter senden. Vor dem nächsten Befehl
         warten, bis 1,5 s lang kein verspäteter Rahmen kam. Strömt es nach 8 s noch, wird NICHT gesendet: Fehler -6, die Ruhepflicht bleibt. */
     async _still() {
-      const t0 = Date.now(), seit = () => Date.now() - Math.max(this._ruhe, this._spaet || 0);
+      const t0 = Date.now(), seit = () => Date.now() - Math.max(this._ruhe || 0, this._spaet || 0);
       while (seit() < 1500) { if (Date.now() - t0 >= 8000) throw new Fehler(-6, 'Gurt sendet noch, bitte Gurt kurz ablegen und erneut versuchen'); await new Promise(r => setTimeout(r, 250)); }
       this._ruhe = 0;
     }
@@ -139,7 +141,7 @@
     _senden(nutz, fristMs, fortschritt, sig) {
       const lauf = async () => {
         const halt = () => { if (this._zu) throw new Fehler(-1, 'Verbindung getrennt'); if (sig && sig.ab) throw sig.ab; };
-        halt(); if (this._ruhe) await this._still(); halt();
+        halt(); if (this._ruhe || (this._spaet && Date.now() - this._spaet < 1500)) await this._still(); halt();
         return new Promise((ja, nein) => {
         const w = this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null }; if (sig) sig.w = w;
         w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
@@ -206,64 +208,92 @@
       const vollstaendig = luecken ? false : groesse == null ? null : roh.length === groesse;
       return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse, luecken, vollstaendig, roh: Uint8Array.from(roh) }, inhalt);
     }
-    /** Betreiber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627 und A1213-133722 (A4, A5, A12, A13):
-        Gelesen wird bis zur Frist (mindestens 8 s). Zeitüberschreitungen werden innerhalb der Frist neu gelesen, unvollständige Lesungen
-        höchstens 3-mal (ein fester Rahmenverlust kehrt wieder); die beste Teillesung (mehr RR, dann mehr Bytes; 0 Byte zählt nie) bleibt. Über die Frist hinaus läuft nur eine LAUFENDE
-        Lesung weiter, solange ihre Bytes wirklich wachsen (Stillstand > 3 s beendet sie). -5 heißt: Frist wirklich abgelaufen, ohne Lesung.
-        Andere Fehler (103, 106, -6 …) gehen unverändert hoch. */
+    /** Betreiber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627, A1213-133722 und A1213-140251:
+        Gelesen wird bis zur Grenze bisMs (genau, einmal je Start in platzFrei festgelegt, nie neu geöffnet). Nur eine Lesung mit
+        BESTÄTIGTER Vollständigkeit (vollstaendig === true) beendet sofort; unvollständige oder unbekannte Lesungen mit Bytes heißen
+        Teillesung, höchstens 3, die beste bleibt (mehr RR, dann mehr Bytes). 0-Byte-Lesungen zählen nie, die Pause wächst (250 ms … 2 s).
+        Über die Grenze hinaus läuft nur eine LAUFENDE Lesung weiter, deren Bytes wirklich wachsen (Stillstand > 3 s beendet sie).
+        -5: Grenze erreicht ohne Lesung. -10: vor der Grenze ohne Daten beendet (nie ein Löschgrund).
+        Andere Fehler (103, 106, -6 …) gehen hoch und tragen die beste Teillesung als f.besteLesung mit. */
     async ernteBis(bisMs, a, fortschritt) {
-      const grenze = Math.max(bisMs, Date.now() + 8000); let best = null, fehler = null, teile = 0;
+      const grenze = bisMs; let best = null, fehler = null, teile = 0;
       const besser = e => e && e.bytes > 0 && (!best || (e.rr || []).length > (best.rr || []).length || ((e.rr || []).length === (best.rr || []).length && e.bytes > best.bytes));
-      for (let n = 0; n === 0 || (Date.now() < grenze && teile < 3); n++) {
-        if (n) await new Promise(r => setTimeout(r, 250));
-        const sig = { ab: null, w: null }; let hoch = 0, letzt = Date.now(), t;
+      const merke = e => { if (!e || !(e.bytes > 0)) return; teile++; if (besser(e)) best = e; };
+      for (let n = 0; n === 0 || teile < 3; n++) {
+        if (n) { await new Promise(r => setTimeout(r, Math.min(2000, 250 * n))); if (Date.now() >= grenze) break; }
+        const sig = { ab: null, w: null }; let hoch = 0, letzt = null, t; fehler = null;
         const fs = x => { if (x > hoch) { hoch = x; letzt = Date.now(); } if (fortschritt) try { fortschritt(x); } catch (_) { } };
-        const frei = () => Date.now() < grenze || (this._w === sig.w && sig.w && Date.now() - letzt < 3000);
+        const frei = () => Date.now() < grenze || (hoch > 0 && letzt != null && !!sig.w && this._w === sig.w && Date.now() - letzt < 3000);
         const halt = new Promise((_, nein) => { t = setInterval(() => { if (!frei()) { const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); sig.ab = f; if (sig.w) this._abbruch(f, sig.w); nein(f); } }, 250); });
         halt.catch(() => { });
-        try { const e = await Promise.race([this.ernte(a, fs, sig), halt]); if (e.vollstaendig !== false) return e; teile++; if (besser(e)) best = e; }
-        catch (f) { fehler = f; if (!(f && (f.code === -2 || f.code === -5))) throw f;
-          if (f.teil) { const e = this._auswerten(a, f.teil.roh, f.teil.luecken); if (besser(e)) best = e; } }
+        try { const e = await Promise.race([this.ernte(a, fs, sig), halt]); if (e.vollstaendig === true) return e; merke(e); }
+        catch (f) { if (f && f.teil) merke(this._auswerten(a, f.teil.roh, f.teil.luecken));
+          if (!(f && (f.code === -2 || f.code === -5))) { if (f && best) f.besteLesung = best; throw f; } fehler = f; }
         finally { clearInterval(t); if (!sig.ab) sig.ab = new Fehler(-5, 'aufgegeben'); }
         if (fehler && fehler.code === -5) break;
       }
       if (best) return best;
+      if (Date.now() < grenze) { const f = new Fehler(-10, 'Alte Gurtaufnahme liefert keine Daten, bleibt im Gurt'); f.ursache = fehler; throw f; }
       const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); f.ursache = fehler; throw f;
     }
-    /** Betreiber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 und A1213-133722. Der H10 hat EINEN Aufnahmeplatz.
-        - Läuft eine Aufnahme, wird sie gestoppt; scheitert das oder läuft sie danach weiter, geht der Fehler hoch (nichts gelesen, nichts gelöscht).
-        - EIGENE Aufnahme (o.eigen(a)): ohne Frist lesen; nur vollständig gesichert wird gelöscht. Unvollständig: Rohsicherung, bleibt, Fehler -7.
-        - Fremde Aufnahme: ernteBis → sichern(e) (true nur bitgleich gegengelesen) → löschen. Teillesung: zusätzlich Teilverlust dauerhaft
-          vermerken, sonst bleibt sie. Frist ohne Lesung (-5) oder fremder Gurtschlüssel (106, nur nach bestätigter Kopplung o.gekoppelt):
-          löschen nur nach dauerhaftem Vermerk vermerken(a, f) === true. Alles andere geht hoch, ohne zu löschen.
-        - Sicherung und Vermerk haben je 20 s; Ablauf zählt als „nicht gesichert“ (behalten). Ohne sichern-Funktion wird nichts gelöscht. */
+    /** Eigene Aufnahme (Rat A1213-140251 Astra A10): ohne Frist lesen; nicht bestätigt vollständig → zweiter Versuch; Fehler behalten
+        den besten Teil (auch f.teil). Ergebnis { e, fehler }: e ist die bestätigt vollständige oder die beste Teillesung. */
+    async ernteEigen(a, fs) {
+      let best = null, fehler = null;
+      const nimm = e => { if (!e) return; if (e.vollstaendig === true) { best = e; return; } if (best && best.vollstaendig === true) return; if (!best || e.bytes > best.bytes) best = e; };
+      for (let n = 0; n < 2 && !(best && best.vollstaendig === true); n++) {
+        try { nimm(await this.ernte(a, fs)); } catch (f) { fehler = f; if (f && f.teil) nimm(this._auswerten(a, f.teil.roh, f.teil.luecken)); if (f && (f.code === -1 || f.code === 106)) break; }
+      }
+      return { e: best, fehler };
+    }
+    /** Betreiber-Regel für Stationsmonitor UND Reha-Visite (ein Kern, Jan 09.12.2026), nach Rat A1213-132627, -133722 und -140251.
+        Der H10 hat EINEN Aufnahmeplatz.
+        - Läuft eine Aufnahme, wird sie gestoppt; läuft sie danach (auch 0,5 s später) weiter: -8, nichts gelesen, nichts gelöscht.
+        - EIGENE Aufnahme (o.eigen(a)): ernteEigen; gelöscht nur bei vollstaendig === true UND bitgleich gesichert. Sonst Rohsicherung
+          des besten Teils (o.sichernRoh), Fehler -7, bleibt.
+        - Fremde Aufnahme: ernteBis(o.ende) → sichern(e) → löschen. Nicht bestätigt vollständig: Teilverlust dauerhaft vermerken, sonst bleibt.
+          Frist ohne Lesung (-5) oder fremder Gurtschlüssel (106, nur nach bestätigter Kopplung o.gekoppelt): beste Teillesung zuerst
+          sichern, dann löschen nur nach dauerhaftem Vermerk. Alles andere geht hoch, ohne zu löschen (eine Teillesung wird vorher gesichert).
+        - o.ende und o.erg leben im opt-Objekt: dieselbe Grenze und dieselbe Bilanz über die Wiederholung nach der Kopplung,
+          auch wenn platzFrei nach einer Löschung wirft (der Aufrufer liest o.erg).
+        - o.weg(): Aufrufer hat aufgegeben → Fehler -12, kein weiterer Gerätebefehl. o.verworfen(a): vom Nutzer verworfen → löschen.
+        - Sicherung und Vermerk je 20 s; Ablauf zählt als „nicht gesichert“. Ohne sichern-Funktion wird nichts gelöscht. */
     async platzFrei(sichern, opt) {
       if (typeof sichern !== 'function') throw new Fehler(-4, 'Keine Sicherung verfügbar, Gurt bleibt unverändert');
-      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, teilweise: 0, verloren: 0, behalten: 0, geloescht: [] };
+      const o = opt || {}; if (!o.ende) o.ende = Date.now() + Math.max(8000, o.fristMs || 30000);
+      const erg = o.erg || (o.erg = { alt: 0, gerettet: 0, teilweise: 0, verloren: 0, behalten: 0, geloescht: [], grund: null }), ende = o.ende;
       const ja = async (fn, ...x) => { let t; try { return (await Promise.race([Promise.resolve().then(() => fn(...x)), new Promise(r => { t = setTimeout(() => r(false), o.dbMs || 20000); })])) === true; } catch (_) { return false; } finally { clearTimeout(t); } };
       const vermerken = (a, f) => typeof o.vermerken === 'function' ? ja(o.vermerken, a, f) : false;
-      if ((await this.status()).laeuft) { await this.stopp(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); }
-      const alt = await this.aufnahmen(); erg.alt = alt.length;
+      const halt = () => { if (typeof o.weg === 'function' && o.weg()) throw new Fehler(-12, 'abgebrochen'); };
+      const hinweis = x => { if (typeof o.hinweis === 'function') try { o.hinweis(x); } catch (_) { } };
+      const weg = async a => { halt(); await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); if (typeof o.nachLoeschen === 'function') await ja(o.nachLoeschen, a); };
+      const teil = (e, code) => { const t = new Fehler(-9, 'Alte Gurtaufnahme nur teilweise gerettet'); return Object.assign(t, { teil: true, grund: 'teil', bytes: e.bytes, groesse: e.groesse, ursprung: code || null }); };
+      halt(); if ((await this.status()).laeuft) { hinweis('stopp'); halt(); await this.stopp(); halt();
+        if ((await this.status()).laeuft) { await new Promise(r => setTimeout(r, 500)); halt(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); } }
+      halt(); const alt = await this.aufnahmen(); erg.alt = alt.length;
       for (const a of alt) {
-        const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
+        halt();
+        if (typeof o.verworfen === 'function' && o.verworfen(a)) { try { await weg(a); if (typeof o.nachVerworfen === 'function') o.nachVerworfen(a); } catch (x) { if (x && x.code === -12) throw x; } continue; }
+        hinweis('sichern'); const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
         let eigen = false; if (typeof o.eigen === 'function') { try { eigen = !!o.eigen(a); } catch (_) { eigen = true; } }
         if (eigen) {
-          const e = await this.ernte(a, fs);
-          const gut = await ja(sichern, e);
-          if (e.vollstaendig === false || !gut) { const f = new Fehler(-7, 'Eigene Aufnahme nicht vollständig gesichert, bleibt im Gurt'); f.gesichert = gut; throw f; }
-          await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; continue;
+          const { e, fehler } = await this.ernteEigen(a, fs); halt();
+          if (e && e.vollstaendig === true && await ja(sichern, e)) { await weg(a); erg.gerettet++; continue; }
+          const roh = !!e && await ja(o.sichernRoh || sichern, e);
+          const f = new Fehler(-7, 'Eigene Aufnahme nicht vollständig gesichert, bleibt im Gurt'); f.gesichert = roh; f.ursache = fehler; f.bytes = e ? e.bytes : 0; throw f;
         }
-        let e = null, f = null; try { e = await this.ernteBis(ende, a, fs); } catch (x) { f = x; }
+        let e = null, f = null; try { e = await this.ernteBis(ende, a, fs); } catch (x) { f = x; } halt();
         if (e) {
           if (!(await ja(sichern, e))) { erg.behalten++; continue; }
-          if (e.vollstaendig === false) { const t = new Fehler(-9, 'Alte Gurtaufnahme nur teilweise gerettet'); Object.assign(t, { teil: true, bytes: e.bytes, groesse: e.groesse });
-            if (!(await vermerken(a, t))) { erg.behalten++; continue; }
-            await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.teilweise++; continue; }
-          await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; continue;
+          if (e.vollstaendig !== true) { if (!(await vermerken(a, teil(e)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
+          await weg(a); erg.gerettet++; continue;
         }
-        if (!(f && (f.code === -5 || (f.code === 106 && o.gekoppelt === true)))) throw f;
+        const b = f && f.besteLesung, gesichert = !!b && await ja(sichern, b);
+        if (!(f && (f.code === -5 || (f.code === 106 && o.gekoppelt === true)))) { if (f) f.teilGesichert = gesichert; throw f; }
+        if (b) { if (!gesichert || !(await vermerken(a, teil(b, f.code)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
+        f.grund = f.code === -5 ? 'frist' : 'fremd';
         if (!(await vermerken(a, f))) throw f;
-        await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.verloren++;
+        await weg(a); erg.verloren++; erg.grund = f.grund;
       }
       return erg;
     }

@@ -15,7 +15,7 @@
     mitlesen() { return !!(global.BluetoothDevice && 'watchAdvertisements' in BluetoothDevice.prototype); },
     en() { return typeof Sprache !== 'undefined' && Sprache.cur === 'en'; },
     _laden() { const l = (State.settings && State.settings.stall) || []; for (const e of l) if (!this.plaetze[e.hid]) this.plaetze[e.hid] = Object.assign({ verlauf: [], zustand: 'laeuft' }, e); },
-    async _merken() { State.settings.stall = Object.values(this.plaetze).filter(p => p.zustand === 'laeuft' || p.zustand === 'fehler').map(p => ({ hid: p.hid, kennung: p.kennung, startMs: p.startMs, gurt: p.gurt })); await State.saveSettings(); },
+    async _merken() { State.settings.stall = Object.values(this.plaetze).filter(p => p.zustand === 'laeuft' || p.zustand === 'startet' || p.zustand === 'fehler').map(p => ({ hid: p.hid, kennung: p.kennung, startMs: p.startMs, gurt: p.gurt })); await State.saveSettings(); },
     _hf(e) { const m = e.manufacturerData && e.manufacturerData.get(POLAR); if (!m || !m.byteLength) return null; const v = m.getUint8(m.byteLength - 1); return v >= 15 && v <= 250 ? v : null; },
     _beobachten(p) {
       const dev = p.dev; if (!dev || dev._stall) return; dev._stall = true;
@@ -27,7 +27,7 @@
     async starten(hid) {
       const h = State.horses.find(x => x.id === hid); if (!h) return; const en = this.en();
       if (!(navigator.bluetooth && await navigator.bluetooth.getAvailability().catch(() => false))) { Toast.show(en ? 'This device has no Bluetooth in the browser. Use Chrome or Edge on a PC or Android.' : 'Dieses Gerät hat im Browser kein Bluetooth. Chrome oder Edge am PC oder auf Android verwenden.', 'warn'); return; }
-      const p = this.plaetze[hid] = Object.assign(this.plaetze[hid] || { verlauf: [] }, { hid, zustand: 'verbindet', text: '' }); this._neu();
+      const p = this.plaetze[hid] = Object.assign(this.plaetze[hid] || { verlauf: [] }, { hid, zustand: 'verbindet', text: '' }); this._neu(); let verlust = () => { };
       try {
         const dev = await navigator.bluetooth.requestDevice({ filters: h.gurt ? [{ name: h.gurt }] : [{ services: ['heart_rate'] }], optionalServices: ['heart_rate', 'battery_service', H10Speicher.UUID.dienst], optionalManufacturerData: [POLAR] });
         p.dev = dev; p.gurt = dev.name;
@@ -41,19 +41,21 @@
            dauerhaftem Vermerk; jeder andere Fehler bricht den Start ab und lässt den Gurt unverändert */
         /* 13.12.2026 Rat A1213-133722: eigene Aufnahmen (A6) nie unter Frist und nie fristbedingt löschen; Teilrettung (A7) gemeldet;
            106 erst nach bestätigter Kopplung als fremd (A14); der Verlust steht sofort am Platz, auch wenn der Start danach scheitert (A13) */
-        let fsT = 0; const opt = {
-          eigen: a => RehaLive.istEigen((a.ordner || '').replace(/\//g, '')),
-          fortschritt: (a, n) => { if (Date.now() - fsT < 200) return; fsT = Date.now(); p.text = (en ? 'Saving an older recording … ' : 'Ältere Aufnahme wird gesichert … ') + (a.groesse ? Math.min(99, Math.round(n / a.groesse * 100)) + ' %' : ''); this._neu(); },
-          vermerken: async (a, f) => { try { Diagnose.notiz(f.teil ? 'gurt-teilrettung' : f.code === -5 ? 'gurt-rettungsfrist' : 'gurt-fremdaufnahme', { ordner: a.ordner, groesse: a.groesse || null, quelle: 'stall' }); } catch (_) { }
-            return RehaLive.verlustVermerken(a, f.teil ? { grund: 'teil', teil: true, bytes: f.bytes, groesse: f.groesse } : { grund: f.code === -5 ? 'frist' : 'fremd' }); } };
-        const sichern = typeof RehaLive !== 'undefined' ? (e => RehaLive.fundSichern(e)) : null;
+        /* 13.12.2026 Rat A1213-140251: derselbe Gurtkern wie die Reha-Visite (RehaLive.gurtOpt). opt lebt über die Wiederholung nach
+           der Kopplung (gleiche Grenze opt.ende, gleiche Bilanz opt.erg); die Verlustzeile kommt aus opt.erg, auch wenn danach ein Fehler kommt. */
+        let fsT = 0; const opt = RehaLive.gurtOpt({ quelle: 'stall',
+          fortschritt: (a, n) => { if (Date.now() - fsT < 200) return; fsT = Date.now(); p.text = (en ? 'Saving an older recording … ' : 'Ältere Aufnahme wird gesichert … ') + (a.groesse ? Math.min(99, Math.round(n / a.groesse * 100)) + ' %' : ''); this._neu(); } });
+        verlust = () => { const f = opt.erg || {}; p.verlust = f.verloren ? (en ? 'Old recording not rescued' : 'Alte Aufnahme nicht gerettet') : f.teilweise ? (en ? 'Old recording only partly rescued' : 'Alte Aufnahme nur teilweise gerettet') : ''; };
+        const sichern = e => RehaLive.fundSichern(e);
         let frei; try { frei = await c.platzFrei(sichern, opt); }
-        catch (f) { if (!(f && f.code === 106)) throw f; p.text = en ? 'Pairing the strap: please confirm the system dialog' : 'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'; this._neu();
-          await c.koppeln(); frei = await c.platzFrei(sichern, Object.assign({}, opt, { gekoppelt: true })); }
-        p.verlust = frei.verloren ? (en ? 'Old recording not rescued' : 'Alte Aufnahme nicht gerettet') : frei.teilweise ? (en ? 'Old recording only partly rescued' : 'Alte Aufnahme nur teilweise gerettet') : '';
-        p.text = p.verlust; this._neu();
+        catch (f) { if (!(f && f.code === 106)) throw f; verlust(); p.text = en ? 'Pairing the strap: please confirm the system dialog' : 'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'; this._neu();
+          await c.koppeln(); opt.gekoppelt = true; frei = await c.platzFrei(sichern, opt); }
+        verlust(); p.text = p.verlust; this._neu();
         if (frei.behalten) throw new Error(en ? 'an older recording in the strap could not be saved, strap left unchanged' : 'Ältere Aufnahme im Gurt nicht sicherbar, Gurt unverändert');
-        p.startMs = Date.now(); p.kennung = H10Speicher.kennung(p.startMs, hid);
+        /* Rat A1213-140251 (Astra A08): Kennung VOR dem Startbefehl dauerhaft festhalten (Gerät und Stationsliste), gegenlesen */
+        const k0 = H10Speicher.kennung(Date.now(), hid);
+        if (!RehaLive.eigenMerken(k0)) throw new Error(en ? 'recording ID could not be stored, strap left unchanged' : 'Kennung nicht speicherbar, Gurt unverändert');
+        p.startMs = H10Speicher.kennungLesen(k0).startMs; p.kennung = k0; p.zustand = 'startet'; await this._merken();
         await c.start(p.kennung);
         const st2 = await c.status(); if (!st2.laeuft) throw new Error(en ? 'strap did not start recording' : 'Gurt hat die Aufnahme nicht gestartet');
         p.zustand = 'laeuft'; p.text = p.verlust ? p.verlust + (en ? ', H10 is recording' : ', H10 läuft') : ''; await this._merken();
@@ -61,7 +63,7 @@
         else { const hr = await (await g.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
           hr.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value, f = v.getUint8(0); this._wert(p, (f & 1) ? v.getUint16(1, true) : v.getUint8(1), null); }); await hr.startNotifications(); p.verbunden = true; }
         Toast.show((en ? 'Recording in the strap: ' : 'Aufnahme im Gurt läuft: ') + h.name, 'ok');
-      } catch (e) { p.zustand = p.kennung ? 'laeuft' : 'fehler'; p.text = (p.verlust ? p.verlust + '. ' : '') + (en ? 'Not started: ' : 'Nicht gestartet: ') + ((e && e.message) || e); if (!p.kennung) delete this.plaetze[hid]; Toast.show(p.text, 'warn'); }
+      } catch (e) { try { verlust(); } catch (_) { } p.zustand = p.kennung ? 'laeuft' : 'fehler'; p.text = (p.verlust ? p.verlust + '. ' : '') + (en ? 'Not started: ' : 'Nicht gestartet: ') + ((e && e.message) || e); if (!p.kennung) delete this.plaetze[hid]; Toast.show(p.text, 'warn'); }
       this._neu();
     },
     /* Morgens: auslesen → Akte → bitgleich gegenlesen → erst dann im Gurt löschen */
