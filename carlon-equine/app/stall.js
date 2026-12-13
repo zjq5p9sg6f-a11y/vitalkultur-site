@@ -37,7 +37,11 @@
         try { await c.sitzungAuf(); } catch (_) { }
         /* 09.12.2026 Weber-Regel (Jan): alte Aufnahmen höchstens 30 s retten, dann trotzdem löschen und starten; eine fremde
            Aufnahme (z. B. Aquatrainer) blockiert den Platz damit nie mehr (Equine-Befunde 3 und 4). */
-        const frei = await c.platzFrei(e => typeof RehaLive !== 'undefined' ? RehaLive.fundSichern(e) : false);
+        /* 13.12.2026 Rat A1213-132627 (A1–A3): löschen nur nach bitgleicher Sicherung oder, bei Fristablauf/fremder Aufnahme, nach
+           dauerhaftem Vermerk; jeder andere Fehler bricht den Start ab und lässt den Gurt unverändert */
+        const frei = await c.platzFrei(typeof RehaLive !== 'undefined' ? (e => RehaLive.fundSichern(e)) : null, {
+          vermerken: async (a, f) => { try { Diagnose.notiz(f.code === -5 ? 'gurt-rettungsfrist' : 'gurt-fremdaufnahme', { ordner: a.ordner, groesse: a.groesse || null, quelle: 'stall' }); } catch (_) { } return RehaLive.verlustVermerken(a); } });
+        if (frei.behalten) throw new Error(en ? 'an older recording in the strap could not be saved, strap left unchanged' : 'Ältere Aufnahme im Gurt nicht sicherbar, Gurt unverändert');
         p.startMs = Date.now(); p.kennung = H10Speicher.kennung(p.startMs, hid);
         await c.start(p.kennung);
         const st2 = await c.status(); if (!st2.laeuft) throw new Error(en ? 'strap did not start recording' : 'Gurt hat die Aufnahme nicht gestartet');

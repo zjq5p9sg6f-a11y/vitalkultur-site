@@ -3859,18 +3859,20 @@ const RehaLive={
       const alt=await sp.client.aufnahmen(); if(weg()) return; const rettBis=this._rettBis||(Date.now()+30000); /* 13.12.2026 Weber-Regel (Jan 09.12.): alte Aufnahmen zusammen höchstens 30 s retten, dann löschen und starten */ /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
       for(const a of alt){ if(weg()) return; const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
         this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
-        try{ e=await sp.client.ernteBis(rettBis,a,n=>{ if(weg()) return; this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); }); }
+        const eigen=ak===this.kennung||(()=>{ try{ return !!(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[ak]; }catch(_){ return false; } })(); /* 13.12.2026 Rat A1213-132627 A7: die EIGENE Aufnahme (Kennung dieser Sitzung oder Entwurf im Browser) nie unter Frist lesen, nie fristbedingt löschen */
+        const fs=n=>{ if(weg()) return; this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); };
+        try{ e=eigen?await sp.client.ernte(a,fs):await sp.client.ernteBis(rettBis,a,fs); }
         catch(f){ if(weg()) return;
           /* 11.12.2026 (Kundentermin 08.12.; Jan 09.12.: „retten versuchen, sonst löschen und starten, ohne Rückfrage, eine Zeile“):
              Ab H10-Firmware 4 liest nur das Gerät, das die Aufnahme gestartet hat (Polar SDK #778), alle anderen bekommen 106.
              Nach der Kopplung ist 106 beim Lesen also eine fremde Aufnahme, kein Kopplungsfehler. Lässt sie sich löschen, war
              die Kopplung in Ordnung: löschen, eigene Aufnahme starten, eine Zeile. Wirft auch das Löschen 106, ist der Gurt
              wirklich nicht gekoppelt (alter Weg). Andere Fehler (103 usw.) werden nie mit Löschen beantwortet. */
-          const frist=!!(f&&f.code===-3); if(!(frist||(gekoppelt&&f&&f.code===106))) throw f;
+          const frist=!!(f&&f.code===-5); if(!(frist||(gekoppelt&&f&&f.code===106))) throw f;
           /* 11.12.2026 (Review A1, Zweitleser Runde 3): Verlust VOR dem Löschen dauerhaft vermerkt (Gerät und Prüfprotokoll),
              Hinweis „Gurt läuft“ erst nach erfolgreichem Start, sonst der kurze Hinweis in spAus */
           try{ Diagnose.notiz(frist?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); }catch(_){ }
-          let vermerkt=false; try{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); vermerkt=true; }catch(_){ }
+          const vermerkt=await RehaLive.verlustVermerken(a);
           if(!vermerkt) throw f; /* Zweitleser Runde 5: ohne dauerhaften Vermerk nicht löschen, dann nur live */
           if(weg()) return; await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
           sp.fremdKurz=frist?(this.en()?'Old strap recording not saved (reading took too long)':'Alte Gurtaufnahme nicht gerettet (Lesen dauerte zu lange)'):(this.en()?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)');
@@ -3897,7 +3899,10 @@ const RehaLive={
      true erst, wenn der Datensatz aus der Datenbank gelesen bitgleich ist (dann darf der Gurt löschen). */
   /* 09.12.2026 (Equine-Befund 1): Unlesbares oder Unvollständiges nie still als „gesichert“ melden. Rohbytes in settings/gurtRoh,
      bitgleich gegengelesen; true nur dann. Eine leere Datei (0 Byte) hat nichts zu verlieren. */
-  async rohSichern(e,grund){ if(!e.roh||!e.roh.length) return !e.bytes; const id='gurtRoh', roh=Array.from(e.roh);
+  /* Verlust einer alten Gurtaufnahme dauerhaft vermerken (Gerät), true nur nach erfolgreichem Schreiben. Auch für den Stationsmonitor. */
+  async verlustVermerken(a){ try{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); const z=await DB.get('settings','gurtVerloren'); return !!(z&&z.liste&&z.liste.some(x=>x&&x.ordner===a.ordner)); }catch(_){ return false; } },
+  /* 13.12.2026 Rat A1213-132627 (Astra A5): „nichts zu verlieren“ nur, wenn weder Bytes kamen noch der Gurt eine Größe meldet */
+  async rohSichern(e,grund){ if(!e.roh||!e.roh.length) return !e.bytes&&!e.groesse; const id='gurtRoh', roh=Array.from(e.roh);
     const d=(await DB.get('settings',id))||{id,liste:[]}; const gleichR=x=>x.pfad===e.pfad&&x.bytes===roh.length;
     if(!d.liste.some(gleichR)) d.liste.push({pfad:e.pfad,ordner:e.ordner,grund,bytes:roh.length,groesse:e.groesse||0,luecken:e.luecken||0,roh,gefunden:new Date().toISOString()});
     await DB.put('settings',d); const z=await DB.get('settings',id), x=z&&z.liste.find(gleichR); return !!x&&x.roh.length===roh.length&&x.roh.every((b,i)=>b===roh[i]); },

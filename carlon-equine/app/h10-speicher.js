@@ -104,7 +104,7 @@
     }
     trennen() { try { this.mtu && this.mtu.removeEventListener('characteristicvaluechanged', this._ein); } catch (_) { } this._abbruch(new Fehler(-1, 'Verbindung getrennt')); }
     _empfang(d) {
-      const w = this._w; if (!w || !d.length) return;            // nichts erwartet → verspätete Rahmen verwerfen
+      const w = this._w; if (!w || !d.length) { if (d.length) this._spaet = Date.now(); return; } // nichts erwartet → verspätete Rahmen verwerfen (Zeit merken für die Ruhephase)
       const st = (d[0] & 0x06) >> 1;
       if (st === 0) return this._fertig(d.length >= 3 ? d[1] | (d[2] << 8) : 0);
       /* 09.12.2026 (Equine-Befund 2): Rahmenfolge mitzählen. Kopf seq 0..15; nach einem Fensterende (status 1) zählt die Folge neu,
@@ -120,10 +120,13 @@
       if (code) return w.nein(new Fehler(code, FEHLERTEXT[code]));
       const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } out.luecken = w.luecken || 0; w.ja(out);
     }
-    _abbruch(f) { const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); w.nein(f); }
+    _abbruch(f) { const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); this._ruhe = Date.now(); w.nein(f); }
+    /** 13.12.2026 (Rat A1213-132627, A4/A5): Nach einem Abbruch kann der H10 weiter senden. Vor dem nächsten Befehl warten, bis
+        1,5 s lang kein verspäteter Rahmen kam (höchstens 8 s), damit alte Rahmen nie in eine neue Antwort geraten. */
+    async _still() { const t0 = this._ruhe; while (Date.now() - Math.max(t0, this._spaet || 0) < 1500 && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 250)); this._ruhe = 0; }
     /** Seriell: eine Operation nach der anderen (wie die Task-Kette im App-Client) */
     _senden(nutz, fristMs, fortschritt) {
-      const lauf = () => new Promise((ja, nein) => {
+      const lauf = async () => { if (this._ruhe) await this._still(); return new Promise((ja, nein) => {
         this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null };
         this._w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung')), this._w.fristMs);
         (async () => {
@@ -136,7 +139,7 @@
             await this.mtu.writeValueWithResponse(new Uint8Array([((seq & 0x0f) << 4) | (st << 1) | (seq > 0 ? 1 : 0), ...nutz.slice(off, ende)]));
             off = ende; seq++; } while (off < nutz.length);
         })().catch(e => this._abbruch(e instanceof Fehler ? e : new Fehler(-3, String(e && e.message || e))));
-      });
+      }); };
       const p = this._kette.then(lauf, lauf); this._kette = p.catch(() => {}); return p;
     }
     async status() { return status(await this._senden(query(16))); }
@@ -189,33 +192,42 @@
       return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse: a.groesse || 0, luecken,
         vollstaendig: !!a.groesse && roh.length === a.groesse && !luecken, roh: Uint8Array.from(roh) }, inhalt);
     }
-    /** 13.12.2026: ernte mit Rettungsfrist bisMs (Zeitpunkt). Läuft sie ab, wird die hängende Operation abgebrochen und
-        Fehler -3 geworfen; der Aufrufer vermerkt den Verlust dauerhaft, löscht und startet (Weber-Regel). */
+    /** 13.12.2026 Weber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“) mit Rat A1213-132627:
+        Die Frist bisMs schneidet nur STILLSTAND ab: solange Bytes fließen (letzter Fortschritt < 3 s), wird weitergelesen, damit
+        eine lange Aufnahme nie wegen der Frist verloren geht. Mindestens ein echter Versuch von 8 s. Zeitüberschreitung (-2) und
+        unvollständige Lesung werden innerhalb der Frist neu gelesen (höchstens 3 Lesungen), die beste Lesung zählt.
+        Ablauf ohne jede Lesung → Fehler -5 („Rettungsfrist abgelaufen“). Andere Fehler (103, 106 …) gehen unverändert hoch. */
     async ernteBis(bisMs, a, fortschritt) {
-      const rest = bisMs - Date.now(); if (rest <= 0) throw new Fehler(-3, 'Rettungsfrist abgelaufen');
-      let t; const grenze = new Promise((_, nein) => { t = setTimeout(() => { this._abbruch(new Fehler(-3, 'Rettungsfrist abgelaufen')); nein(new Fehler(-3, 'Rettungsfrist abgelaufen')); }, rest); });
-      grenze.catch(() => { });
-      /* Zeitüberschreitung (-2) innerhalb der Frist: sofort neu lesen statt in die 15-s-Wiederholung der Sitzung */
-      try { for (;;) { try { return await Promise.race([this.ernte(a, fortschritt), grenze]); } catch (f) { if (!(f && f.code === -2) || bisMs - Date.now() <= 0) throw f; } } } finally { clearTimeout(t); }
+      bisMs = Math.max(bisMs, Date.now() + 8000); let letzt = Date.now(), best = null, fehler = null;
+      const fs = n => { letzt = Date.now(); if (fortschritt) try { fortschritt(n); } catch (_) { } };
+      const frei = () => Date.now() < bisMs || Date.now() - letzt < 3000;
+      for (let n = 0; n < 3; n++) {
+        let t; const grenze = new Promise((_, nein) => { t = setInterval(() => { if (!frei()) { const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); this._abbruch(f); nein(f); } }, 500); });
+        grenze.catch(() => { });
+        try { const e = await Promise.race([this.ernte(a, fs), grenze]); if (e.vollstaendig !== false) return e; if (!best || e.bytes > best.bytes) best = e; }
+        catch (f) { fehler = f; if (!(f && (f.code === -2 || f.code === -5))) throw f; }
+        finally { clearInterval(t); }
+        if (!frei() || (fehler && fehler.code === -5)) break;
+      }
+      if (best) return best;
+      throw (fehler && fehler.code === -5) ? fehler : new Fehler(-5, 'Rettungsfrist abgelaufen');
     }
-    /** Weber-Regel (Jan 09.12.2026, wie Equine lot/robust): Der H10 hat EINEN Aufnahmeplatz. Alte Aufnahmen höchstens fristMs
-        (Standard 30 s, für alle zusammen) retten: ernten → sichern(e) (true nur, wenn bitgleich gegengelesen) → dann löschen.
-        Reicht die Zeit nicht oder scheitert die Rettung, wird trotzdem gelöscht, damit der neue Start nie blockiert.
-        Rückgabe { alt, gerettet, verloren, geloescht: [ordner …] }; verloren > 0 → Aufrufer zeigt „Alte Aufnahme nicht gerettet, H10 läuft“. */
+    /** Weber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 (A1–A3): Der H10 hat EINEN Aufnahmeplatz.
+        Je alte Aufnahme: ernteBis → sichern(e) (true nur, wenn bitgleich gegengelesen) → löschen. Scheitert die Sicherung, bleibt die
+        Aufnahme im Gurt (behalten). Läuft die Frist ohne Lesung ab (-5) oder ist sie fremd (106), wird nur nach dauerhaftem Vermerk
+        vermerken(a, f) === true gelöscht. Jeder andere Fehler geht hoch, ohne zu löschen. Ohne sichern-Funktion wird nichts gelöscht. */
     async platzFrei(sichern, opt) {
-      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, verloren: 0, geloescht: [] };
+      if (typeof sichern !== 'function') throw new Fehler(-4, 'Keine Sicherung verfügbar, Gurt bleibt unverändert');
+      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, verloren: 0, behalten: 0, geloescht: [] };
       try { const st = await this.status(); if (st.laeuft) await this.stopp(); } catch (_) { }
       const alt = await this.aufnahmen(); erg.alt = alt.length;
       for (const a of alt) {
-        let gut = false; const rest = ende - Date.now();
-        if (rest > 0) {
-          let t; const grenze = new Promise((_, nein) => { t = setTimeout(() => { this._abbruch(new Fehler(-3, 'Rettungsfrist abgelaufen')); nein(new Fehler(-3, 'Rettungsfrist abgelaufen')); }, rest); });
-          grenze.catch(() => { });
-          try { const e = await Promise.race([this.ernte(a, o.fortschritt && (n => o.fortschritt(a, n))), grenze]); gut = !!(await Promise.race([Promise.resolve(sichern(e)), grenze])); }
-          catch (_) { } finally { clearTimeout(t); }
-        }
-        if (gut) erg.gerettet++; else erg.verloren++;
-        await this.loeschen(a.ordner); erg.geloescht.push(a.ordner);
+        let e = null, f = null; try { e = await this.ernteBis(ende, a, o.fortschritt && (n => o.fortschritt(a, n))); } catch (x) { f = x; }
+        if (e) { let gut = false; try { gut = (await sichern(e)) === true; } catch (_) { }
+          if (gut) { await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; } else erg.behalten++; continue; }
+        let vermerkt = false; if (f && (f.code === -5 || f.code === 106) && typeof o.vermerken === 'function') try { vermerkt = (await o.vermerken(a, f)) === true; } catch (_) { }
+        if (!vermerkt) throw f;
+        await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.verloren++;
       }
       return erg;
     }
