@@ -3017,13 +3017,79 @@ const RehaMassnahmen={
   bericht(h,kopf,von){ const en=this.en(), L=this.liste(h).filter(m=>!von||m.datum>=String(von).slice(0,10)); if(!L.length) return '';
     return `${kopf(en?'Further treatments (not measured)':'Weitere Maßnahmen (ohne Messung)')}<table class="rh-tab"><thead><tr><th>${en?'Date':'Datum'}</th><th>${en?'Treatment':'Anwendung'}</th><th>${en?'Detail':'Angabe'}</th><th>${en?'Duration':'Dauer'}</th><th>${en?'Note':'Notiz'}</th></tr></thead><tbody>${L.map(m=>`<tr><td>${fmtDate(m.datum)}</td><td>${esc(this.name(m.art))}</td><td>${esc(m.detail||'–')}</td><td>${m.dauerMin?esc(m.dauerMin)+' min':'–'}</td><td>${esc(m.notiz||'')}</td></tr>`).join('')}</tbody></table><div class="rh-mini">${en?`${L.length} treatment${L.length===1?'':'s'} entered by the practice, without heart rate recording. They complete the record of what was done; they are not part of the measured trends.`:`${L.length} von der Praxis eingetragene Maßnahme${L.length===1?'':'n'}, ohne Herzfrequenz-Aufnahme. Sie vervollständigen, was gemacht wurde; in die gemessenen Verläufe gehen sie nicht ein.`}</div>`; },
 };
+/* EIGENE GERÄTE (13.12.2026, Jan: „frei anlegen, braucht man auf jeden Fall, sonst kriegen wir zu viele Rückfragen“).
+   Der Betrieb legt Geräte mit Namen, bis zu 6 Einstellungen (Zahl mit Einheit und Bereich, Auswahl, Ja/Nein) selbst an.
+   Ablage: State.settings.eigeneGeraete (geht mit Sicherung und Abgleich mit). Prüfung und Katalog: RehaKern.eigenesGeraet.
+   Jede Logmarke trägt die Definition als Schnappschuss (RehaLive.stufe), Berichte bleiben auch beim Empfänger lesbar. */
+const EigeneGeraete={
+  en(){ return typeof Sprache!=='undefined'&&Sprache.cur==='en'; },
+  liste(){ return (State.settings&&State.settings.eigeneGeraete)||[]; },
+  anwenden(){ try{ const keys=RehaKern.eigeneRegistrieren(this.liste()), basis=RehaLive.LISTE.filter(k=>!String(k).startsWith('eigen_')), i=basis.indexOf('sonstiges');
+      RehaLive.LISTE=i<0?basis.concat(keys):basis.slice(0,i).concat(keys,basis.slice(i)); for(const k of keys) RehaLive.START[k]=RehaKern.eigenStart(k); }catch(_){ } },
+  _leer(){ return {name:'',last:false,felder:[]}; },
+  neu(hid){ this._hid=hid||null; this._e=this._leer(); this._fehler=[]; this.zeichnen(); },
+  bearbeiten(id,hid){ const d=this.liste().find(x=>x.id===id); if(!d) return; this._hid=hid||null; this._e=JSON.parse(JSON.stringify(d)); this._fehler=[]; this.zeichnen(); },
+  _lesen(){ const w=s=>{ const n=document.querySelector(s); return n?n.value:''; }, e=this._e; if(!e) return;
+    e.name=w('#egName'); const l=document.querySelector('#egLast'); e.last=!!(l&&l.checked);
+    e.felder=e.felder.map((f,i)=>{ const g=k=>w(`[data-eg="${i}:${k}"]`), o={...f,name:g('name'),art:g('art')||f.art};
+      if(o.art==='zahl'){ const z=k=>{ const v=String(g(k)).replace(',','.').trim(); return v===''?NaN:+v; }; Object.assign(o,{einheit:g('einheit'),min:z('min'),max:z('max'),schritt:z('schritt')}); delete o.optionen; }
+      else if(o.art==='liste'){ o.optionen=String(g('optionen')).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean); ['einheit','min','max','schritt'].forEach(k=>delete o[k]); }
+      else ['einheit','min','max','schritt','optionen'].forEach(k=>delete o[k]);
+      return o; }); },
+  feldDazu(art){ this._lesen(); if(this._e.felder.length>=6) return; this._e.felder.push(art==='zahl'?{name:'',art,einheit:'',min:1,max:10,schritt:1}:art==='liste'?{name:'',art,optionen:[]}:{name:'',art}); this.zeichnen(); },
+  feldWeg(i){ this._lesen(); this._e.felder.splice(i,1); this.zeichnen(); },
+  feldHoch(i){ this._lesen(); if(i<1) return; const f=this._e.felder; [f[i-1],f[i]]=[f[i],f[i-1]]; this.zeichnen(); },
+  _text(c){ const en=this.en(), t={name:en?'Please enter a name.':'Bitte einen Namen eingeben.','felder>6':en?'At most 6 settings.':'Höchstens 6 Einstellungen.',
+      bereich:en?'“from” must be smaller than “to”.':'„von“ muss kleiner als „bis“ sein.',schritt:en?'Step must be greater than 0 and fit into the range.':'Schritt muss größer als 0 sein und in den Bereich passen.',
+      optionen:en?'Enter 2 to 12 different options, separated by commas.':'2 bis 12 verschiedene Auswahlpunkte eingeben, mit Komma getrennt.',doppelt:en?'Each setting needs its own name.':'Jede Einstellung braucht einen eigenen Namen.',art:en?'Unknown type.':'Unbekannte Art.'};
+    const m=String(c).match(/^feld(\d+):(.+)$/); if(m) return `${en?'Setting':'Einstellung'} ${m[1]}: ${m[2]==='name'?(en?'name missing.':'Name fehlt.'):(t[m[2]]||m[2])}`; return t[c]||c; },
+  zeichnen(){ const en=this.en(), e=this._e, art={zahl:en?'Number':'Zahl',liste:en?'Choice':'Auswahl',janein:en?'Yes/No':'Ja/Nein'};
+    const feld=(f,i)=>{ const q=k=>`data-eg="${i}:${k}"`, v=x=>esc(x==null||(typeof x==='number'&&!isFinite(x))?'':String(x));
+      const mehr=f.art==='zahl'?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px">
+          <label class="eg-k">${en?'Unit':'Einheit'}<input ${q('einheit')} value="${v(f.einheit)}" maxlength="12" placeholder="${en?'e.g. %, Hz, level':'z. B. %, Hz, Stufe'}"></label>
+          <label class="eg-k">${en?'from':'von'}<input ${q('min')} inputmode="decimal" value="${v(f.min)}"></label>
+          <label class="eg-k">${en?'to':'bis'}<input ${q('max')} inputmode="decimal" value="${v(f.max)}"></label>
+          <label class="eg-k">${en?'Step':'Schritt'}<input ${q('schritt')} inputmode="decimal" value="${v(f.schritt)}"></label></div>`
+        :f.art==='liste'?`<label class="eg-k" style="margin-top:6px">${en?'Options, separated by commas':'Auswahlpunkte, mit Komma getrennt'}<input ${q('optionen')} value="${v((f.optionen||[]).join(', '))}" placeholder="${en?'e.g. Program 1, Program 2, Wound':'z. B. Programm 1, Programm 2, Wunde'}"></label>`:'';
+      return `<div style="border:1px solid var(--border-subtle);border-radius:10px;padding:10px;margin-bottom:8px">
+        <div style="display:flex;gap:6px;align-items:end"><label class="eg-k" style="flex:1">${art[f.art]} · ${en?'name':'Name'}<input ${q('name')} value="${v(f.name)}" maxlength="40" placeholder="${en?'e.g. Intensity':'z. B. Intensität'}"></label>
+          <input type="hidden" ${q('art')} value="${f.art}">
+          ${i?`<button class="btn ghost" style="min-height:36px" onclick="EigeneGeraete.feldHoch(${i})" aria-label="${en?'Move up':'Nach oben'}">↑</button>`:''}
+          <button class="btn ghost" style="min-height:36px" onclick="EigeneGeraete.feldWeg(${i})" aria-label="${en?'Remove setting':'Einstellung entfernen'}">✕</button></div>${mehr}</div>`; };
+    const alt=e.id&&this.liste().some(x=>x.id===e.id);
+    UI.modal(`<style>.eg-k{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-secondary)}.eg-k input{font-size:15px;padding:8px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--bg-elev,transparent);color:inherit}</style>
+      <div class="modal-head"><button class="closex" onclick="UI.closeModal()" aria-label="${en?'Close':'Schließen'}">${IC.x}</button><h3>${alt?(en?'Edit own equipment':'Eigenes Gerät bearbeiten'):(en?'Add own equipment':'Eigenes Gerät anlegen')}</h3></div>
+      <div class="modal-body">
+        <p style="color:var(--text-secondary);font-size:13.5px;margin:0 0 12px;line-height:1.5">${en?'For equipment Visite does not list yet. Settings you add here appear as buttons during recording; sessions are compared week to week only at identical settings.':'Für Geräte, die Visite noch nicht kennt. Die Einstellungen erscheinen bei der Aufnahme als Tasten; verglichen werden Einheiten über die Wochen nur bei gleicher Einstellung.'}</p>
+        <label class="eg-k">${en?'Name of the equipment':'Name des Geräts'}<input id="egName" value="${esc(e.name||'')}" maxlength="60" placeholder="${en?'e.g. magnetic field blanket, cold therapy boots':'z. B. Magnetfelddecke, Kältegamaschen'}"></label>
+        <label style="display:flex;gap:8px;align-items:center;margin:10px 0 14px;font-size:14px"><input type="checkbox" id="egLast" ${e.last?'checked':''}> ${en?'The horse moves on or with it (like a treadmill or walker)':'Das Pferd bewegt sich darauf oder damit (wie Laufband oder Führanlage)'}</label>
+        <div style="font-weight:600;margin-bottom:6px">${en?'Settings':'Einstellungen'} (${e.felder.length}/6)</div>
+        ${e.felder.map(feld).join('')||`<p style="color:var(--text-dim);font-size:13px;margin:0 0 8px">${en?'No settings: only name and duration are recorded.':'Ohne Einstellungen werden nur Name und Dauer festgehalten.'}</p>`}
+        ${e.felder.length<6?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px">${['zahl','liste','janein'].map(a=>`<button class="btn ghost" style="font-size:13px" onclick="EigeneGeraete.feldDazu('${a}')">+ ${art[a]}</button>`).join('')}</div>`:''}
+        ${this._fehler.length?`<div role="alert" style="color:var(--red,#e5484d);font-size:13.5px;margin:0 0 10px">${this._fehler.map(c=>esc(this._text(c))).join('<br>')}</div>`:''}
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap">
+          ${alt?`<button class="btn ghost" onclick="EigeneGeraete.entfernen('${e.id}')">${en?'Remove from list':'Aus der Liste nehmen'}</button>`:'<span></span>'}
+          <button class="btn primary" onclick="EigeneGeraete.speichern()">${en?'Save':'Speichern'}</button></div>
+      </div>`); },
+  async speichern(){ this._lesen(); const p=RehaKern.eigenesGeraet(this._e); if(!p.ok){ this._fehler=p.fehler; this.zeichnen(); return; }
+    const l=this.liste().filter(x=>x.id!==p.def.id); if(l.length>=30&&!this.liste().some(x=>x.id===p.def.id)){ this._fehler=[this.en()?'At most 30 own devices.':'Höchstens 30 eigene Geräte.']; this.zeichnen(); return; }
+    const i=this.liste().findIndex(x=>x.id===p.def.id); const neu=this.liste().slice(); if(i<0) neu.push(p.def); else neu[i]=p.def;
+    State.settings.eigeneGeraete=neu; await State.saveSettings(); this.anwenden(); UI.closeModal(); Toast.show((this.en()?'Saved: ':'Gespeichert: ')+p.def.name,'ok');
+    if(this._hid) Reha.startWahl(this._hid); else if(typeof Nav!=='undefined'&&Nav.refresh) Nav.refresh(); },
+  /* Aus der Liste nehmen: frühere Einheiten bleiben lesbar (Schnappschuss je Logmarke). */
+  async entfernen(id){ const en=this.en(); if(!confirm(en?'Remove this equipment from the list? Earlier sessions stay readable.':'Gerät aus der Liste nehmen? Frühere Einheiten bleiben lesbar.')) return;
+    State.settings.eigeneGeraete=this.liste().filter(x=>x.id!==id); await State.saveSettings(); this.anwenden(); UI.closeModal(); if(this._hid) Reha.startWahl(this._hid); },
+};
 const Reha={
   /* Gerätewahl als großes Blatt (02.12.2026): ein Tipp je Gerät, zuletzt benutztes Gerät dieses Pferds zuerst. */
   startWahl(hid){ const en=Sprache.cur==='en'; let letzt=null; try{ const S=this.sitzungen(hid); if(S.length){ const l=S[S.length-1].rec.reha.log.find(m=>m.device&&m.device!=='keines'); letzt=l&&l.device; } }catch(_){ }
     const liste=RehaLive.LISTE.slice().sort((a,b)=>(b===letzt)-(a===letzt));
     UI.modal(`<div class="modal-head"><button class="closex" onclick="UI.closeModal()" aria-label="${en?'Close':'Schließen'}">${IC.x}</button><h3>${en?'Which equipment?':'An welchem Gerät?'}</h3></div>
       <div class="modal-body"><p style="color:var(--text-secondary);font-size:13.5px;margin:0 0 12px;line-height:1.5">${en?'Then select the Polar H10 in the browser dialog. Recording starts as soon as live beats arrive and the strap records in its own memory.':'Danach im Dialog des Browsers den Polar H10 wählen. Die Aufnahme beginnt, sobald Live-Schläge ankommen und der Gurt in seinem eigenen Speicher mitschreibt.'}</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${liste.map(g=>`<button class="btn ${g===letzt?'primary':''}" style="min-height:64px;font-size:15px;justify-content:center" onclick="UI.closeModal();RehaLive.starten('${hid}','${g}')">${esc(RehaKern.GERAETE[g][en?'en':'de'])}${g===letzt?`<small style="display:block;font-size:11px;opacity:.8">${en?'as last time':'wie letztes Mal'}</small>`:''}</button>`).join('')}</div></div>`); },
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px">${liste.map(g=>`<button class="btn ${g===letzt?'primary':''}" style="min-height:64px;font-size:15px;justify-content:center" onclick="UI.closeModal();RehaLive.starten('${hid}','${g}')">${esc(RehaKern.GERAETE[g][en?'en':'de'])}${g===letzt?`<small style="display:block;font-size:11px;opacity:.8">${en?'as last time':'wie letztes Mal'}</small>`:''}</button>`).join('')}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)"><span style="font-size:13px;color:var(--text-secondary)">${en?'Equipment missing?':'Gerät fehlt?'}</span>
+        <button class="btn ghost" style="font-size:13px" onclick="EigeneGeraete.neu('${hid}')">+ ${en?'Add own equipment':'Eigenes Gerät anlegen'}</button>
+        ${EigeneGeraete.liste().map(d=>`<button class="btn ghost" style="font-size:12.5px" onclick="EigeneGeraete.bearbeiten('${d.id}','${hid}')" aria-label="${esc((en?'Edit ':'Bearbeiten: ')+d.name)}">✎ ${esc(d.name)}</button>`).join('')}</div></div>`); },
   /* 20.11.2026: in der Demo NUR an den Demo-Pferden (beim Laden gemerkt) – sonst nahm eine bezahlte Fahrpraxis über den
      Demo-Schalter Reha an eigenen Pferden auf (Leistung der teureren Stufe). */
   erlaubt(hid){ if(License.can('reha')&&(typeof Nav==='undefined'||!Nav.bereiche||Nav.bereiche().reha)) return true; const s=State.settings||{}; return !!(s.isDemo && hid && (s.demoPferde||[]).includes(hid)); },
@@ -3858,7 +3924,7 @@ const RehaLive={
     if(v!=null&&Einh.imp()){ if(f==='speedKmh'){ const m=Math.round(v/1.609344*100)/100; return Einh.n(m,(Math.round(m*10)===m*10)?1:2)+' mph'; } if(f==='waterHeightCm') return Einh.cm(v); if(f==='waterTempC') return Einh.c(v); }
     if(v==null&&Einh.imp()&&['speedKmh','waterHeightCm','waterTempC'].includes(f)) return en?'not read':'nicht abgelesen';
     const d=F.schritt<1?(F.schritt<0.1?2:1):0; return v==null?(en?'not read':'nicht abgelesen'):(+v).toFixed(d).replace('.',en?'.':',')+' '+(F.einheit||''); },
-  stufe(){ if(!this.start) return; this._warnKurz(); this.log.push(Object.assign({},this.akt,{startSec:this.t(),wandSec:this.tw()})); this.entwurf(); if(navigator.vibrate) navigator.vibrate(40); this.zeichnen(); },
+  stufe(){ if(!this.start) return; this._warnKurz(); const _G=RehaKern.GERAETE[this.art]||{}; this.log.push(Object.assign({},this.akt,{startSec:this.t(),wandSec:this.tw()},_G.eigen?{eigenDef:_G.def}:{})); this.entwurf(); if(navigator.vibrate) navigator.vibrate(40); this.zeichnen(); },
   ende(){ if(!this.start) return; this._warnKurz(); this.log.push({startSec:this.t(),wandSec:this.tw(),device:'keines'}); this.entwurf(); if(navigator.vibrate) navigator.vibrate([40,40,40]); this.zeichnen(); },
   /* Hinweis, wenn die laufende Phase zu kurz für eine Auswertung war (Ruhe unter 5 min, Stufe unter 3 min) */
   _warnKurz(){ const en=this.en(), lm=this.log[this.log.length-1], tw=this.tw();
@@ -4328,6 +4394,7 @@ const State = {
     this.daylog=(await DB.all('settings')).filter(r=>r.id&&r.id.indexOf('log:')===0);
     if(typeof Backup!=='undefined') await Backup.ladeLog();
     const s=await DB.get('settings','app'); if(s) this.settings={...this.settings,...s.data};
+    try{ EigeneGeraete.anwenden(); for(const r of this.recordings) for(const m of ((r.reha&&r.reha.log)||[])) if(m&&m.eigenDef) RehaKern.geraetVon(m); }catch(_){ }   /* 13.12.: eigene Geräte + Schnappschüsse fremder Aufnahmen */
     this._licGesehen=JSON.stringify(this.settings.license||null);
     if(typeof Neuauswertung!=='undefined') Neuauswertung.alle(this.recordings);   // erst Kennwerte aus der Rohserie, dann Einstufung
     if(typeof Baseline!=='undefined') Baseline.triageAuffrischen();

@@ -108,6 +108,16 @@
   function label(m, de = true) {
     const z = (v, d) => { const t = (+v).toFixed(d); return de ? t.replace('.', ',') : t; };
     const p = [];
+    const ge = geraetVon(m);
+    if (ge && ge.eigen) {   // eigenes Gerät des Betriebs: „Feldname Wert Einheit“ in der angelegten Reihenfolge
+      for (const f of ge.felder) { const F = FELD[f], v = m[f]; if (!F || v == null || v === '') continue;
+        const n = de ? F.de : F.en;
+        if (F.bool) { if (v === true) p.push(n); }
+        else if (F.liste) p.push(`${n} ${F.namen && F.namen[v] ? F.namen[v][de ? 0 : 1] : v}`);
+        else p.push(`${n} ${String(+v).replace('.', de ? ',' : '.')}${F.einheit ? ' ' + F.einheit : ''}`); }
+      if (!p.length && m.note) p.push(m.note);
+      return p.length ? p.join(' · ') : `${ge[de ? 'de' : 'en']}, ${de ? 'Einstellung nicht erfasst' : 'setting not recorded'}`;
+    }
     /* neue Typen (20.11.2026) zuerst mit ihrem Namen; bei den Gerätetypen kommen diese Felder nicht vor (Reihenfolge wie bisher) */
     const nm = (f, v) => { const F = FELD[f]; return F && F.namen && F.namen[v] ? F.namen[v][de ? 0 : 1] : v; };
     for (const f of ['bezeichnung', 'anwendungArt', 'wasserArt', 'longenArt', 'gangart', 'hand', 'untergrund', 'steigung', 'gelaende']) if (m[f]) p.push(f === 'bezeichnung' ? String(m[f]) : nm(f, m[f]));
@@ -131,8 +141,68 @@
     if (!p.length && m.device && m.device !== 'keines' && GERAETE[m.device]) return `${GERAETE[m.device][de ? 'de' : 'en']}, ${de ? 'Einstellung nicht erfasst' : 'setting not recorded'}`;
     return p.join(' · ');
   }
+
+  // ── Eigene Geräte des Betriebs (13.12.2026, Jan: „frei anlegen, sonst zu viele Rückfragen“) ─────────────────
+  // Definition: { id, name, nameEn?, last, felder:[{ id, name, art:'zahl'|'liste'|'janein', einheit?, min?, max?, schritt?, optionen? }], naechste }
+  // Katalogschlüssel 'eigen_<id>', Feldschlüssel 'eigen_<id>_<feldId>'. Feld-IDs werden nie wiederverwendet, damit der
+  // Lastschlüssel über Wochen gleich bleibt, auch wenn ein Feld umbenannt wird. Jede Logmarke trägt die Definition als
+  // Schnappschuss (eigenDef): Berichte bleiben lesbar, auch beim Empfänger, der das Gerät nicht kennt.
+  const EIGEN_MAX_FELDER = 6, EIGEN_MAX_OPTIONEN = 12;
+  const kurz = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+  function eigenesGeraet(roh) {
+    const fehler = [], r = roh || {};
+    const name = kurz(r.name, 60); if (!name) fehler.push('name');
+    let id = String(r.id || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!id) id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).replace(/[^a-z0-9]/g, '');
+    const roheFelder = Array.isArray(r.felder) ? r.felder : [];
+    if (roheFelder.length > EIGEN_MAX_FELDER) fehler.push('felder>' + EIGEN_MAX_FELDER);
+    let naechste = Math.max(+r.naechste || 1, 1 + Math.max(0, ...roheFelder.map(f => +(String((f && f.id) || '').replace(/^f/, '')) || 0)));
+    const namen = new Set(), felder = [];
+    roheFelder.slice(0, EIGEN_MAX_FELDER).forEach((f, i) => {
+      f = f || {}; const fn = kurz(f.name, 40), k = fn.toLowerCase();
+      if (!fn) fehler.push(`feld${i + 1}:name`); else if (namen.has(k)) fehler.push(`feld${i + 1}:doppelt`); namen.add(k);
+      const fid = /^f[0-9]+$/.test(String(f.id || '')) ? String(f.id) : 'f' + (naechste++);
+      const o = { id: fid, name: fn, art: f.art };
+      if (f.nameEn) o.nameEn = kurz(f.nameEn, 40);
+      if (f.art === 'zahl') {
+        const min = +f.min, max = +f.max, schritt = +f.schritt;
+        if (!isFinite(min) || !isFinite(max) || !(min < max)) fehler.push(`feld${i + 1}:bereich`);
+        if (!isFinite(schritt) || !(schritt > 0) || (isFinite(min) && isFinite(max) && schritt > max - min)) fehler.push(`feld${i + 1}:schritt`);
+        Object.assign(o, { min, max, schritt, einheit: kurz(f.einheit, 12) });
+      } else if (f.art === 'liste') {
+        const opt = (Array.isArray(f.optionen) ? f.optionen : []).map(x => kurz(x, 40)).filter(Boolean);
+        if (opt.length < 2 || opt.length > EIGEN_MAX_OPTIONEN || new Set(opt.map(x => x.toLowerCase())).size !== opt.length) fehler.push(`feld${i + 1}:optionen`);
+        o.optionen = opt;
+      } else if (f.art !== 'janein') fehler.push(`feld${i + 1}:art`);
+      felder.push(o);
+    });
+    const def = { id, name, last: !!r.last, felder, naechste };
+    if (r.nameEn) def.nameEn = kurz(r.nameEn, 60);
+    return { ok: !fehler.length, fehler, def };
+  }
+  function eigenEintragen(def, ueberschreiben) {
+    const key = 'eigen_' + def.id; if (!ueberschreiben && GERAETE[key]) return key;
+    const fk = f => key + '_' + f.id;
+    for (const f of def.felder) {
+      const F = { de: f.name, en: f.nameEn || f.name, eigen: true };
+      if (f.art === 'zahl') Object.assign(F, { einheit: f.einheit || '', schritt: f.schritt, min: f.min, max: f.max });
+      else if (f.art === 'liste') { F.liste = f.optionen.map((_, i) => 'o' + i); F.namen = Object.fromEntries(f.optionen.map((x, i) => ['o' + i, [x, x]])); }
+      else F.bool = true;
+      FELD[fk(f)] = F;
+    }
+    GERAETE[key] = { de: def.name, en: def.nameEn || def.name, last: !!def.last, felder: def.felder.map(fk), eigen: true, def };
+    return key;
+  }
+  function eigeneRegistrieren(defs) { return (defs || []).map(d => eigenesGeraet(d)).filter(p => p.ok).map(p => eigenEintragen(p.def, true)); }
+  function geraetVon(m) {
+    if (!m || !m.device) return null; if (GERAETE[m.device]) return GERAETE[m.device];
+    if (m.eigenDef && String(m.device).startsWith('eigen_')) { const p = eigenesGeraet(m.eigenDef); if (p.ok && 'eigen_' + p.def.id === m.device) return GERAETE[eigenEintragen(p.def, false)]; }
+    return null;
+  }
+  function eigenStart(key) { const G = GERAETE[key]; if (!G || !G.eigen) return {}; const s = {};
+    for (const f of G.felder) { const F = FELD[f]; s[f] = F.bool ? false : F.liste ? F.liste[0] : F.min; } return s; }
   // Lastschlüssel: verglichen werden nur Sitzungen mit identischem Schlüssel (fairer Verlauf)
-  function lastschluessel(m) { const g = GERAETE[m.device] || GERAETE.keines; return [m.device].concat(g.felder.map(f => f + '=' + (m[f] == null ? '' : m[f]))).join('|'); }
+  function lastschluessel(m) { const g = geraetVon(m) || GERAETE.keines; return [m.device].concat(g.felder.map(f => f + '=' + (m[f] == null ? '' : m[f]))).join('|'); }
 
   // ── Auswertung (Übergangsfassung) ─────────────────────────────────────────────
   let _zeit = null;   // Zeitachse von außen (Rohreihe), wenn die Werte aus der korrigierten Reihe kommen
@@ -162,7 +232,7 @@
       const vor = hf(rr, fenster(rr, t, s - 20, s)), h0 = mittel(vor);
       const spaet = hf(rr, fenster(rr, t, s + 0.6 * (e - s), e));
       const ende60 = hf(rr, fenster(rr, t, e - 60, e));
-      return { index: i, startSec: s, endSec: e, device: m.device, label: label(m), schluessel: lastschluessel(m), last: !!(GERAETE[m.device] || {}).last,
+      return { index: i, startSec: s, endSec: e, device: m.device, label: label(m), schluessel: lastschluessel(m), last: !!(geraetVon(m) || {}).last,
         beats: idx.length, meanHRbpm: mittel(h), hfMedian60: (e - s) >= 120 ? median(ende60) : null,
         deltaHRbpm: (h0 != null && spaet.length) ? mittel(spaet) - h0 : null,
         adaptationSec: adaptation(rr, t, s, e, h0),
@@ -195,7 +265,7 @@
      `erkannt: true` und wird im Bericht so benannt. Rückwirkend: gilt auch für alte Aufnahmen, die Rohdaten bleiben unberührt. */
   function endeErgaenzen(rr, log) {
     const l = (log || []).slice().sort((a, b) => a.startSec - b.startSec); if (!l.length) return l;
-    const letzte = l[l.length - 1]; if (letzte.device === 'keines' || !(GERAETE[letzte.device] || {}).last) return l;
+    const letzte = l[l.length - 1]; if (letzte.device === 'keines' || !(geraetVon(letzte) || {}).last) return l;
     const t = zeitachse(rr), T = t[t.length - 1] || 0, s = letzte.startSec; if (T - s < 240) return l;
     /* Präfixsummen der Herzfrequenz + binäre Suche: jedes Fenstermittel in O(log n) statt einer Vollsuche */
     const n = rr.length, S = new Float64Array(n + 1); for (let k = 0; k < n; k++) S[k + 1] = S[k] + 60000 / rr[k];
@@ -221,6 +291,6 @@
   function auswerten(rr, log, opt) { _zeit = opt && opt.zeit && opt.zeit.length === rr.length ? opt.zeit : null; try { return auswertenInnen(rr, log); } finally { _zeit = null; } }
   function auswertenInnen(rr, log) { const l2 = endeErgaenzen(rr, log); const st = stufen(rr, l2); return { stufen: st, erholung: erholung(rr, st), ruhe: ruhe(rr, st), endeErkannt: l2.length > (log || []).length, version: VERSION }; }
   const VERSION = 'Reha-Auswertung 1.1 (2026-11-20, Schema CarlonCore EquineGeraeteStufen)';
-  const api = { GERAETE, FELD, WASSER, WASSER_ERKL, WASSER_RANG, WASSER_TOLERANZ_CM, wasserPruefen, wasserKarte, label, lastschluessel, beschleunigungG, fliehkraftG, auswerten, stufen, erholung, ruhe, zeitachse, endeErgaenzen, VERSION };
+  const api = { GERAETE, FELD, WASSER, WASSER_ERKL, WASSER_RANG, WASSER_TOLERANZ_CM, wasserPruefen, wasserKarte, label, lastschluessel, eigenesGeraet, eigeneRegistrieren, eigenStart, geraetVon, beschleunigungG, fliehkraftG, auswerten, stufen, erholung, ruhe, zeitachse, endeErgaenzen, VERSION };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RehaKern = api;
 })(typeof window !== 'undefined' ? window : globalThis);
