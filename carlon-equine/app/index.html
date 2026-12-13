@@ -3732,9 +3732,10 @@ const RehaLive={
   LISTE:['aquatrainer','laufband','fuehranlage','handfuehren','longe','reiten','vibration','wasser','solarium','solekammer','anwendung','paddock','sonstiges'],
   en(){ return typeof Sprache!=='undefined'&&Sprache.cur==='en'; },
   async starten(hid,art,opt){
-    const h=State.horses.find(x=>x.id===hid); if(!h) return; this._hrvHtml=''; this._pzFig=null; this._pzN=0; this._tk=0; this._wGewaehlt=false; this._wErkl=false; this._wMehr=false; this._rettBis=0;
+    const h=State.horses.find(x=>x.id===hid); if(!h) return; this._hrvHtml=''; this._pzFig=null; this._pzN=0; this._tk=0; this._wGewaehlt=false; this._wErkl=false; this._wMehr=false;
     if(!Reha.erlaubt(hid)){ if(UI.upgrade) UI.upgrade(); return; }
     if(!Reha.grenzePruefen(hid)) return;
+    this._rettBis=0; /* Rat A1213-133722 B: Frist erst zurücksetzen, wenn die Aufnahme wirklich beginnen darf */
     let bt=false; try{ bt=!!(navigator.bluetooth&&await navigator.bluetooth.getAvailability()); }catch(_){ }
     /* 03.12.2026 Kano-Audit r1 („kein iPad-Betrieb“): statt Sackgasse drei getestete Wege, je mit einem Knopf */
     if(!bt){ const en=typeof Sprache!=='undefined'&&Sprache.cur==='en', ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -3855,14 +3856,18 @@ const RehaLive={
     if(weg()){ try{ sp.client.trennen(); }catch(_){ } return; } /* Zweitleser Runde 7: Sitzung während init() geschlossen oder ersetzt */
     const versuch=async(gekoppelt)=>{
       try{ await sp.client.sitzungAuf(); }catch(_){ } if(weg()) return;
-      const st=await sp.client.status(); if(weg()) return; if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); if(weg()) return; }
+      const st=await sp.client.status(); if(weg()) return; if(st.laeuft){ this.spText=(this.en()?'Ending and saving an older strap recording …':'Ältere Gurtaufnahme wird beendet und gesichert …'); this.kopf(); await sp.client.stopp(); if(weg()) return;
+        if((await sp.client.status()).laeuft) throw new H10Speicher.Fehler(-8,this.en()?'Older strap recording cannot be stopped':'Ältere Gurtaufnahme lässt sich nicht stoppen'); if(weg()) return; } /* Rat A1213-133722 A9 */
       const alt=await sp.client.aufnahmen(); if(weg()) return; const rettBis=this._rettBis||(Date.now()+30000); /* 13.12.2026 Weber-Regel (Jan 09.12.): alte Aufnahmen zusammen höchstens 30 s retten, dann löschen und starten */ /* Zweitleser Runde 8: kein Gerätebefehl aus einer alten Sitzung */
       for(const a of alt){ if(weg()) return; const ak=(a.ordner||'').replace(/\//g,''); if(Verworfen.ist(ak)){ try{ await sp.client.loeschen(a.ordner); Verworfen.erledigt(ak); Diagnose.notiz('verworfen-nachgeloescht',{kennung:ak}); }catch(_){ } continue; }
         this.spText=(this.en()?'Saving an older strap recording …':'Ältere Gurtaufnahme wird gesichert …'); this.kopf(); let e;
-        const eigen=ak===this.kennung||(()=>{ try{ return !!(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[ak]; }catch(_){ return false; } })(); /* 13.12.2026 Rat A1213-132627 A7: die EIGENE Aufnahme (Kennung dieser Sitzung oder Entwurf im Browser) nie unter Frist lesen, nie fristbedingt löschen */
-        const fs=n=>{ if(weg()) return; this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); };
-        try{ e=eigen?await sp.client.ernte(a,fs):await sp.client.ernteBis(rettBis,a,fs); }
-        catch(f){ if(weg()) return;
+        const eigen=RehaLive.istEigen(ak); /* 13.12.2026 Rat A1213-132627 A7 und A1213-133722 A6: die EIGENE Aufnahme (diese Sitzung, Entwurf im Browser, Stationsmonitor) nie unter Frist lesen, nie fristbedingt löschen */
+        let fsT=0; const fs=n=>{ if(weg()||Date.now()-fsT<200) return; fsT=Date.now(); this.spText=`${this.en()?'Saving an older strap recording':'Ältere Gurtaufnahme wird gesichert'} … ${a.groesse?Math.min(99,Math.round(n/a.groesse*100)):''} %`; this.kopf(); };
+        try{ e=eigen?await sp.client.ernte(a,fs):await sp.client.ernteBis(rettBis,a,fs);
+          if(eigen&&e.vollstaendig===false){ if(weg()) return; const e2=await sp.client.ernte(a,fs); if(e2.vollstaendig!==false||e2.bytes>e.bytes) e=e2; }
+          if(eigen&&e.vollstaendig===false){ if(weg()) return; const roh=await RehaLive._binnen(RehaLive.rohSichern(e,'eigene-unvollständig')); try{ Diagnose.notiz('gurt-eigene-unvollstaendig',{ordner:a.ordner,bytes:e.bytes,groesse:e.groesse,roh}); }catch(_){ }
+            const f7=new H10Speicher.Fehler(-7,this.en()?'Own strap recording incomplete, it stays in the strap':'Eigene Gurtaufnahme unvollständig, sie bleibt im Gurt'); throw f7; } }
+        catch(f){ if(weg()) return; if(eigen) throw f; /* Rat A1213-133722 A6: eigene Aufnahme nie löschen, auch nicht bei 106 */
           /* 11.12.2026 (Kundentermin 08.12.; Jan 09.12.: „retten versuchen, sonst löschen und starten, ohne Rückfrage, eine Zeile“):
              Ab H10-Firmware 4 liest nur das Gerät, das die Aufnahme gestartet hat (Polar SDK #778), alle anderen bekommen 106.
              Nach der Kopplung ist 106 beim Lesen also eine fremde Aufnahme, kein Kopplungsfehler. Lässt sie sich löschen, war
@@ -3872,12 +3877,16 @@ const RehaLive={
           /* 11.12.2026 (Review A1, Zweitleser Runde 3): Verlust VOR dem Löschen dauerhaft vermerkt (Gerät und Prüfprotokoll),
              Hinweis „Gurt läuft“ erst nach erfolgreichem Start, sonst der kurze Hinweis in spAus */
           try{ Diagnose.notiz(frist?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null}); }catch(_){ }
-          const vermerkt=await RehaLive.verlustVermerken(a);
+          const vermerkt=await RehaLive._binnen(RehaLive.verlustVermerken(a,{grund:frist?'frist':'fremd'}));
           if(!vermerkt) throw f; /* Zweitleser Runde 5: ohne dauerhaften Vermerk nicht löschen, dann nur live */
           if(weg()) return; await sp.client.loeschen(a.ordner); sp.altVerloren=(sp.altVerloren||0)+1;
           sp.fremdKurz=frist?(this.en()?'Old strap recording not saved (reading took too long)':'Alte Gurtaufnahme nicht gerettet (Lesen dauerte zu lange)'):(this.en()?'Old strap recording not saved (started by another device)':'Alte Gurtaufnahme nicht gerettet (von einem anderen Gerät gestartet)');
           sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); continue; }
-        if(await RehaLive.fundSichern(e)&&!weg()){ await sp.client.loeschen(a.ordner);
+        if(!(await RehaLive._binnen(RehaLive.fundSichern(e)))||weg()) continue;
+        if(e.vollstaendig===false){ /* Rat A1213-133722 A7: Teilrettung nie still als „gerettet“; Teilverlust dauerhaft vermerken, sonst bleibt sie */
+          if(!(await RehaLive._binnen(RehaLive.verlustVermerken(a,{grund:'teil',teil:true,bytes:e.bytes,groesse:e.groesse})))||weg()) continue;
+          sp.fremdKurz=this.en()?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet'; sp.fremdHinweis=sp.fremdKurz+(this.en()?', strap is recording':', Gurt läuft'); }
+        { await sp.client.loeschen(a.ordner);
           /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“ wie eine direkt geerntete */
           try{ const k=(a.ordner||'').replace(/\//g,''), r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k&&x.speicher.nachgelesen); if(r){ r.speicher.geloescht=true; await DB.put('recordings',r); } }catch(_){ } } }
       if(weg()) return; const kS=this.kennung; const stv={}; sp.startSt=stv; sp.startP=sp.client.start(kS).then(r=>{ stv.ok=true; return r; },f=>{ stv.fehl=true; throw f; }); await sp.startP; if(weg()){ Verworfen.merken(kS); try{ await sp.client.stopp(); }catch(_){ } return; } /* Zweitleser Runde 3: verwerfen() wartet sp.startP ab und stoppt und löscht selbst */ try{ Diagnose.notiz('gurtspeicher-start',{kennung:this.kennung,gekoppelt:!!gekoppelt,alt:alt.length,fremdVerloren:sp.altVerloren||0}); }catch(_){ } if(sp.fremdHinweis){ sp.altText=sp.fremdHinweis; sp._fremdGemeldet=true; try{ Toast.show(sp.fremdHinweis,'warn'); }catch(_){ } } sp.startMs=Date.now(); sp.liveIdx=this.rr.length; sp.laeuft=true; this._spN=0; this.entwurf(); };
@@ -3900,18 +3909,30 @@ const RehaLive={
   /* 09.12.2026 (Equine-Befund 1): Unlesbares oder Unvollständiges nie still als „gesichert“ melden. Rohbytes in settings/gurtRoh,
      bitgleich gegengelesen; true nur dann. Eine leere Datei (0 Byte) hat nichts zu verlieren. */
   /* Verlust einer alten Gurtaufnahme dauerhaft vermerken (Gerät), true nur nach erfolgreichem Schreiben. Auch für den Stationsmonitor. */
-  async verlustVermerken(a){ try{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([{ordner:a.ordner,groesse:a.groesse||null,zeit:new Date().toISOString()}]).slice(-50); await DB.put('settings',v); const z=await DB.get('settings','gurtVerloren'); return !!(z&&z.liste&&z.liste.some(x=>x&&x.ordner===a.ordner)); }catch(_){ return false; } },
+  async verlustVermerken(a,info){ try{ return await this.gurtSperre(async()=>{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; const zeit=new Date().toISOString(); v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([Object.assign({ordner:a.ordner,groesse:Number.isSafeInteger(a.groesse)?a.groesse:null,zeit},info||{})]).slice(-50); await DB.put('settings',v); const z=await DB.get('settings','gurtVerloren'); return !!(z&&z.liste&&z.liste.some(x=>x&&x.ordner===a.ordner&&x.zeit===zeit)); }); }catch(_){ return false; } },
+  /* Rat A1213-133722 A8: Lesen-Ändern-Schreiben der Gurtlisten (gurtVerloren, gurtRoh, gurtFunde) nie gleichzeitig (Reha und Stationsmonitor, mehrere Gurte) */
+  gurtSperre(fn){ if(typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request) return navigator.locks.request('vk-gurt-db',()=>fn()); const p=(this._gk||Promise.resolve()).then(fn,fn); this._gk=p.catch(()=>{}); return p; },
+  /* Rat A1213-133722 A14: Datenbank-Schritte höchstens 20 s; Ablauf zählt als „nicht gesichert“ (dann bleibt die Aufnahme im Gurt) */
+  _binnen(p,ms=20000){ let t; return Promise.race([Promise.resolve(p).catch(()=>false),new Promise(r=>{ t=setTimeout(()=>r(false),ms); })]).finally(()=>clearTimeout(t)); },
+  /* Rat A1213-133722 A6: eigene Aufnahme = Kennung dieser Sitzung, Entwurf im Browser oder Aufnahme des Stationsmonitors; Entwurf unlesbar → jede CV-Kennung gilt als eigen */
+  istEigen(ak){ if(!ak) return false; if(ak===this.kennung) return true;
+    try{ if((JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[ak]) return true; }catch(_){ if(H10Speicher.kennungLesen(ak)) return true; }
+    try{ const st=(typeof State!=='undefined'&&State.settings&&State.settings.stall)||{}; const pl=(typeof Stall!=='undefined'&&Stall.plaetze)||{};
+      for(const q of [pl,st.plaetze||st]) for(const k in q){ const x=q[k]; if(x&&(x.kennung===ak||(Array.isArray(x.kennungen)&&x.kennungen.includes(ak)))) return true; } }catch(_){ }
+    return false; },
   /* 13.12.2026 Rat A1213-132627 (Astra A5): „nichts zu verlieren“ nur, wenn weder Bytes kamen noch der Gurt eine Größe meldet */
-  async rohSichern(e,grund){ if(!e.roh||!e.roh.length) return !e.bytes&&!e.groesse; const id='gurtRoh', roh=Array.from(e.roh);
-    const d=(await DB.get('settings',id))||{id,liste:[]}; const gleichR=x=>x.pfad===e.pfad&&x.bytes===roh.length;
-    if(!d.liste.some(gleichR)) d.liste.push({pfad:e.pfad,ordner:e.ordner,grund,bytes:roh.length,groesse:e.groesse||0,luecken:e.luecken||0,roh,gefunden:new Date().toISOString()});
-    await DB.put('settings',d); const z=await DB.get('settings',id), x=z&&z.liste.find(gleichR); return !!x&&x.roh.length===roh.length&&x.roh.every((b,i)=>b===roh[i]); },
+  async rohSichern(e,grund){ if(!e.roh||!e.roh.length) return e.bytes===0&&e.groesse===0; /* Rat A1213-133722 A12: nur eine bekannt leere Datei hat nichts zu verlieren */ const id='gurtRoh', roh=Array.from(e.roh);
+    const gleichR=x=>x&&x.pfad===e.pfad&&Array.isArray(x.roh)&&x.roh.length===roh.length&&x.roh.every((b,i)=>b===roh[i]);
+    return this.gurtSperre(async()=>{ const d=(await DB.get('settings',id))||{id,liste:[]}; if(!Array.isArray(d.liste)) d.liste=[];
+      if(!d.liste.some(gleichR)) d.liste.push({pfad:e.pfad,ordner:e.ordner,grund,bytes:roh.length,groesse:e.groesse,luecken:e.luecken||0,roh,gefunden:new Date().toISOString()});
+      await DB.put('settings',d); const z=await DB.get('settings',id); return !!(z&&Array.isArray(z.liste)&&z.liste.some(gleichR)); }); },
   async fundSichern(e){ if(!e) return false;
     if(!e.rr||e.rr.length<10) return this.rohSichern(e,'unlesbar');
     if(e.vollstaendig===false&&!(await this.rohSichern(e,'unvollständig'))) return false;
     const k=(e.ordner||'').replace(/\//g,''), info=H10Speicher.kennungLesen(k)||H10Speicher.kennungLesen(e.kennung||'');
     let ent=null; try{ ent=(JSON.parse(localStorage.getItem('vk.rehaEntwurf')||'{}'))[k]||null; }catch(_){ }
-    const gleich=async(store,id,rr)=>{ const z=await DB.get(store,id); const a=store==='recordings'?z&&z.rr:z&&z.liste&&(z.liste.find(x=>x.ordner===e.ordner)||{}).rr; return !!a&&a.length===rr.length&&a.every((x,i)=>x===rr[i]); };
+    const gl=a=>!!a&&a.length===rr0.length&&a.every((x,i)=>x===rr0[i]); let rr0;
+    const gleich=async(store,id,rr)=>{ rr0=rr; const z=await DB.get(store,id); if(store==='recordings') return gl(z&&z.rr); return !!(z&&Array.isArray(z.liste)&&z.liste.some(x=>x&&x.ordner===e.ordner&&gl(x.rr))); };
     if(ent&&State.horses.some(h=>h.id===ent.hid)){ const off=ent.spStartMs?(ent.spStartMs-ent.startMs)/1000:0;
       const log=(ent.log||[]).map(m=>{ const o=Object.assign({},m); o.startSec=Math.max(0,Math.round(((m.wandSec!=null?m.wandSec:m.startSec)-off)*10)/10); delete o.wandSec; return o; });
       const id='reha_'+ent.hid+'_'+ent.startMs;
@@ -3931,9 +3952,10 @@ const RehaLive={
         reha:{log:log.length?log:[{device:ent.art,startSec:0}]},rrQuelle:'gurtspeicher',wiederhergestellt:true,speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes},metrics:{},source:{app:'CARLON Equine Visite · Reha-Aufnahme (aus dem Gurtspeicher wiederhergestellt)'},triage:{level:'stable',reasons:[]}};
       await DB.put('recordings',rec); if(!(await gleich('recordings',id,rec.rr))) return false; State.recordings.push(rec); this.entwurfWeg(k);
       Toast.show('Unterbrochene Reha-Sitzung aus dem Gurtspeicher wiederhergestellt','ok'); return true; }
-    const f=(await DB.get('settings','gurtFunde'))||{id:'gurtFunde',liste:[]}; if(!f.liste.some(x=>x.ordner===e.ordner&&x.rr.length===e.rr.length))
-      f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,vollstaendig:e.vollstaendig!==false,luecken:e.luecken||0,gefunden:new Date().toISOString()});
-    await DB.put('settings',f); return gleich('settings','gurtFunde',e.rr); },
+    return this.gurtSperre(async()=>{ const f=(await DB.get('settings','gurtFunde'))||{id:'gurtFunde',liste:[]}; if(!Array.isArray(f.liste)) f.liste=[];
+      if(!f.liste.some(x=>x.ordner===e.ordner&&x.rr.length===e.rr.length&&x.rr.every((v,i)=>v===e.rr[i])))
+        f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,vollstaendig:e.vollstaendig!==false,luecken:e.luecken||0,gefunden:new Date().toISOString()});
+      await DB.put('settings',f); return gleich('settings','gurtFunde',e.rr); }); },
   mmss(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); },
   wert(f){ const F=RehaKern.FELD[f], v=this.akt[f], en=this.en(); if(F.bool) return v?(en?'yes':'ja'):(en?'no':'nein'); if(F.liste) return F.namen?((F.namen[v]||[v,v])[en?1:0]):(RehaKern.WASSER[v]||[v,v])[en?1:0]; if(F.text) return v||'';
     if(v!=null&&Einh.imp()){ if(f==='speedKmh'){ const m=Math.round(v/1.609344*100)/100; return Einh.n(m,(Math.round(m*10)===m*10)?1:2)+' mph'; } if(f==='waterHeightCm') return Einh.cm(v); if(f==='waterTempC') return Einh.c(v); }

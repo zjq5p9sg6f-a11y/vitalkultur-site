@@ -39,18 +39,29 @@
            Aufnahme (z. B. Aquatrainer) blockiert den Platz damit nie mehr (Equine-Befunde 3 und 4). */
         /* 13.12.2026 Rat A1213-132627 (A1–A3): löschen nur nach bitgleicher Sicherung oder, bei Fristablauf/fremder Aufnahme, nach
            dauerhaftem Vermerk; jeder andere Fehler bricht den Start ab und lässt den Gurt unverändert */
-        const frei = await c.platzFrei(typeof RehaLive !== 'undefined' ? (e => RehaLive.fundSichern(e)) : null, {
-          vermerken: async (a, f) => { try { Diagnose.notiz(f.code === -5 ? 'gurt-rettungsfrist' : 'gurt-fremdaufnahme', { ordner: a.ordner, groesse: a.groesse || null, quelle: 'stall' }); } catch (_) { } return RehaLive.verlustVermerken(a); } });
+        /* 13.12.2026 Rat A1213-133722: eigene Aufnahmen (A6) nie unter Frist und nie fristbedingt löschen; Teilrettung (A7) gemeldet;
+           106 erst nach bestätigter Kopplung als fremd (A14); der Verlust steht sofort am Platz, auch wenn der Start danach scheitert (A13) */
+        let fsT = 0; const opt = {
+          eigen: a => RehaLive.istEigen((a.ordner || '').replace(/\//g, '')),
+          fortschritt: (a, n) => { if (Date.now() - fsT < 200) return; fsT = Date.now(); p.text = (en ? 'Saving an older recording … ' : 'Ältere Aufnahme wird gesichert … ') + (a.groesse ? Math.min(99, Math.round(n / a.groesse * 100)) + ' %' : ''); this._neu(); },
+          vermerken: async (a, f) => { try { Diagnose.notiz(f.teil ? 'gurt-teilrettung' : f.code === -5 ? 'gurt-rettungsfrist' : 'gurt-fremdaufnahme', { ordner: a.ordner, groesse: a.groesse || null, quelle: 'stall' }); } catch (_) { }
+            return RehaLive.verlustVermerken(a, f.teil ? { grund: 'teil', teil: true, bytes: f.bytes, groesse: f.groesse } : { grund: f.code === -5 ? 'frist' : 'fremd' }); } };
+        const sichern = typeof RehaLive !== 'undefined' ? (e => RehaLive.fundSichern(e)) : null;
+        let frei; try { frei = await c.platzFrei(sichern, opt); }
+        catch (f) { if (!(f && f.code === 106)) throw f; p.text = en ? 'Pairing the strap: please confirm the system dialog' : 'Gurt wird gekoppelt: bitte den Dialog des Systems bestätigen'; this._neu();
+          await c.koppeln(); frei = await c.platzFrei(sichern, Object.assign({}, opt, { gekoppelt: true })); }
+        p.verlust = frei.verloren ? (en ? 'Old recording not rescued' : 'Alte Aufnahme nicht gerettet') : frei.teilweise ? (en ? 'Old recording only partly rescued' : 'Alte Aufnahme nur teilweise gerettet') : '';
+        p.text = p.verlust; this._neu();
         if (frei.behalten) throw new Error(en ? 'an older recording in the strap could not be saved, strap left unchanged' : 'Ältere Aufnahme im Gurt nicht sicherbar, Gurt unverändert');
         p.startMs = Date.now(); p.kennung = H10Speicher.kennung(p.startMs, hid);
         await c.start(p.kennung);
         const st2 = await c.status(); if (!st2.laeuft) throw new Error(en ? 'strap did not start recording' : 'Gurt hat die Aufnahme nicht gestartet');
-        p.zustand = 'laeuft'; p.text = frei.verloren ? (en ? 'Old recording not rescued, H10 is recording' : 'Alte Aufnahme nicht gerettet, H10 läuft') : ''; await this._merken();
+        p.zustand = 'laeuft'; p.text = p.verlust ? p.verlust + (en ? ', H10 is recording' : ', H10 läuft') : ''; await this._merken();
         if (this.mitlesen()) { try { c.trennen(); } catch (_) { } try { dev.gatt.disconnect(); } catch (_) { } this._beobachten(p); }
         else { const hr = await (await g.getPrimaryService('heart_rate')).getCharacteristic('heart_rate_measurement');
           hr.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value, f = v.getUint8(0); this._wert(p, (f & 1) ? v.getUint16(1, true) : v.getUint8(1), null); }); await hr.startNotifications(); p.verbunden = true; }
         Toast.show((en ? 'Recording in the strap: ' : 'Aufnahme im Gurt läuft: ') + h.name, 'ok');
-      } catch (e) { p.zustand = p.kennung ? 'laeuft' : 'fehler'; p.text = (en ? 'Not started: ' : 'Nicht gestartet: ') + ((e && e.message) || e); if (!p.kennung) delete this.plaetze[hid]; Toast.show(p.text, 'warn'); }
+      } catch (e) { p.zustand = p.kennung ? 'laeuft' : 'fehler'; p.text = (p.verlust ? p.verlust + '. ' : '') + (en ? 'Not started: ' : 'Nicht gestartet: ') + ((e && e.message) || e); if (!p.kennung) delete this.plaetze[hid]; Toast.show(p.text, 'warn'); }
       this._neu();
     },
     /* Morgens: auslesen → Akte → bitgleich gegenlesen → erst dann im Gurt löschen */

@@ -102,7 +102,7 @@
       await this.mtu.startNotifications();
       return this;
     }
-    trennen() { try { this.mtu && this.mtu.removeEventListener('characteristicvaluechanged', this._ein); } catch (_) { } this._abbruch(new Fehler(-1, 'Verbindung getrennt')); }
+    trennen() { this._zu = true; try { this.mtu && this.mtu.removeEventListener('characteristicvaluechanged', this._ein); } catch (_) { } this._abbruch(new Fehler(-1, 'Verbindung getrennt')); }
     _empfang(d) {
       const w = this._w; if (!w || !d.length) { if (d.length) this._spaet = Date.now(); return; } // nichts erwartet → verspätete Rahmen verwerfen (Zeit merken für die Ruhephase)
       const st = (d[0] & 0x06) >> 1;
@@ -113,32 +113,46 @@
       w.teile.push(d.slice(1)); w.n += d.length - 1; clearTimeout(w.gnade);
       if (w.fortschritt) try { w.fortschritt(w.n); } catch (_) { }
       if (st === 1) w.gnade = setTimeout(() => this._fertig(0), this.gnadeMs);
-      clearTimeout(w.frist); w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung')), w.fristMs);
+      clearTimeout(w.frist); w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
     }
     _fertig(code) {
       const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist);
       if (code) return w.nein(new Fehler(code, FEHLERTEXT[code]));
       const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } out.luecken = w.luecken || 0; w.ja(out);
     }
-    _abbruch(f) { const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); this._ruhe = Date.now(); w.nein(f); }
-    /** 13.12.2026 (Rat A1213-132627, A4/A5): Nach einem Abbruch kann der H10 weiter senden. Vor dem nächsten Befehl warten, bis
-        1,5 s lang kein verspäteter Rahmen kam (höchstens 8 s), damit alte Rahmen nie in eine neue Antwort geraten. */
-    async _still() { const t0 = this._ruhe; while (Date.now() - Math.max(t0, this._spaet || 0) < 1500 && Date.now() - t0 < 8000) await new Promise(r => setTimeout(r, 250)); this._ruhe = 0; }
-    /** Seriell: eine Operation nach der anderen (wie die Task-Kette im App-Client) */
-    _senden(nutz, fristMs, fortschritt) {
-      const lauf = async () => { if (this._ruhe) await this._still(); return new Promise((ja, nein) => {
-        this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null };
-        this._w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung')), this._w.fristMs);
+    /** 13.12.2026 Rat A1213-133722 (A2, A13): Abbruch nur für die GENANNTE Operation w (sonst träfe eine alte Frist oder ein spät
+        scheiterndes Schreiben die nächste Operation). Bereits empfangene Bytes gehen als f.teil mit, damit nichts verloren ist. */
+    _abbruch(f, nur) {
+      const w = this._w; if (!w || (nur && nur !== w)) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); this._ruhe = Date.now();
+      if (w.n && f && !f.teil) { const roh = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { roh.set(t, o); o += t.length; } f.teil = { roh, luecken: (w.luecken || 0) + 1 }; }
+      w.nein(f);
+    }
+    /** 13.12.2026 (Rat A1213-132627 A4/A5, A1213-133722 A3): Nach einem Abbruch kann der H10 weiter senden. Vor dem nächsten Befehl
+        warten, bis 1,5 s lang kein verspäteter Rahmen kam. Strömt es nach 8 s noch, wird NICHT gesendet: Fehler -6, die Ruhepflicht bleibt. */
+    async _still() {
+      const t0 = Date.now(), seit = () => Date.now() - Math.max(this._ruhe, this._spaet || 0);
+      while (seit() < 1500) { if (Date.now() - t0 >= 8000) throw new Fehler(-6, 'Gurt sendet noch, bitte Gurt kurz ablegen und erneut versuchen'); await new Promise(r => setTimeout(r, 250)); }
+      this._ruhe = 0;
+    }
+    /** Seriell: eine Operation nach der anderen (wie die Task-Kette im App-Client). sig = { ab, w }: wer aufgibt, setzt sig.ab;
+        eine aufgegebene Operation sendet nie mehr (auch nicht, wenn sie noch in der Kette oder in der Ruhephase wartet). */
+    _senden(nutz, fristMs, fortschritt, sig) {
+      const lauf = async () => {
+        const halt = () => { if (this._zu) throw new Fehler(-1, 'Verbindung getrennt'); if (sig && sig.ab) throw sig.ab; };
+        halt(); if (this._ruhe) await this._still(); halt();
+        return new Promise((ja, nein) => {
+        const w = this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null }; if (sig) sig.w = w;
+        w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
         (async () => {
           if (this.gross && nutz.length <= RAHMEN_GROSS) {
             try { await this.mtu.writeValueWithResponse(new Uint8Array([0x02, ...nutz])); this.protokoll('ein Paket', nutz.length); return; }
-            catch (e) { if (!(this.server && this.server.connected) || nutz.length <= RAHMEN_NUTZ) throw e; this.gross = false; this.protokoll('Rückfall auf 20-Byte-Pakete', String(e && e.message)); }
+            catch (e) { if (this._w !== w || !(this.server && this.server.connected) || nutz.length <= RAHMEN_NUTZ) throw e; this.gross = false; this.protokoll('Rückfall auf 20-Byte-Pakete', String(e && e.message)); }
           }
           let off = 0, seq = 0;
-          do { const ende = Math.min(off + RAHMEN_NUTZ, nutz.length), st = ende === nutz.length ? 1 : 2;
+          do { if (this._w !== w) return; const ende = Math.min(off + RAHMEN_NUTZ, nutz.length), st = ende === nutz.length ? 1 : 2;
             await this.mtu.writeValueWithResponse(new Uint8Array([((seq & 0x0f) << 4) | (st << 1) | (seq > 0 ? 1 : 0), ...nutz.slice(off, ende)]));
             off = ende; seq++; } while (off < nutz.length);
-        })().catch(e => this._abbruch(e instanceof Fehler ? e : new Fehler(-3, String(e && e.message || e))));
+        })().catch(e => this._abbruch(e instanceof Fehler ? e : new Fehler(-3, String(e && e.message || e)), w));
       }); };
       const p = this._kette.then(lauf, lauf); this._kette = p.catch(() => {}); return p;
     }
@@ -160,7 +174,7 @@
     async stopp() { await this._senden(query(15)); }
     async liste(pfad) { return liste(await this._senden(anfrage(0, pfad || '/'))); }
     /** Frist wie der App-Client: 15 s + 1 s je 3 KB, höchstens 300 s */
-    async datei(pfad, groesse, fortschritt) { return this._senden(anfrage(0, pfad), Math.min(300000, 15000 + ((groesse || 0) / 3000) * 1000), fortschritt); }
+    async datei(pfad, groesse, fortschritt, sig) { return this._senden(anfrage(0, pfad), Math.min(300000, 15000 + ((groesse || 0) / 3000) * 1000), fortschritt, sig); }
     /** Ordner: erst die Dateien, dann den Ordner (Research-App: der Platz wird frei, wenn SAMPLES.BPB weg ist; ein nicht
         leerer Ordner antwortet mit 103). Ein Fehler beim Ordner selbst zählt nicht, die Dateien müssen weg sein. */
     async loeschen(pfad) {
@@ -182,51 +196,73 @@
       }
       return out;
     }
-    /** Eine Aufnahme laden und lesen */
     /** Eine Aufnahme laden und lesen. 09.12.2026: vollständig nur bei bytes == Größe aus der Liste und lückenloser Rahmenfolge;
-        die Rohbytes gehen mit, damit Unlesbares/Unvollständiges als Rohfund gesichert werden kann statt still verloren. */
-    async ernte(a, fortschritt) {
-      const roh = await this.datei(a.pfad, a.groesse, fortschritt); let inhalt;
-      try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0 }; }
-      const luecken = roh.luecken || 0;
-      return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse: a.groesse || 0, luecken,
-        vollstaendig: !!a.groesse && roh.length === a.groesse && !luecken, roh: Uint8Array.from(roh) }, inhalt);
+        die Rohbytes gehen mit, damit Unlesbares/Unvollständiges als Rohfund gesichert werden kann statt still verloren.
+        13.12.2026 Rat A1213-133722 A12: Größe unbekannt (keine sichere Ganzzahl) → groesse null, vollstaendig null (nicht „leer“). */
+    async ernte(a, fortschritt, sig) { const roh = await this.datei(a.pfad, a.groesse, fortschritt, sig); return this._auswerten(a, roh, roh.luecken || 0); }
+    _auswerten(a, roh, luecken) {
+      let inhalt; try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0 }; }
+      const groesse = Number.isSafeInteger(a.groesse) && a.groesse >= 0 ? a.groesse : null;
+      const vollstaendig = luecken ? false : groesse == null ? null : roh.length === groesse;
+      return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse, luecken, vollstaendig, roh: Uint8Array.from(roh) }, inhalt);
     }
-    /** 13.12.2026 Weber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“) mit Rat A1213-132627:
-        Die Frist bisMs schneidet nur STILLSTAND ab: solange Bytes fließen (letzter Fortschritt < 3 s), wird weitergelesen, damit
-        eine lange Aufnahme nie wegen der Frist verloren geht. Mindestens ein echter Versuch von 8 s. Zeitüberschreitung (-2) und
-        unvollständige Lesung werden innerhalb der Frist neu gelesen (höchstens 3 Lesungen), die beste Lesung zählt.
-        Ablauf ohne jede Lesung → Fehler -5 („Rettungsfrist abgelaufen“). Andere Fehler (103, 106 …) gehen unverändert hoch. */
+    /** Weber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627 und A1213-133722 (A4, A5, A12, A13):
+        Gelesen wird bis zur Frist (mindestens 8 s). Zeitüberschreitungen werden innerhalb der Frist neu gelesen, unvollständige Lesungen
+        höchstens 3-mal (ein fester Rahmenverlust kehrt wieder); die beste Teillesung (mehr RR, dann mehr Bytes; 0 Byte zählt nie) bleibt. Über die Frist hinaus läuft nur eine LAUFENDE
+        Lesung weiter, solange ihre Bytes wirklich wachsen (Stillstand > 3 s beendet sie). -5 heißt: Frist wirklich abgelaufen, ohne Lesung.
+        Andere Fehler (103, 106, -6 …) gehen unverändert hoch. */
     async ernteBis(bisMs, a, fortschritt) {
-      bisMs = Math.max(bisMs, Date.now() + 8000); let letzt = Date.now(), best = null, fehler = null;
-      const fs = n => { letzt = Date.now(); if (fortschritt) try { fortschritt(n); } catch (_) { } };
-      const frei = () => Date.now() < bisMs || Date.now() - letzt < 3000;
-      for (let n = 0; n < 3; n++) {
-        let t; const grenze = new Promise((_, nein) => { t = setInterval(() => { if (!frei()) { const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); this._abbruch(f); nein(f); } }, 500); });
-        grenze.catch(() => { });
-        try { const e = await Promise.race([this.ernte(a, fs), grenze]); if (e.vollstaendig !== false) return e; if (!best || e.bytes > best.bytes) best = e; }
-        catch (f) { fehler = f; if (!(f && (f.code === -2 || f.code === -5))) throw f; }
-        finally { clearInterval(t); }
-        if (!frei() || (fehler && fehler.code === -5)) break;
+      const grenze = Math.max(bisMs, Date.now() + 8000); let best = null, fehler = null, teile = 0;
+      const besser = e => e && e.bytes > 0 && (!best || (e.rr || []).length > (best.rr || []).length || ((e.rr || []).length === (best.rr || []).length && e.bytes > best.bytes));
+      for (let n = 0; n === 0 || (Date.now() < grenze && teile < 3); n++) {
+        if (n) await new Promise(r => setTimeout(r, 250));
+        const sig = { ab: null, w: null }; let hoch = 0, letzt = Date.now(), t;
+        const fs = x => { if (x > hoch) { hoch = x; letzt = Date.now(); } if (fortschritt) try { fortschritt(x); } catch (_) { } };
+        const frei = () => Date.now() < grenze || (this._w === sig.w && sig.w && Date.now() - letzt < 3000);
+        const halt = new Promise((_, nein) => { t = setInterval(() => { if (!frei()) { const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); sig.ab = f; if (sig.w) this._abbruch(f, sig.w); nein(f); } }, 250); });
+        halt.catch(() => { });
+        try { const e = await Promise.race([this.ernte(a, fs, sig), halt]); if (e.vollstaendig !== false) return e; teile++; if (besser(e)) best = e; }
+        catch (f) { fehler = f; if (!(f && (f.code === -2 || f.code === -5))) throw f;
+          if (f.teil) { const e = this._auswerten(a, f.teil.roh, f.teil.luecken); if (besser(e)) best = e; } }
+        finally { clearInterval(t); if (!sig.ab) sig.ab = new Fehler(-5, 'aufgegeben'); }
+        if (fehler && fehler.code === -5) break;
       }
       if (best) return best;
-      throw (fehler && fehler.code === -5) ? fehler : new Fehler(-5, 'Rettungsfrist abgelaufen');
+      const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); f.ursache = fehler; throw f;
     }
-    /** Weber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 (A1–A3): Der H10 hat EINEN Aufnahmeplatz.
-        Je alte Aufnahme: ernteBis → sichern(e) (true nur, wenn bitgleich gegengelesen) → löschen. Scheitert die Sicherung, bleibt die
-        Aufnahme im Gurt (behalten). Läuft die Frist ohne Lesung ab (-5) oder ist sie fremd (106), wird nur nach dauerhaftem Vermerk
-        vermerken(a, f) === true gelöscht. Jeder andere Fehler geht hoch, ohne zu löschen. Ohne sichern-Funktion wird nichts gelöscht. */
+    /** Weber-Regel für den Stationsmonitor (Jan 09.12.2026), nach Rat A1213-132627 und A1213-133722. Der H10 hat EINEN Aufnahmeplatz.
+        - Läuft eine Aufnahme, wird sie gestoppt; scheitert das oder läuft sie danach weiter, geht der Fehler hoch (nichts gelesen, nichts gelöscht).
+        - EIGENE Aufnahme (o.eigen(a)): ohne Frist lesen; nur vollständig gesichert wird gelöscht. Unvollständig: Rohsicherung, bleibt, Fehler -7.
+        - Fremde Aufnahme: ernteBis → sichern(e) (true nur bitgleich gegengelesen) → löschen. Teillesung: zusätzlich Teilverlust dauerhaft
+          vermerken, sonst bleibt sie. Frist ohne Lesung (-5) oder fremder Gurtschlüssel (106, nur nach bestätigter Kopplung o.gekoppelt):
+          löschen nur nach dauerhaftem Vermerk vermerken(a, f) === true. Alles andere geht hoch, ohne zu löschen.
+        - Sicherung und Vermerk haben je 20 s; Ablauf zählt als „nicht gesichert“ (behalten). Ohne sichern-Funktion wird nichts gelöscht. */
     async platzFrei(sichern, opt) {
       if (typeof sichern !== 'function') throw new Fehler(-4, 'Keine Sicherung verfügbar, Gurt bleibt unverändert');
-      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, verloren: 0, behalten: 0, geloescht: [] };
-      try { const st = await this.status(); if (st.laeuft) await this.stopp(); } catch (_) { }
+      const o = opt || {}, ende = Date.now() + (o.fristMs || 30000), erg = { alt: 0, gerettet: 0, teilweise: 0, verloren: 0, behalten: 0, geloescht: [] };
+      const ja = async (fn, ...x) => { let t; try { return (await Promise.race([Promise.resolve().then(() => fn(...x)), new Promise(r => { t = setTimeout(() => r(false), o.dbMs || 20000); })])) === true; } catch (_) { return false; } finally { clearTimeout(t); } };
+      const vermerken = (a, f) => typeof o.vermerken === 'function' ? ja(o.vermerken, a, f) : false;
+      if ((await this.status()).laeuft) { await this.stopp(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); }
       const alt = await this.aufnahmen(); erg.alt = alt.length;
       for (const a of alt) {
-        let e = null, f = null; try { e = await this.ernteBis(ende, a, o.fortschritt && (n => o.fortschritt(a, n))); } catch (x) { f = x; }
-        if (e) { let gut = false; try { gut = (await sichern(e)) === true; } catch (_) { }
-          if (gut) { await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; } else erg.behalten++; continue; }
-        let vermerkt = false; if (f && (f.code === -5 || f.code === 106) && typeof o.vermerken === 'function') try { vermerkt = (await o.vermerken(a, f)) === true; } catch (_) { }
-        if (!vermerkt) throw f;
+        const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
+        let eigen = false; if (typeof o.eigen === 'function') { try { eigen = !!o.eigen(a); } catch (_) { eigen = true; } }
+        if (eigen) {
+          const e = await this.ernte(a, fs);
+          const gut = await ja(sichern, e);
+          if (e.vollstaendig === false || !gut) { const f = new Fehler(-7, 'Eigene Aufnahme nicht vollständig gesichert, bleibt im Gurt'); f.gesichert = gut; throw f; }
+          await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; continue;
+        }
+        let e = null, f = null; try { e = await this.ernteBis(ende, a, fs); } catch (x) { f = x; }
+        if (e) {
+          if (!(await ja(sichern, e))) { erg.behalten++; continue; }
+          if (e.vollstaendig === false) { const t = new Fehler(-9, 'Alte Gurtaufnahme nur teilweise gerettet'); Object.assign(t, { teil: true, bytes: e.bytes, groesse: e.groesse });
+            if (!(await vermerken(a, t))) { erg.behalten++; continue; }
+            await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.teilweise++; continue; }
+          await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.gerettet++; continue;
+        }
+        if (!(f && (f.code === -5 || (f.code === 106 && o.gekoppelt === true)))) throw f;
+        if (!(await vermerken(a, f))) throw f;
         await this.loeschen(a.ordner); erg.geloescht.push(a.ordner); erg.verloren++;
       }
       return erg;
