@@ -110,7 +110,7 @@
     const p = [];
     const ge = geraetVon(m);
     if (ge && ge.eigen) {   // eigenes Gerät des Betriebs: „Feldname Wert Einheit“ in der angelegten Reihenfolge
-      for (const f of ge.felder) { const F = FELD[f], v = m[f]; if (!F || v == null || v === '') continue;
+      for (const f of ge.felder) { const F = (ge.feld && ge.feld[f]) || FELD[f], v = m[f]; if (!F || v == null || v === '') continue;
         const n = de ? F.de : F.en;
         if (F.bool) { if (v === true) p.push(n); }
         else if (F.liste) p.push(`${n} ${F.namen && F.namen[v] ? F.namen[v][de ? 0 : 1] : v}`);
@@ -162,6 +162,7 @@
       f = f || {}; const fn = kurz(f.name, 40), k = fn.toLowerCase();
       if (!fn) fehler.push(`feld${i + 1}:name`); else if (namen.has(k)) fehler.push(`feld${i + 1}:doppelt`); namen.add(k);
       const fid = /^f[0-9]+$/.test(String(f.id || '')) ? String(f.id) : 'f' + (naechste++);
+      if (felder.some(x => x.id === fid)) fehler.push(`feld${i + 1}:id`);   // Fable-Paar F4: zwei Felder dürfen sich keinen Wert teilen
       const o = { id: fid, name: fn, art: f.art };
       if (f.nameEn) o.nameEn = kurz(f.nameEn, 40);
       if (f.art === 'zahl') {
@@ -180,24 +181,36 @@
     if (r.nameEn) def.nameEn = kurz(r.nameEn, 60);
     return { ok: !fehler.length, fehler, def };
   }
-  function eigenEintragen(def, ueberschreiben) {
-    const key = 'eigen_' + def.id; if (!ueberschreiben && GERAETE[key]) return key;
+  // Fable-Paar A1213-1311: eigenBauen schreibt nichts; der Katalog (GERAETE/FELD) hält nur die aktuelle Definition,
+  // eine alte Logmarke wird mit ihrem eigenen Schnappschuss gelesen (Name, Last, Optionsreihenfolge wie damals).
+  function eigenBauen(def) {
+    const key = 'eigen_' + def.id, feld = {};
     const fk = f => key + '_' + f.id;
     for (const f of def.felder) {
       const F = { de: f.name, en: f.nameEn || f.name, eigen: true };
       if (f.art === 'zahl') Object.assign(F, { einheit: f.einheit || '', schritt: f.schritt, min: f.min, max: f.max });
       else if (f.art === 'liste') { F.liste = f.optionen.map((_, i) => 'o' + i); F.namen = Object.fromEntries(f.optionen.map((x, i) => ['o' + i, [x, x]])); }
       else F.bool = true;
-      FELD[fk(f)] = F;
+      feld[fk(f)] = F;
     }
-    GERAETE[key] = { de: def.name, en: def.nameEn || def.name, last: !!def.last, felder: def.felder.map(fk), eigen: true, def };
-    return key;
+    return { key, feld, G: { de: def.name, en: def.nameEn || def.name, last: !!def.last, felder: def.felder.map(fk), eigen: true, def, feld } };
   }
-  function eigeneRegistrieren(defs) { return (defs || []).map(d => eigenesGeraet(d)).filter(p => p.ok).map(p => eigenEintragen(p.def, true)); }
+  function eigenEintragen(def) { const b = eigenBauen(def); Object.assign(FELD, b.feld); GERAETE[b.key] = b.G; return b.key; }
+  function eigeneRegistrieren(defs) {
+    for (const k of Object.keys(GERAETE)) if (GERAETE[k] && GERAETE[k].eigen) delete GERAETE[k];
+    for (const k of Object.keys(FELD)) if (FELD[k] && FELD[k].eigen) delete FELD[k];
+    return (defs || []).map(d => eigenesGeraet(d)).filter(p => p.ok).map(p => eigenEintragen(p.def));
+  }
+  const _schnapp = new WeakMap();
   function geraetVon(m) {
-    if (!m || !m.device) return null; if (GERAETE[m.device]) return GERAETE[m.device];
-    if (m.eigenDef && String(m.device).startsWith('eigen_')) { const p = eigenesGeraet(m.eigenDef); if (p.ok && 'eigen_' + p.def.id === m.device) return GERAETE[eigenEintragen(p.def, false)]; }
-    return null;
+    if (!m || !m.device) return null;
+    if (m.eigenDef && typeof m.eigenDef === 'object' && String(m.device).startsWith('eigen_')) {
+      const c = _schnapp.get(m.eigenDef); if (c && c.key === m.device) return c.G;
+      // Lesen ist nachsichtig (Fable-Paar F2): auch ein Schnappschuss, den heutige Regeln ablehnen, bleibt lesbar.
+      const p = eigenesGeraet(m.eigenDef);
+      if ('eigen_' + p.def.id === m.device) { const b = eigenBauen(p.def); _schnapp.set(m.eigenDef, b); return b.G; }
+    }
+    return Object.prototype.hasOwnProperty.call(GERAETE, m.device) ? GERAETE[m.device] : null;
   }
   function eigenStart(key) { const G = GERAETE[key]; if (!G || !G.eigen) return {}; const s = {};
     for (const f of G.felder) { const F = FELD[f]; s[f] = F.bool ? false : F.liste ? F.liste[0] : F.min; } return s; }

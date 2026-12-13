@@ -3033,7 +3033,7 @@ const EigeneGeraete={
     e.name=w('#egName'); const l=document.querySelector('#egLast'); e.last=!!(l&&l.checked);
     e.felder=e.felder.map((f,i)=>{ const g=k=>w(`[data-eg="${i}:${k}"]`), o={...f,name:g('name'),art:g('art')||f.art};
       if(o.art==='zahl'){ const z=k=>{ const v=String(g(k)).replace(',','.').trim(); return v===''?NaN:+v; }; Object.assign(o,{einheit:g('einheit'),min:z('min'),max:z('max'),schritt:z('schritt')}); delete o.optionen; }
-      else if(o.art==='liste'){ o.optionen=String(g('optionen')).split(/[,;\n]/).map(x=>x.trim()).filter(Boolean); ['einheit','min','max','schritt'].forEach(k=>delete o[k]); }
+      else if(o.art==='liste'){ { const t=String(g('optionen')); o.optionen=t.split(/[;\n]/.test(t)?/[;\n]/:/,/).map(x=>x.trim()).filter(Boolean); } ['einheit','min','max','schritt'].forEach(k=>delete o[k]); }
       else ['einheit','min','max','schritt','optionen'].forEach(k=>delete o[k]);
       return o; }); },
   feldDazu(art){ this._lesen(); if(this._e.felder.length>=6) return; this._e.felder.push(art==='zahl'?{name:'',art,einheit:'',min:1,max:10,schritt:1}:art==='liste'?{name:'',art,optionen:[]}:{name:'',art}); this.zeichnen(); },
@@ -3050,7 +3050,7 @@ const EigeneGeraete={
           <label class="eg-k">${en?'from':'von'}<input ${q('min')} inputmode="decimal" value="${v(f.min)}"></label>
           <label class="eg-k">${en?'to':'bis'}<input ${q('max')} inputmode="decimal" value="${v(f.max)}"></label>
           <label class="eg-k">${en?'Step':'Schritt'}<input ${q('schritt')} inputmode="decimal" value="${v(f.schritt)}"></label></div>`
-        :f.art==='liste'?`<label class="eg-k" style="margin-top:6px">${en?'Options, separated by commas':'Auswahlpunkte, mit Komma getrennt'}<input ${q('optionen')} value="${v((f.optionen||[]).join(', '))}" placeholder="${en?'e.g. Program 1, Program 2, Wound':'z. B. Programm 1, Programm 2, Wunde'}"></label>`:'';
+        :f.art==='liste'?`<label class="eg-k" style="margin-top:6px">${en?'Options, separated by commas (decimals: use semicolons)':'Auswahlpunkte, mit Komma getrennt (bei Dezimalzahlen mit Semikolon)'}<input ${q('optionen')} value="${v((f.optionen||[]).join((f.optionen||[]).some(x=>String(x).includes(','))?'; ':', '))}" placeholder="${en?'e.g. Program 1, Program 2, Wound':'z. B. Programm 1, Programm 2, Wunde'}"></label>`:'';
       return `<div style="border:1px solid var(--border-subtle);border-radius:10px;padding:10px;margin-bottom:8px">
         <div style="display:flex;gap:6px;align-items:end"><label class="eg-k" style="flex:1">${art[f.art]} · ${en?'name':'Name'}<input ${q('name')} value="${v(f.name)}" maxlength="40" placeholder="${en?'e.g. Intensity':'z. B. Intensität'}"></label>
           <input type="hidden" ${q('art')} value="${f.art}">
@@ -3071,7 +3071,9 @@ const EigeneGeraete={
           ${alt?`<button class="btn ghost" onclick="EigeneGeraete.entfernen('${e.id}')">${en?'Remove from list':'Aus der Liste nehmen'}</button>`:'<span></span>'}
           <button class="btn primary" onclick="EigeneGeraete.speichern()">${en?'Save':'Speichern'}</button></div>
       </div>`); },
-  async speichern(){ this._lesen(); const p=RehaKern.eigenesGeraet(this._e); if(!p.ok){ this._fehler=p.fehler; this.zeichnen(); return; }
+  /* Fable-Paar F5: Sperre gegen Doppeltipp; neue id bleibt am Entwurf, damit ein zweites Speichern dasselbe Gerät trifft. */
+  async speichern(){ if(this._busy) return; this._busy=true; try{ await this._speichern(); } finally{ this._busy=false; } },
+  async _speichern(){ this._lesen(); const p=RehaKern.eigenesGeraet(this._e); if(!p.ok){ this._fehler=p.fehler; this.zeichnen(); return; } this._e.id=p.def.id;
     const l=this.liste().filter(x=>x.id!==p.def.id); if(l.length>=30&&!this.liste().some(x=>x.id===p.def.id)){ this._fehler=[this.en()?'At most 30 own devices.':'Höchstens 30 eigene Geräte.']; this.zeichnen(); return; }
     const i=this.liste().findIndex(x=>x.id===p.def.id); const neu=this.liste().slice(); if(i<0) neu.push(p.def); else neu[i]=p.def;
     State.settings.eigeneGeraete=neu; await State.saveSettings(); this.anwenden(); UI.closeModal(); Toast.show((this.en()?'Saved: ':'Gespeichert: ')+p.def.name,'ok');
