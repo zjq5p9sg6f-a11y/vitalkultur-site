@@ -119,7 +119,8 @@
     }
     _fertig(code) {
       const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist);
-      if (code) return w.nein(new Fehler(code, FEHLERTEXT[code]));
+      /* Rat A1213-145821 (Astra A03, Opus B1): ein Fehlercode nach empfangenen Bytes verwirft sie nicht, sie gehen als f.teil mit */
+      if (code) { const f = new Fehler(code, FEHLERTEXT[code]); if (w.n) { const roh = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { roh.set(t, o); o += t.length; } f.teil = { roh, luecken: (w.luecken || 0) + 1 }; } return w.nein(f); }
       const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } out.luecken = w.luecken || 0; w.ja(out);
     }
     /** 13.12.2026 Rat A1213-133722 (A2, A13): Abbruch nur für die GENANNTE Operation w (sonst träfe eine alte Frist oder ein spät
@@ -223,7 +224,9 @@
         if (n) { await new Promise(r => setTimeout(r, Math.min(2000, 250 * n))); if (Date.now() >= grenze) break; }
         const sig = { ab: null, w: null }; let hoch = 0, letzt = null, t; fehler = null;
         const fs = x => { if (x > hoch) { hoch = x; letzt = Date.now(); } if (fortschritt) try { fortschritt(x); } catch (_) { } };
-        const frei = () => Date.now() < grenze || (hoch > 0 && letzt != null && !!sig.w && this._w === sig.w && Date.now() - letzt < 3000);
+        /* Rat A1213-145821 (Astra A05): Verlängerung höchstens nachMaxMs (5 min) und nie über die gemeldete Größe + 4 KB hinaus */
+        const frei = () => Date.now() < grenze || (hoch > 0 && letzt != null && !!sig.w && this._w === sig.w && Date.now() - letzt < 3000
+          && Date.now() < grenze + (this.nachMaxMs || 300000) && !(Number.isSafeInteger(a.groesse) && hoch > a.groesse + 4096));
         const halt = new Promise((_, nein) => { t = setInterval(() => { if (!frei()) { const f = new Fehler(-5, 'Rettungsfrist abgelaufen'); sig.ab = f; if (sig.w) this._abbruch(f, sig.w); nein(f); } }, 250); });
         halt.catch(() => { });
         try { const e = await Promise.race([this.ernte(a, fs, sig), halt]); if (e.vollstaendig === true) return e; merke(e); }
@@ -273,16 +276,22 @@
       halt(); const alt = await this.aufnahmen(); erg.alt = alt.length;
       for (const a of alt) {
         halt();
-        if (typeof o.verworfen === 'function' && o.verworfen(a)) { try { await weg(a); if (typeof o.nachVerworfen === 'function') o.nachVerworfen(a); } catch (x) { if (x && x.code === -12) throw x; } continue; }
+        /* Rat A1213-145821 (Opus A2, Astra A01): scheitert das Löschen einer verworfenen Aufnahme, ist der Platz belegt → behalten, kein Start */
+        if (typeof o.verworfen === 'function' && o.verworfen(a)) { try { await weg(a); if (typeof o.nachVerworfen === 'function') o.nachVerworfen(a); } catch (x) { if (x && x.code === -12) throw x; erg.behalten++; } continue; }
         hinweis('sichern'); const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
         let eigen = false; if (typeof o.eigen === 'function') { try { eigen = !!o.eigen(a); } catch (_) { eigen = true; } }
         if (eigen) {
           const { e, fehler } = await this.ernteEigen(a, fs); halt();
+          /* Rat A1213-145821 (Opus B2): fremder Gurtschlüssel, nichts gelesen, noch nicht gekoppelt → 106 hoch, damit der Aufrufer koppelt */
+          if (!e && fehler && fehler.code === 106 && o.gekoppelt !== true) throw fehler;
           if (e && e.vollstaendig === true && await ja(sichern, e)) { await weg(a); erg.gerettet++; continue; }
           const roh = !!e && await ja(o.sichernRoh || sichern, e);
           const f = new Fehler(-7, 'Eigene Aufnahme nicht vollständig gesichert, bleibt im Gurt'); f.gesichert = roh; f.ursache = fehler; f.bytes = e ? e.bytes : 0; throw f;
         }
-        let e = null, f = null; try { e = await this.ernteBis(ende, a, fs); } catch (x) { f = x; } halt();
+        /* Rat A1213-145821 (A1 aller drei Modelle): Stopp, Liste, Ruhephase und der Kopplungsdialog dürfen die Lesezeit nicht aufzehren.
+           Jede fremde Aufnahme bekommt ab ihrer ersten Lesung mindestens 8 s, auch in der Wiederholung nach der Kopplung. */
+        const bis = Math.max(ende, Date.now() + 8000);
+        let e = null, f = null; try { e = await this.ernteBis(bis, a, fs); } catch (x) { f = x; } halt();
         if (e) {
           if (!(await ja(sichern, e))) { erg.behalten++; continue; }
           if (e.vollstaendig !== true) { if (!(await vermerken(a, teil(e)))) { erg.behalten++; continue; } await weg(a); erg.teilweise++; erg.grund = 'teil'; continue; }
@@ -295,6 +304,8 @@
         if (!(await vermerken(a, f))) throw f;
         await weg(a); erg.verloren++; erg.grund = f.grund;
       }
+      /* Rat A1213-145821 (Opus A2, Astra A10): Start nur auf nachweislich freiem Platz. Was danach noch im Gurt liegt, zählt als behalten. */
+      if (alt.length) { halt(); const rest = await this.aufnahmen(); erg.rest = rest.length; if (rest.length > erg.behalten) erg.behalten = rest.length; }
       return erg;
     }
   }

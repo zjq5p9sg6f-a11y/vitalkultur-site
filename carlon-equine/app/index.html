@@ -3896,14 +3896,16 @@ const RehaLive={
   async verlustVermerken(a,info){ try{ return await this.gurtSperre(async()=>{ const v=(await DB.get('settings','gurtVerloren'))||{id:'gurtVerloren',liste:[]}; const zeit=new Date().toISOString(); v.liste=(Array.isArray(v.liste)?v.liste:[]).filter(x=>x&&x.ordner!==a.ordner).concat([Object.assign({ordner:a.ordner,groesse:Number.isSafeInteger(a.groesse)?a.groesse:null,zeit},info||{})]).slice(-50); await DB.put('settings',v); const z=await DB.get('settings','gurtVerloren'); return !!(z&&z.liste&&z.liste.some(x=>x&&x.ordner===a.ordner&&x.zeit===zeit)); }); }catch(_){ return false; } },
   /* 13.12.2026 Rat A1213-140251: gemeinsame Anbindung des Gurtkerns (Reha-Visite und Stationsmonitor) an Datenbank und Diagnose */
   gurtOpt(x){ const R=this, k=a=>(a.ordner||'').replace(/\//g,''); return Object.assign({
-    eigen:a=>R.istEigen(k(a)),
+    /* Rat A1213-145821 (Fable A2): jede CV-Kennung ist eine Visite-Aufnahme und wird nie fristbedingt gelöscht, auch ohne lokalen Nachweis
+       (gelöschte Websitedaten, anderer Browser oder anderes Gerät). Sie wird ohne Frist gelesen und nur bestätigt vollständig gelöscht. */
+    eigen:a=>R.istEigen(k(a))||!!H10Speicher.kennungLesen(k(a)),
     sichernRoh:e=>R.rohSichern(e,'eigene-unvollständig'),
     vermerken:(a,f)=>{ try{ Diagnose.notiz(f.teil?'gurt-teilrettung':f.code===-5?'gurt-rettungsfrist':'gurt-fremdaufnahme',{ordner:a.ordner,groesse:a.groesse||null,quelle:(x&&x.quelle)||'reha'}); }catch(_){ }
       return R.verlustVermerken(a,f.teil?{grund:'teil',teil:true,bytes:f.bytes,groesse:f.groesse}:{grund:f.code===-5?'frist':'fremd'}); },
     verworfen:a=>typeof Verworfen!=='undefined'&&Verworfen.ist(k(a)),
     nachVerworfen:a=>{ try{ Verworfen.erledigt(k(a)); Diagnose.notiz('verworfen-nachgeloescht',{kennung:k(a)}); }catch(_){ } },
     /* 02.12.2026: nachgelesene Sitzung trägt danach „im Gurt gelöscht: ja“; Rat A1213-140251 (Astra A07): begrenzt (20 s im Kern), Kopie statt Änderung am geteilten Objekt */
-    nachLoeschen:async a=>{ const r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k(a)&&x.speicher.nachgelesen); if(!r) return true;
+    nachLoeschen:async a=>{ R.eigenVergessen(k(a)); const r=State.recordings.find(x=>x.speicher&&x.speicher.kennung===k(a)&&x.speicher.nachgelesen); if(!r) return true;
       const neu=Object.assign({},r,{speicher:Object.assign({},r.speicher,{geloescht:true})}); await DB.put('recordings',neu); const i=State.recordings.indexOf(r); if(i>=0) State.recordings[i]=neu; return true; }
   },x||{}); },
   /* Verlustzeile aus der Bilanz des Gurtkerns (auch nach einem Fehler, der nach der Löschung kam) */
@@ -3912,12 +3914,16 @@ const RehaLive={
       :erg.teilweise?(en?'Old strap recording only partly saved':'Alte Gurtaufnahme nur teilweise gerettet'):'';
     if(t){ sp.fremdKurz=t; sp.fremdHinweis=t+(en?', strap is recording':', Gurt läuft'); } },
   /* Rat A1213-140251 (Astra A08): Kennungen, die dieses Gerät gestartet hat, dauerhaft VOR dem Startbefehl; true nur gegengelesen */
+  /* Rat A1213-145821 (Astra A02): Kennungen gehen erst nach Löschung im Gurt (eigenVergessen), die Grenze 1000 ist nur Notbremse */
   eigenMerken(k){ if(!k) return false; try{ const K='vk.gurtEigen'; let l=[]; try{ l=JSON.parse(localStorage.getItem(K)||'[]'); }catch(_){ } if(!Array.isArray(l)) l=[];
-      if(!l.includes(k)) l=l.concat([k]).slice(-200); localStorage.setItem(K,JSON.stringify(l)); return JSON.parse(localStorage.getItem(K)||'[]').includes(k); }catch(_){ return false; } },
+      if(!l.includes(k)) l=l.concat([k]).slice(-1000); localStorage.setItem(K,JSON.stringify(l)); return JSON.parse(localStorage.getItem(K)||'[]').includes(k); }catch(_){ return false; } },
+  eigenVergessen(k){ try{ const K='vk.gurtEigen'; const l=JSON.parse(localStorage.getItem(K)||'[]'); if(Array.isArray(l)&&l.includes(k)) localStorage.setItem(K,JSON.stringify(l.filter(x=>x!==k))); }catch(_){ } },
   /* Rat A1213-133722 A8: Lesen-Ändern-Schreiben der Gurtlisten (gurtVerloren, gurtRoh, gurtFunde) nie gleichzeitig (Reha und Stationsmonitor, mehrere Gurte) */
   /* Rat A1213-140251 (Astra A05): Warten auf die Sperre höchstens 15 s; ein abgelaufener Auftrag beginnt danach nie mehr zu schreiben */
   gurtSperre(fn,ms=15000){ if(typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request){ let sig=null; try{ sig=AbortSignal.timeout(ms); }catch(_){ } return navigator.locks.request('vk-gurt-db',sig?{signal:sig}:{},()=>fn()); }
-    let ab=false; const t=setTimeout(()=>{ ab=true; },ms); const lauf=()=>{ clearTimeout(t); if(ab) throw new Error('Gurtsperre nicht erhalten'); return fn(); }; const p=(this._gk||Promise.resolve()).then(lauf,lauf); this._gk=p.catch(()=>{}); return p; },
+    /* Rat A1213-145821 (Astra A06): auch ohne navigator.locks endet das WARTEN nach ms (Ablehnung), der Auftrag schreibt danach nie */
+    let ab=false, t; const lauf=()=>{ clearTimeout(t); if(ab) throw new Error('Gurtsperre nicht erhalten'); return fn(); }; const p=(this._gk||Promise.resolve()).then(lauf,lauf); this._gk=p.catch(()=>{});
+    return new Promise((ja,nein)=>{ t=setTimeout(()=>{ ab=true; nein(new Error('Gurtsperre nicht erhalten')); },ms); p.then(ja,nein); }); },
   /* Rat A1213-133722 A14: Datenbank-Schritte höchstens 20 s; Ablauf zählt als „nicht gesichert“ (dann bleibt die Aufnahme im Gurt) */
   _binnen(p,ms=20000){ let t; return Promise.race([Promise.resolve(p).catch(()=>false),new Promise(r=>{ t=setTimeout(()=>r(false),ms); })]).finally(()=>clearTimeout(t)); },
   /* Rat A1213-133722 A6: eigene Aufnahme = Kennung dieser Sitzung, Entwurf im Browser oder Aufnahme des Stationsmonitors; Entwurf unlesbar → jede CV-Kennung gilt als eigen */
