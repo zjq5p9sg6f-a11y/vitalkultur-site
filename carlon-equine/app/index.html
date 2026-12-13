@@ -3952,8 +3952,11 @@ const RehaLive={
       /* 02.12.2026: Gibt es die Sitzung schon (live gespeichert, Gurt beim Fertig im Funkloch), wird sie mit der Gurtreihe ERGÄNZT.
          Vorher hieß „schon da“ = fertig, und der Gurt löschte danach die vollständige Aufnahme: die Funklücke war für immer weg. */
       const da=State.recordings.find(r=>r.id===id);
-      if(da){ if(/gurtspeicher/.test(da.rrQuelle||'')) return true;
-        if(e.rr.length<(da.rr||[]).length-2) return false;   /* Gurtdatei kürzer als live: nichts ersetzen, nichts löschen */
+      /* Rat A1213-151250 (Astra A03/A04, Fable B1/B2): „schon aus dem Gurt“ zählt nur bei gleicher Kennung und bitgleicher Reihe; sonst und bei
+         kürzerer Gurtreihe als live wird nichts ersetzt, die Gurtreihe geht als Fund dazu (gegengelesen), damit nichts verloren geht und nichts blockiert */
+      if(da){ const gleichRR=(a,b)=>Array.isArray(a)&&a.length===b.length&&a.every((x,i)=>x===b[i]);
+        if(/gurtspeicher/.test(da.rrQuelle||'')){ if(da.speicher&&da.speicher.kennung===k&&gleichRR(da.rr,e.rr)) return true; return this._alsFund(e,k,info); }
+        if(e.rr.length<(da.rr||[]).length) return this._alsFund(e,k,info);
         const neu=Object.assign({},da,{rr:e.rr.slice(),beatCount:e.rr.length,durationSec:Math.round(e.rr.reduce((a,b)=>a+b,0)/1000),startedAt:new Date(ent.spStartMs||ent.startMs).toISOString(),
           reha:Object.assign({},da.reha,{log:log.length?log:da.reha.log}),rrQuelle:'gurtspeicher',nachgelesen:new Date().toISOString(),
           speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes,versatzSec:Math.round(off*1000)/1000,geloescht:false,nachgelesen:true}});
@@ -3965,10 +3968,12 @@ const RehaLive={
         reha:{log:log.length?log:[{device:ent.art,startSec:0}]},rrQuelle:'gurtspeicher',wiederhergestellt:true,speicher:{kennung:k,schlaege:e.rr.length,verworfen:e.verworfen,bytes:e.bytes},metrics:{},source:{app:'CARLON Equine Visite · Reha-Aufnahme (aus dem Gurtspeicher wiederhergestellt)'},triage:{level:'stable',reasons:[]}};
       await DB.put('recordings',rec); if(!(await gleich('recordings',id,rec.rr))) return false; State.recordings.push(rec); this.entwurfWeg(k);
       Toast.show('Unterbrochene Reha-Sitzung aus dem Gurtspeicher wiederhergestellt','ok'); return true; }
+    return this._alsFund(e,k,info); },
+  _alsFund(e,k,info){ const gl=x=>x&&x.ordner===e.ordner&&Array.isArray(x.rr)&&x.rr.length===e.rr.length&&x.rr.every((v,i)=>v===e.rr[i]);
     return this.gurtSperre(async()=>{ const f=(await DB.get('settings','gurtFunde'))||{id:'gurtFunde',liste:[]}; if(!Array.isArray(f.liste)) f.liste=[];
-      if(!f.liste.some(x=>x.ordner===e.ordner&&x.rr.length===e.rr.length&&x.rr.every((v,i)=>v===e.rr[i])))
+      if(!f.liste.some(gl))
         f.liste.push({ordner:e.ordner,kennung:k||e.kennung||null,startMs:info?info.startMs:null,rr:e.rr.slice(),verworfen:e.verworfen,vollstaendig:e.vollstaendig===true?true:e.vollstaendig===false?false:null,luecken:e.luecken||0,gefunden:new Date().toISOString()});
-      await DB.put('settings',f); return gleich('settings','gurtFunde',e.rr); }); },
+      await DB.put('settings',f); const z=await DB.get('settings','gurtFunde'); return !!(z&&Array.isArray(z.liste)&&z.liste.some(gl)); }); },
   mmss(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); },
   wert(f){ const F=RehaKern.FELD[f], v=this.akt[f], en=this.en(); if(F.bool) return v?(en?'yes':'ja'):(en?'no':'nein'); if(F.liste) return F.namen?((F.namen[v]||[v,v])[en?1:0]):(RehaKern.WASSER[v]||[v,v])[en?1:0]; if(F.text) return v||'';
     if(v!=null&&Einh.imp()){ if(f==='speedKmh'){ const m=Math.round(v/1.609344*100)/100; return Einh.n(m,(Math.round(m*10)===m*10)?1:2)+' mph'; } if(f==='waterHeightCm') return Einh.cm(v); if(f==='waterTempC') return Einh.c(v); }

@@ -118,7 +118,7 @@
       if (d.length > 1) { clearTimeout(w.frist); w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs); }
     }
     _fertig(code) {
-      const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist);
+      const w = this._w; if (!w) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); clearTimeout(w.hart);
       /* Rat A1213-145821 (Astra A03, Opus B1): ein Fehlercode nach empfangenen Bytes verwirft sie nicht, sie gehen als f.teil mit */
       if (code) { const f = new Fehler(code, FEHLERTEXT[code]); if (w.n) { const roh = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { roh.set(t, o); o += t.length; } f.teil = { roh, luecken: (w.luecken || 0) + 1 }; } return w.nein(f); }
       const out = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { out.set(t, o); o += t.length; } out.luecken = w.luecken || 0; w.ja(out);
@@ -126,7 +126,7 @@
     /** 13.12.2026 Rat A1213-133722 (A2, A13): Abbruch nur für die GENANNTE Operation w (sonst träfe eine alte Frist oder ein spät
         scheiterndes Schreiben die nächste Operation). Bereits empfangene Bytes gehen als f.teil mit, damit nichts verloren ist. */
     _abbruch(f, nur) {
-      const w = this._w; if (!w || (nur && nur !== w)) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); this._ruhe = Date.now();
+      const w = this._w; if (!w || (nur && nur !== w)) return; this._w = null; clearTimeout(w.gnade); clearTimeout(w.frist); clearTimeout(w.hart); this._ruhe = Date.now();
       if (w.n && f && !f.teil) { const roh = new Uint8Array(w.n); let o = 0; for (const t of w.teile) { roh.set(t, o); o += t.length; } f.teil = { roh, luecken: (w.luecken || 0) + 1 }; }
       w.nein(f);
     }
@@ -146,6 +146,8 @@
         return new Promise((ja, nein) => {
         const w = this._w = { ja, nein, teile: [], n: 0, seq: null, luecken: 0, fortschritt, fristMs: fristMs || 15000, gnade: null }; if (sig) sig.w = w;
         w.frist = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung'), w), w.fristMs);
+        /* Rat A1213-151250 (Astra A05): absolute Obergrenze je Operation (4 × Stillstandsfrist, höchstens 20 min); Bytes gehen als f.teil mit */
+        w.hart = setTimeout(() => this._abbruch(new Fehler(-2, 'Zeitüberschreitung (Obergrenze)'), w), this.hartMs || Math.min(1200000, 4 * w.fristMs));
         (async () => {
           if (this.gross && nutz.length <= RAHMEN_GROSS) {
             try { await this.mtu.writeValueWithResponse(new Uint8Array([0x02, ...nutz])); this.protokoll('ein Paket', nutz.length); return; }
@@ -194,7 +196,9 @@
       for (const e of await this.liste('/')) {
         if (!e.ordner) continue; const ordner = '/' + e.name;
         if (e.name.replace(/\//g, '') === 'PROBE') { try { await this.loeschen(ordner + 'SAMPLES.BPB'); } catch (_) { } try { await this.loeschen(ordner); } catch (_) { } continue; }
-        let inhalt = []; try { inhalt = await this.liste(ordner); } catch (_) { continue; }
+        /* Rat A1213-151250 (A1 aller drei Modelle): ein Ordner, dessen Liste scheitert, ist NICHT leer → Eintrag „unklar“ (belegt, nie gelesen, nie gelöscht).
+           Ein lesbarer Ordner ohne SAMPLES-Datei belegt den Platz nicht (Research-App, hardware-bewiesen: frei, sobald SAMPLES.BPB weg ist). */
+        let inhalt = []; try { inhalt = await this.liste(ordner); } catch (_) { out.push({ ordner, pfad: null, groesse: null, unklar: true }); continue; }
         for (const f of inhalt) if (/SAMPLES/i.test(f.name)) out.push({ ordner, pfad: ordner + f.name, groesse: f.groesse });
       }
       return out;
@@ -206,7 +210,8 @@
     _auswerten(a, roh, luecken) {
       let inhalt; try { inhalt = bpb(roh); } catch (_) { inhalt = { rr: [], hf: [], kennung: null, verworfen: 0 }; }
       const groesse = Number.isSafeInteger(a.groesse) && a.groesse >= 0 ? a.groesse : null;
-      const vollstaendig = luecken ? false : groesse == null ? null : roh.length === groesse;
+      /* Rat A1213-151250 (Fable A2): 0 Byte sind nie „bestätigt vollständig“ */
+      const vollstaendig = luecken ? false : groesse == null || roh.length === 0 ? null : roh.length === groesse;
       return Object.assign({ ordner: a.ordner, pfad: a.pfad, bytes: roh.length, groesse, luecken, vollstaendig, roh: Uint8Array.from(roh) }, inhalt);
     }
     /** Betreiber-Regel (Jan 09.12.: „retten versuchen, sonst löschen und starten“), Rat A1213-132627, A1213-133722 und A1213-140251:
@@ -243,7 +248,8 @@
         den besten Teil (auch f.teil). Ergebnis { e, fehler }: e ist die bestätigt vollständige oder die beste Teillesung. */
     async ernteEigen(a, fs) {
       let best = null, fehler = null;
-      const nimm = e => { if (!e) return; if (e.vollstaendig === true) { best = e; return; } if (best && best.vollstaendig === true) return; if (!best || e.bytes > best.bytes) best = e; };
+      /* Rat A1213-151250 (Astra A06): eine 0-Byte-Lesung ist keine Lesung (sonst verdeckt sie „nichts gelesen“ vor 106) */
+      const nimm = e => { if (!e || !(e.bytes > 0)) return; if (e.vollstaendig === true) { best = e; return; } if (best && best.vollstaendig === true) return; if (!best || e.bytes > best.bytes) best = e; };
       for (let n = 0; n < 2 && !(best && best.vollstaendig === true); n++) {
         try { nimm(await this.ernte(a, fs)); } catch (f) { fehler = f; if (f && f.teil) nimm(this._auswerten(a, f.teil.roh, f.teil.luecken)); if (f && (f.code === -1 || f.code === 106)) break; }
       }
@@ -274,10 +280,14 @@
       halt(); if ((await this.status()).laeuft) { hinweis('stopp'); halt(); await this.stopp(); halt();
         if ((await this.status()).laeuft) { await new Promise(r => setTimeout(r, 500)); halt(); if ((await this.status()).laeuft) throw new Fehler(-8, 'Aufnahme im Gurt lässt sich nicht stoppen, Gurt unverändert'); } }
       halt(); const alt = await this.aufnahmen(); erg.alt = alt.length;
-      for (const a of alt) {
+      for (let a of alt) {
         halt();
         /* Rat A1213-145821 (Opus A2, Astra A01): scheitert das Löschen einer verworfenen Aufnahme, ist der Platz belegt → behalten, kein Start */
         if (typeof o.verworfen === 'function' && o.verworfen(a)) { try { await weg(a); if (typeof o.nachVerworfen === 'function') o.nachVerworfen(a); } catch (x) { if (x && x.code === -12) throw x; erg.behalten++; } continue; }
+        if (a.unklar) { erg.behalten++; continue; }
+        /* Rat A1213-151250 (Fable A2): Größe 0 heißt erst nach zweiter, zeitversetzter Liste „leer“; dann löschen, als leer zählen, nie „gerettet“ */
+        if (a.groesse === 0) { await new Promise(r => setTimeout(r, o.leerMs != null ? o.leerMs : 1000)); halt(); const n2 = (await this.liste(a.ordner)).find(x => /SAMPLES/i.test(x.name));
+          if (!n2) continue; if (n2.groesse === 0) { await weg(a); erg.leer = (erg.leer || 0) + 1; continue; } a = Object.assign({}, a, { groesse: n2.groesse }); }
         hinweis('sichern'); const fs = o.fortschritt && (n => { try { o.fortschritt(a, n); } catch (_) { } });
         let eigen = false; if (typeof o.eigen === 'function') { try { eigen = !!o.eigen(a); } catch (_) { eigen = true; } }
         if (eigen) {
@@ -305,7 +315,7 @@
         await weg(a); erg.verloren++; erg.grund = f.grund;
       }
       /* Rat A1213-145821 (Opus A2, Astra A10): Start nur auf nachweislich freiem Platz. Was danach noch im Gurt liegt, zählt als behalten. */
-      if (alt.length) { halt(); const rest = await this.aufnahmen(); erg.rest = rest.length; if (rest.length > erg.behalten) erg.behalten = rest.length; }
+      { halt(); const rest = await this.aufnahmen(); erg.rest = rest.length; if (rest.length > erg.behalten) erg.behalten = rest.length; }
       return erg;
     }
   }
