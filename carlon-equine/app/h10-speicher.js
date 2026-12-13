@@ -315,7 +315,8 @@
             const pt = o.probeTeil || (o.probeTeil = {}); let r = null;
             try { r = await this.ernte(Object.assign({}, a, { groesse: null })); } catch (x) {
               const t = x && x.teil && x.teil.roh && x.teil.roh.length > 0 ? this._auswerten(Object.assign({}, a, { groesse: null }), x.teil.roh, Math.max(1, x.teil.luecken || 0)) : null;
-              if (t && !(pt[a.ordner] && pt[a.ordner].bytes >= t.bytes)) pt[a.ordner] = t;
+              /* Rat A1213-163249 (Astra A01): Ablage nach besser(), nie nur nach Bytes */
+              if (besser(t, pt[a.ordner])) pt[a.ordner] = t;
               if (hoch(x)) throw x; r = t; } halt();
             if (besser(pt[a.ordner], r)) r = pt[a.ordner];
             if (r && r.bytes > 0) { vor = r; a = Object.assign({}, a, { groesse: null }); }
