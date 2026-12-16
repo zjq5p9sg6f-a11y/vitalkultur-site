@@ -5,6 +5,13 @@
 <title>CARLON Equine Visite · für Pferdepraxen und Pferdekliniken</title>
 <script>/* Reha-Einstieg (22.11.): Titel nennt Reha-Betriebe */ if(/[?&]fokus=reha/.test(location.search)&&!/[?&]lang=en/.test(location.search)) document.title='CARLON Equine Visite · für Pferde-Reha und Pferdekliniken';</script>
 <script>/* 16.12.2026 Android (Aufnahmegerät, Web Bluetooth): Tippziele nach Android-Richtlinie 48 dp, iOS bleibt bei 44 pt */ if(/Android/i.test(navigator.userAgent))document.documentElement.classList.add('android');</script>
+<script>/* 16.12.2026 Android edel: Statusleiste (theme-color) folgt dem sichtbaren Hintergrund oben, sonst steht ein andersfarbiger Balken über der App */
+if(/Android/i.test(navigator.userAgent))addEventListener('DOMContentLoaded',function(){var m=document.querySelector('meta[name=theme-color]');if(!m)return;var w=0;
+function a(c){var t=(c.match(/[\d.]+/g)||[]);return /^rgba/.test(c)?+t[3]:(c==='transparent'?0:1)}
+function hx(c){return '#'+(c.match(/\d+/g)||[0,0,0]).slice(0,3).map(function(x){return (+x).toString(16).padStart(2,'0')}).join('')}
+function s(){w=0;var f=hx(getComputedStyle(document.documentElement).backgroundColor);for(var x=document.elementFromPoint(innerWidth/2,2);x;x=x.parentElement){var b=getComputedStyle(x).backgroundColor;if(a(b)>.9){f=hx(b);break}}if(m.content!==f)m.content=f}
+function q(){if(!w){w=1;requestAnimationFrame(s)}}
+s();new MutationObserver(q).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style']});addEventListener('scroll',q,{passive:true,capture:true});addEventListener('resize',q)});</script>
 <meta name="description" content="Tagesplanung, Tourenroute und Ruhe-HRV-Verlauf je Pferd für den Praxisalltag. Auswertung lokal im Browser.">
 <meta property="og:title" content="CARLON Equine Visite · für Pferdepraxen und Pferdekliniken">
 <meta property="og:description" content="Tagesplanung · Tourenroute · Ruhe-HRV-Verlauf je Pferd — für den Praxisalltag.">
@@ -461,7 +468,7 @@ html.android .akte-kapitel a{min-height:48px}
 html.android a.do-call,html.android a.hr-phone{display:inline-flex;align-items:center;min-height:48px}
 html.android .hr-name>b[onclick]{display:inline-block;padding:12px 0;margin:-12px 0}
 html.android #bottomNav button>span{font-size:12px!important}
-html.android #horseBadge.badge{font-size:11.5px!important}
+html.android #horseBadge.badge{font-size:12px!important}
 html.android .eyebrow,html.android .hr-sammel,html.android .vh-vital small,html.android .stat .k,html.android h4 .chip,html.android .verdict-hero .m>span,html.android div.m>span{font-size:12px!important}
 html.android .info-i::after{inset:-15px}
 /* Mikrofon während der Aufnahme in der linken Aussparung der Knopfleiste, nicht über den Plus/Minus-Knöpfen (die Leiste ist auf Android höher). */
@@ -474,10 +481,35 @@ html.android body:has(#rehaLive) .stimme-knopf{bottom:calc(16px + env(safe-area-
 }
 @media (max-width:1099px) and (orientation:portrait){html.android .reha-live .rl-hf{font-size:92px}html.android .reha-live .rl-kopf{padding:16px 20px 14px;margin:14px 0 12px}}
 /* Mini-Verlauf in der Pferdeliste: Achsenschrift 8 px wird mit der ganzen Kurve auf ≥ 11 px vergrössert. */
-html.android svg.chart.spark{zoom:1.4}
+html.android svg.chart.spark{zoom:1.5}
 /* Live-Kurven in der Aufnahme: Achsenschrift 9 px auf 11,5 px. */
-html.android .reha-live .rl-hcard svg text{font-size:11.5px}
 /* 16.12.2026 Hinweise während der Aufnahme oben statt unten rechts: unten liegen die Aufnahme-Knöpfe. */
+/* 16.12.2026 Android edel: kein graublaues Tipp-Aufblitzen (stattdessen ruhiges Aufhellen beim Druck), kein Markieren beim langen Druck, kein Pull-to-Refresh (würde eine laufende Aufnahme neu laden) */
+/* 48 dp auch ausserhalb von #main: Kopfzeile, untere Navigation, Aufnahmeschirm */
+html.android :is(button:not(.info-i),a.btn,#_48dp){min-height:48px!important} /* :is mit ID hebt die Regel über #fieldBtn/#tierPill{44px!important} */
+/* Android: kein Text unter 12 CSS-px (ISO 9241-303 auf dem 8-Zoll-Gerät), Rest aus dem Rundgang 16.12. */
+html.android :is(.rl-zeit span,.rl-unter,.hr-last span,.nur-tour,.price>span,.tri-badge,.hr-sib,.do-txt span,.akte-kapitel span,.logo-prev span,.rl-kachel span,#_12px){font-size:12px!important}
+html.android #splash .sub{font-size:12px}
+html.android .ref-lines span{font-size:12px}
+html.android :is([style*="font-size:11px"],[style*="font-size: 11px"],#_12px){font-size:12px!important}
+html.android .reha-live .rl-hcard svg text{font-size:12px}
+/* 8"/10"-Tablet quer (kurze Höhe): Kopf jeder Ansicht kompakt, Liste volle Breite, damit auf dem ersten Bildschirm Pferde stehen statt nur Titel und Filter */
+@media (orientation:landscape) and (max-height:700px) and (min-width:900px){
+  html.android .roster-list>.view-head{margin-bottom:14px;align-items:center;flex-wrap:nowrap}
+  html.android .roster-list>.view-head>div:first-child{min-width:0}
+  html.android .roster-list>.view-head .sub,html.android .roster-list>.view-head .eyebrow{display:none}
+  html.android .roster-list>.view-head h1{font-size:28px;white-space:nowrap}
+  html.android .roster-list>.view-head .btn{padding-left:14px;padding-right:14px}
+  html.android .roster-list .tools,html.android .roster-list .hlist{max-width:none;margin-left:0;margin-right:0}
+  /* Mikrofon bekommt eine eigene Randspalte links (wie eine Navigationsleiste), statt über Avataren und Karten zu liegen */
+  html.android body:not(:has(#rehaLive)) #main>.view{padding-left:calc(88px + env(safe-area-inset-left,0px))!important}
+  html.android body:not(:has(#rehaLive)) .stimme-knopf{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+}
+html.android,html.android body,html.android #rehaLive{overscroll-behavior-y:none}
+html.android *{-webkit-tap-highlight-color:transparent}
+html.android button,html.android [role=button],html.android a{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html.android button:not(:disabled),html.android [role=button]{transition:filter .12s ease,transform .12s ease}
+html.android button:active:not(:disabled),html.android [role=button]:active{filter:brightness(1.22);transform:scale(.985)}
 body:has(#rehaLive) #toasts{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px));right:50%;transform:translateX(50%);align-items:center}
 .tfrist{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--text-secondary);background:var(--cyan-g3,rgba(62,207,178,.08));border-radius:10px;padding:8px 10px;margin:8px 0}.tfrist svg{width:14px;height:14px;flex:none;margin-top:2px;color:var(--cyan)}
 .today-lern{font-size:12.5px;color:var(--text-dim);margin:-4px 0 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.today-lern>svg{width:14px;height:14px;flex:none;color:var(--cyan)}.today-lern b{color:var(--text-secondary)}.tgelernt{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--cyan);margin-left:4px}
