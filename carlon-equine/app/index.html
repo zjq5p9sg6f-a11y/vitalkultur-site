@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CARLON Equine Visite · für Pferdepraxen und Pferdekliniken</title>
 <script>/* Reha-Einstieg (22.11.): Titel nennt Reha-Betriebe */ if(/[?&]fokus=reha/.test(location.search)&&!/[?&]lang=en/.test(location.search)) document.title='CARLON Equine Visite · für Pferde-Reha und Pferdekliniken';</script>
+<script>/* 16.12.2026 Android (Aufnahmegerät, Web Bluetooth): Tippziele nach Android-Richtlinie 48 dp, iOS bleibt bei 44 pt */ if(/Android/i.test(navigator.userAgent))document.documentElement.classList.add('android');</script>
 <meta name="description" content="Tagesplanung, Tourenroute und Ruhe-HRV-Verlauf je Pferd für den Praxisalltag. Auswertung lokal im Browser.">
 <meta property="og:title" content="CARLON Equine Visite · für Pferdepraxen und Pferdekliniken">
 <meta property="og:description" content="Tagesplanung · Tourenroute · Ruhe-HRV-Verlauf je Pferd — für den Praxisalltag.">
@@ -435,6 +436,49 @@ body:has(#rehaLive) .modal-bg,body:has(#rehaLive) #chartZoom{z-index:150}
 .reha-live .rl-liste>div+div::after{content:"";position:absolute;left:6px;top:-6px;height:20px;width:1px;background:var(--rl-stroke)}
 @media(max-width:560px){.reha-live .rl-kopf{grid-template-columns:repeat(3,minmax(0,1fr));padding:18px 18px 14px}.reha-live .rl-hf{grid-column:1/-1}.reha-live .rl-zeit b{font-size:26px}
   .reha-live .rl-los{grid-template-columns:1fr 1fr}.reha-live .rl-los .btn[data-rl="stufe"]{grid-column:1/-1}.reha-live .rl-top h2{font-size:26px}}
+/* 16.12.2026 Android-Tablets quer (Galaxy Tab Active5 Pro 1280x648, Tab Active5 1098x534 bzw. 960x448 CSS-px, im Emulator gemessen): Puls oben angeheftet, Knöpfe als flache Leiste unten, Eingaben scrollen dazwischen. Gilt nur für niedrige Querformate, iPad und Laptop bleiben unverändert. */
+@media (orientation:landscape) and (max-height:700px) and (min-width:900px){
+  .reha-live .rl-spalten,.reha-live .rl-links,.reha-live .rl-rechts{display:contents}
+  .reha-live .rl-top h2{font-size:24px}.reha-live .rl-wrap{padding-bottom:16px}
+  .reha-live .rl-kopf{position:sticky;top:0;z-index:6;margin:10px 0 12px;padding:10px 20px 10px;gap:6px 24px;align-items:center;background:#070707;border-radius:20px;box-shadow:0 -20px 0 4px #000,0 10px 24px -6px #000}
+  .reha-live .rl-hf{font-size:64px;line-height:.9}.reha-live .rl-zeit{padding-bottom:0}.reha-live .rl-zeit b{font-size:26px}.reha-live .rl-zeit span{margin-top:4px}
+  .reha-live .rl-hin{margin-top:2px;padding-top:8px;font-size:15px}
+  body #rehaLive .rl-spalten .rl-rechts .rl-los{position:sticky;bottom:0;z-index:6;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.2fr) minmax(0,1fr);gap:6px 10px;margin:10px -6px 0;padding:8px 6px calc(8px + env(safe-area-inset-bottom,0px));background:#000;border:0;border-top:1px solid var(--rl-hair);border-radius:0;box-shadow:0 -12px 24px -6px #000}
+  .reha-live .rl-los .btn{min-height:52px;border-radius:16px}#rehaLive .rl-los .rl-unter{display:none}
+  .reha-live .rl-proto{font-size:14px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+/* 16.12.2026 Android-Tablets: Tippziele 48 dp (auch mit Handschuh), die Aufnahme-Knöpfe behalten ihre geplante Höhe statt der allgemeinen 44 px. */
+html.android #main button:not(.info-i),html.android .modal button:not(.info-i){min-height:48px!important}
+html.android #main input:not([type=checkbox]):not([type=radio]):not([type=range]),html.android #main select,html.android .modal input:not([type=checkbox]):not([type=radio]):not([type=range]),html.android .modal select{min-height:48px}
+html.android #rehaLive .rl-los .btn{min-height:66px!important}
+@media (orientation:landscape) and (max-height:700px) and (min-width:900px){html.android #rehaLive .rl-los .btn{min-height:56px!important}}
+/* 16.12.2026 Android-Tablets, Rundgang im Emulator: übrige Ziele unter 48 dp und Schrift unter 12 px (ISO 9241-303, 12 Bogenminuten bei 40 cm ≈ 12 CSS-px auf dem 8-Zoll-Gerät). */
+html.android #rehaLive input:not([type=checkbox]):not([type=radio]):not([type=range]){min-height:48px}
+html.android .modal-head .closex,html.android header .hbtn,html.android header #speicherPill,html.android header .brand,html.android #tabs.tabs>button,html.android .pz-leiste .pz-knopf{min-width:48px!important;min-height:48px!important}
+html.android .pz-leiste .pz-regler{min-height:48px}
+html.android .reha-live .rl-ib,html.android .reha-live .rl-zoom{width:48px;height:48px;margin:-14px -8px -14px 0}
+html.android .akte-kapitel a{min-height:48px}
+html.android a.do-call,html.android a.hr-phone{display:inline-flex;align-items:center;min-height:48px}
+html.android .hr-name>b[onclick]{display:inline-block;padding:12px 0;margin:-12px 0}
+html.android #bottomNav button>span{font-size:12px!important}
+html.android #horseBadge.badge{font-size:11.5px!important}
+html.android .eyebrow,html.android .hr-sammel,html.android .vh-vital small,html.android .stat .k,html.android h4 .chip,html.android .verdict-hero .m>span,html.android div.m>span{font-size:12px!important}
+html.android .info-i::after{inset:-15px}
+/* Mikrofon während der Aufnahme in der linken Aussparung der Knopfleiste, nicht über den Plus/Minus-Knöpfen (die Leiste ist auf Android höher). */
+html.android body:has(#rehaLive) .stimme-knopf{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+/* Android ohne Zweispalter: Puls oben und Knopfleiste unten bleiben auch beim Scrollen bis in die HRV-Analyse stehen (die Leiste rückt per order hinter Liste und Analyse, sonst scrollt sie mit weg). */
+@media (max-width:1099px),(orientation:landscape) and (max-height:700px) and (min-width:900px){
+  html.android .reha-live .rl-wrap{display:flex;flex-direction:column}
+  html.android #rehaLive .rl-los{order:99}
+  html.android .reha-live .rl-kopf{position:sticky;top:0;z-index:6;background:#070707;box-shadow:0 -20px 0 4px #000,0 10px 24px -6px #000}
+}
+@media (max-width:1099px) and (orientation:portrait){html.android .reha-live .rl-hf{font-size:92px}html.android .reha-live .rl-kopf{padding:16px 20px 14px;margin:14px 0 12px}}
+/* Mini-Verlauf in der Pferdeliste: Achsenschrift 8 px wird mit der ganzen Kurve auf ≥ 11 px vergrössert. */
+html.android svg.chart.spark{zoom:1.4}
+/* Live-Kurven in der Aufnahme: Achsenschrift 9 px auf 11,5 px. */
+html.android .reha-live .rl-hcard svg text{font-size:11.5px}
+/* 16.12.2026 Hinweise während der Aufnahme oben statt unten rechts: unten liegen die Aufnahme-Knöpfe. */
+body:has(#rehaLive) #toasts{bottom:auto;top:calc(16px + env(safe-area-inset-top,0px));right:50%;transform:translateX(50%);align-items:center}
 .tfrist{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45;color:var(--text-secondary);background:var(--cyan-g3,rgba(62,207,178,.08));border-radius:10px;padding:8px 10px;margin:8px 0}.tfrist svg{width:14px;height:14px;flex:none;margin-top:2px;color:var(--cyan)}
 .today-lern{font-size:12.5px;color:var(--text-dim);margin:-4px 0 12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.today-lern>svg{width:14px;height:14px;flex:none;color:var(--cyan)}.today-lern b{color:var(--text-secondary)}.tgelernt{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--cyan);margin-left:4px}
 .erste-schritte{max-width:640px;margin:clamp(20px,6vh,64px) auto;padding:0 4px}.erste-schritte h1{margin:8px 0 22px}
