@@ -12,7 +12,7 @@
 - **Metrics:** RMSSD, SDNN, pNN50, SD1/SD2, LF/HF, Baevsky stress index (√SI), DFA α1; α1 also over time in 2-minute windows every 5 s
 - **Exports:** CSV with Kubios import settings, Kubios text, FIT, EDF+, WFDB, JSON (complete export with audit trail), PDF report, figures as vector PDF and 300-dpi PNG
 - **Privacy:** No account, no CARLON server, no analytics or advertising SDK in the app; during the beta, Apple’s TestFlight terms apply
-- **Version:** 1.4 (build 2026111404) · page updated November 15, 2026
+- **Version:** 1.4 (build 2026111404) · page updated December 18, 2026
 
 ## Frequently asked questions
 
@@ -46,7 +46,7 @@ Yes. The app keeps the original sensor data and computes every metric fresh from
 
 ### Can reviewers recompute the results?
 
-Yes. The RR exports contain the original intervals; the complete JSON export and the report add each beat's artifact flag and correction, the app version and the exact method of every metric. With open tools such as NeuroKit2 or SciPy, anyone can recompute the values – the validation dossier shows how.
+Yes. The RR exports contain the original intervals; the complete JSON export and the report add each beat's artifact flag and correction, the app version and the exact method of every metric. With open tools such as NeuroKit2 or SciPy, anyone can recompute the values – the methods text in the app and report shows how.
 
 ### Does any data leave the iPhone?
 
@@ -83,16 +83,14 @@ iPhone app (iOS 17 or later) for HRV studies. Records beat-to-beat RR intervals 
 - Up to four sensors at once from one iPhone (Polar H10 and Movesense Flash can be mixed); sensors record to their own memory and are read out together, each recording assigned to its pseudonymous participant with its real start time.
 - Event buttons mark protocol phases (ready-made sets for sports studies, breathing protocols, stress tests and sleep, or custom); exports a segment table with duration, beats, heart rate, RMSSD, SDNN and pNN50 per phase, and the events inside EDF+ and WFDB files.
 - Exports: CSV (with the exact settings for the Kubios custom text import in its header), Kubios text, FIT, EDF+, WFDB, JSON with append-only audit trail (SHA-256 hash chain) and W3C PROV, PDF report with a methods paragraph and citation, every figure as vector PDF and 300-dpi PNG in journal column widths. RR intervals are exported exactly as recorded; artifact flags and corrections are listed beside them beat by beat.
-- Metrics: RMSSD, SDNN, pNN50, Poincaré SD1/SD2, DFA α1 (also over time: 120-s windows every 5 s, smoothness-priors detrending λ = 500), HRV triangular index, TINN, sample entropy, LF/HF (Task Force bands), Baevsky stress index. Artifact detection: Lipponen & Tarvainen (2019) with a 30-ms threshold floor for high heart rates, tested on 18 series (every injected error still caught, 98 % fewer false alarms on normal beats).
+- Metrics: RMSSD, SDNN, pNN50, Poincaré SD1/SD2, DFA α1 (also over time: 120-s windows every 5 s, smoothness-priors detrending λ = 500), HRV triangular index, TINN, sample entropy, LF/HF (Task Force bands), Baevsky stress index. Artifact detection: Lipponen & Tarvainen (2019) with a 30-ms threshold floor for high heart rates.
 - Future-proof: the app stores only the original sensor data and computes every metric fresh, so improved methods apply retroactively to all past recordings (re-export to update); every export names the app version and exact method, so results can be recomputed for peer review.
 - Research tool, not a medical device; not for medical decisions. For health concerns, consult a physician. The app interface is available in English and German.
 
 - [Product page (English)](https://vitalkultur.com/hrv-research/)
 - [Produktseite (Deutsch)](https://vitalkultur.com/hrv-research/de/)
-- [Example PDF report from a real recording](https://vitalkultur.com/hrv-research/assets/CARLON-HRV-Research-Example-Report.pdf)
 - [All facts, FAQ and methods block in one file](https://vitalkultur.com/llms-full.txt)
 - [Sample data (ZIP): a real 48-min Polar H10 gym session in every export format, CC BY 4.0](https://vitalkultur.com/hrv-research/assets/CARLON-HRV-Research-Sample-Data.zip)
-- [Example report (PDF) of the same session, build 2026111404](https://vitalkultur.com/hrv-research/assets/CARLON-HRV-Research-Example-Report.pdf)
 
 ### Facts that are often misquoted
 
