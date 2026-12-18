@@ -11,7 +11,6 @@
 - **Protocol phases:** Event buttons, one tap marks every running recording; segment and event tables in the export
 - **Metrics:** RMSSD, SDNN, pNN50, SD1/SD2, LF/HF, Baevsky stress index (√SI), DFA α1; α1 also over time in 2-minute windows every 5 s
 - **Exports:** CSV with Kubios import settings, Kubios text, FIT, EDF+, WFDB, JSON (complete export with audit trail), PDF report, figures as vector PDF and 300-dpi PNG
-- **Verification:** 331 of 331 checks passed against NeuroKit2, SciPy and Task Force definitions (validation dossier 1.5) – verifies the computation, not the sensors
 - **Privacy:** No account, no CARLON server, no analytics or advertising SDK in the app; during the beta, Apple’s TestFlight terms apply
 - **Version:** 1.4 (build 2026111404) · page updated November 15, 2026
 
@@ -40,10 +39,6 @@ Tap an event button at each phase change. The segment table lists duration, beat
 ### Does the app compute DFA alpha 1 over time?
 
 Yes – DFA α1 (also written DFA a1 in the literature) in 2-minute windows every 5 seconds, as in Rogers et al. (2021a). Each value is time-stamped at the end of its window; windows with 5 % or more corrected beats are marked invalid, and every window is a row in the CSV.
-
-### What has been verified?
-
-Every metric is compared with independent references (NeuroKit2, SciPy, Task Force definitions) on 18 RR series with 20,431 beats: 331 of 331 checks passed (metric comparisons plus artifact-detection, threshold and beat-pattern checks). With matching settings, artifact detection matches NeuroKit2 beat by beat. The version-specific dossier lists every check with its tolerance. This verifies the computation, not the clinical accuracy of the sensors.
 
 ### Do older recordings benefit from updates?
 
@@ -89,14 +84,11 @@ iPhone app (iOS 17 or later) for HRV studies. Records beat-to-beat RR intervals 
 - Event buttons mark protocol phases (ready-made sets for sports studies, breathing protocols, stress tests and sleep, or custom); exports a segment table with duration, beats, heart rate, RMSSD, SDNN and pNN50 per phase, and the events inside EDF+ and WFDB files.
 - Exports: CSV (with the exact settings for the Kubios custom text import in its header), Kubios text, FIT, EDF+, WFDB, JSON with append-only audit trail (SHA-256 hash chain) and W3C PROV, PDF report with a methods paragraph and citation, every figure as vector PDF and 300-dpi PNG in journal column widths. RR intervals are exported exactly as recorded; artifact flags and corrections are listed beside them beat by beat.
 - Metrics: RMSSD, SDNN, pNN50, Poincaré SD1/SD2, DFA α1 (also over time: 120-s windows every 5 s, smoothness-priors detrending λ = 500), HRV triangular index, TINN, sample entropy, LF/HF (Task Force bands), Baevsky stress index. Artifact detection: Lipponen & Tarvainen (2019) with a 30-ms threshold floor for high heart rates, tested on 18 series (every injected error still caught, 98 % fewer false alarms on normal beats).
-- Validation: every metric recomputed by independent references (NeuroKit2, SciPy, Task Force definitions) on 18 RR series with 20,431 beats – 331 of 331 checks passed (metric comparisons plus artifact, threshold and rhythm checks); artifact detection identical to NeuroKit2 beat by beat; the DFA α1 time course checked window by window (2,854 windows, largest deviation 7·10⁻¹¹). Version-specific validation dossier available.
 - Future-proof: the app stores only the original sensor data and computes every metric fresh, so improved methods apply retroactively to all past recordings (re-export to update); every export names the app version and exact method, so results can be recomputed for peer review.
 - Research tool, not a medical device; not for medical decisions. For health concerns, consult a physician. The app interface is available in English and German.
 
 - [Product page (English)](https://vitalkultur.com/hrv-research/)
 - [Produktseite (Deutsch)](https://vitalkultur.com/hrv-research/de/)
-- [Validation & methods dossier (web page)](https://vitalkultur.com/hrv-research/validation/): 331/331 checks against NeuroKit2, SciPy and Task Force definitions, artefact detection identical to NeuroKit2, export formats, data handling
-- [Validation dossier (PDF)](https://vitalkultur.com/hrv-research/CARLON-HRV-Research-Validation-Dossier.pdf)
 - [Example PDF report from a real recording](https://vitalkultur.com/hrv-research/assets/CARLON-HRV-Research-Example-Report.pdf)
 - [All facts, FAQ and methods block in one file](https://vitalkultur.com/llms-full.txt)
 - [Sample data (ZIP): a real 48-min Polar H10 gym session in every export format, CC BY 4.0](https://vitalkultur.com/hrv-research/assets/CARLON-HRV-Research-Sample-Data.zip)
